@@ -20,6 +20,7 @@ internal static class UniqueConstraintTranslator
         ["IX_ProductBarcodes_TenantId_Value"] = CatalogErrorCodes.ProductBarcodeConflict,
         ["IX_ChannelProductBarcodes_TenantId_ChannelProductId_Value"] = CatalogErrorCodes.ProductBarcodeConflict,
         ["IX_ProductWorkRates_TenantId_ProductId_ValidFrom"] = CatalogErrorCodes.ProductWorkRateValidFromConflict,
+        ["IX_ProductDirectCosts_TenantId_ProductId_ValidFrom"] = CatalogErrorCodes.ProductDirectCostValidFromConflict,
     };
 
     /// <summary>

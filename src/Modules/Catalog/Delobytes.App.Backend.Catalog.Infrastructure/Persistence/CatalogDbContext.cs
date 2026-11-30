@@ -30,6 +30,7 @@ public class CatalogDbContext : TenantScopedDbContext
     public DbSet<WorkRate> WorkRates => Set<WorkRate>();
     public DbSet<WorkRateVersion> WorkRateVersions => Set<WorkRateVersion>();
     public DbSet<ProductWorkRate> ProductWorkRates => Set<ProductWorkRate>();
+    public DbSet<ProductDirectCost> ProductDirectCosts => Set<ProductDirectCost>();
     public DbSet<ProductCostSnapshot> ProductCostSnapshots => Set<ProductCostSnapshot>();
     public DbSet<NumberingSequence> NumberingSequences => Set<NumberingSequence>();
     public DbSet<NumberingScheme> NumberingSchemes => Set<NumberingScheme>();

@@ -69,6 +69,15 @@ public class BomLineRepository : IBomLineRepository
         _context.BomLines.Add(line);
     }
 
+    public Task<bool> ExistsEffectiveAtAsync(Guid productId, DateOnly asOf, CancellationToken ct)
+    {
+        // EXISTS rather than a row read: the caller only needs to know whether the composition
+        // covers the date, and this runs on every single-figure calculation.
+        return _context.BomLines.AnyAsync(b => b.ProductId == productId
+            && b.ValidFrom <= asOf
+            && (b.ValidTo == null || asOf < b.ValidTo), ct);
+    }
+
     public async Task<IReadOnlyList<Guid>> GetProductIdsByComponentIdAsync(Guid componentId, CancellationToken ct)
     {
         return await _context.BomLines

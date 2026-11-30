@@ -29,6 +29,7 @@ public class PreviewProductBomCostQueryHandlerTests
 
     private readonly Mock<IProductRepository> _productRepositoryMock;
     private readonly Mock<IComponentRepository> _componentRepositoryMock;
+    private readonly Mock<IProductDirectCostRepository> _directCostRepositoryMock;
     private readonly Mock<ICostCalculator> _costCalculatorMock;
     private readonly Mock<ITenantContext> _tenantContextMock;
     private readonly Mock<ITenantTimeService> _tenantTimeServiceMock;
@@ -38,6 +39,7 @@ public class PreviewProductBomCostQueryHandlerTests
     {
         _productRepositoryMock = new Mock<IProductRepository>();
         _componentRepositoryMock = new Mock<IComponentRepository>();
+        _directCostRepositoryMock = new Mock<IProductDirectCostRepository>();
         _costCalculatorMock = new Mock<ICostCalculator>();
         _tenantContextMock = TenantTimeTestDoubles.TenantContext(TenantId);
         _tenantTimeServiceMock = TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday);
@@ -45,6 +47,7 @@ public class PreviewProductBomCostQueryHandlerTests
         _handler = new PreviewProductBomCostQueryHandler(
             _productRepositoryMock.Object,
             _componentRepositoryMock.Object,
+            _directCostRepositoryMock.Object,
             _costCalculatorMock.Object,
             _tenantContextMock.Object,
             _tenantTimeServiceMock.Object);
@@ -575,6 +578,52 @@ public class PreviewProductBomCostQueryHandlerTests
         _productRepositoryMock
             .Setup(repository => repository.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
+    }
+
+    [Fact]
+    public async Task Handle_DirectCostInForceOnAsOfDate_RejectsPreviewExplicitly()
+    {
+        // Arrange
+        Guid productId = Guid.NewGuid();
+        DateOnly asOf = new DateOnly(2026, 3, 15);
+
+        SetupProduct(productId);
+
+        _directCostRepositoryMock
+            .Setup(repository => repository.GetEffectiveAtAsync(
+                productId,
+                asOf,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProductDirectCost
+            {
+                Id = Guid.NewGuid(),
+                ProductId = productId,
+                AmountPerUnit = 900m,
+                ValidFrom = new DateOnly(2026, 1, 1),
+            });
+
+        PreviewProductBomCostQuery query = new PreviewProductBomCostQuery
+        {
+            ProductId = productId,
+            AsOf = asOf,
+            Lines = new List<PreviewProductBomCostLine>(),
+        };
+
+        // Act
+        Func<Task> action = () => _handler.Handle(query, CancellationToken.None);
+
+        // Assert: the draft prices a basis the product does not use, so no comparison is produced.
+        ExceptionAssertions<AppException> exception = await action.Should().ThrowAsync<AppException>();
+
+        exception.Which.Code.Should().Be(CatalogErrorCodes.ProductCostBasisPreviewUnsupported);
+
+        _costCalculatorMock.Verify(
+            calculator => calculator.CalculateForLinesAsync(
+                It.IsAny<Guid>(),
+                It.IsAny<DateOnly>(),
+                It.IsAny<IReadOnlyList<CostCalculationLine>>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     private void SetupProductAndComponents(

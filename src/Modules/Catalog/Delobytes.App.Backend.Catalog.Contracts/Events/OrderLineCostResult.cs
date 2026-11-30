@@ -44,6 +44,13 @@ public record OrderLineCostResult
     /// <summary>Gets the labour cost of one unit.</summary>
     public decimal? UnitLaborCost { get; init; }
 
+    /// <summary>
+    /// Gets the single-figure cost of one unit, or null when the product uses the component basis.
+    /// The figure already includes labour, so the component buckets stay null in this basis: null
+    /// means "not decomposed", not "zero".
+    /// </summary>
+    public decimal? UnitDirectCost { get; init; }
+
     /// <summary>Gets the total cost of one unit.</summary>
     public decimal? UnitTotalCost { get; init; }
 

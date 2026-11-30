@@ -53,6 +53,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IWorkRateVersionRepository, WorkRateVersionRepository>();
         services.AddScoped<IProductWorkRateRepository, ProductWorkRateRepository>();
         services.AddScoped<IBomLineRepository, BomLineRepository>();
+        services.AddScoped<IProductDirectCostRepository, ProductDirectCostRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IChannelProductRepository, ChannelProductRepository>();
         services.AddScoped<IProductCostSnapshotRepository, ProductCostSnapshotRepository>();

@@ -26,15 +26,18 @@ public class CreateBomLineCommandHandler : IRequestHandler<CreateBomLineCommand,
 {
     private readonly IBomLineRepository _repository;
     private readonly IComponentRepository _componentRepository;
+    private readonly IProductDirectCostRepository _directCostRepository;
     private readonly IProductCostSnapshotService _snapshotService;
 
     public CreateBomLineCommandHandler(
         IBomLineRepository repository,
         IComponentRepository componentRepository,
+        IProductDirectCostRepository directCostRepository,
         IProductCostSnapshotService snapshotService)
     {
         _repository = repository;
         _componentRepository = componentRepository;
+        _directCostRepository = directCostRepository;
         _snapshotService = snapshotService;
     }
 
@@ -46,6 +49,17 @@ public class CreateBomLineCommandHandler : IRequestHandler<CreateBomLineCommand,
         }
 
         Component? component = await _componentRepository.GetByIdAsync(request.ComponentId, cancellationToken) ?? throw new AppException(CatalogErrorCodes.BomComponentNotFound);
+
+        // Checked against the version's own start date, because the line may be future-dated and
+        // must not open a composition on a date the single figure already covers. Runs before the
+        // snapshot so a rejected request cannot fabricate a history entry.
+        ProductDirectCost? directCost = await _directCostRepository
+            .GetEffectiveAtAsync(request.ProductId, request.ValidFrom, cancellationToken);
+
+        if (directCost != null)
+        {
+            throw new AppException(CatalogErrorCodes.ProductCostBasisConflict);
+        }
 
         await _snapshotService.CaptureBeforeChangeAsync(new[] { request.ProductId }, "BomChanged", cancellationToken);
 

@@ -16,6 +16,7 @@ public class ProductCostSnapshotConfiguration : IEntityTypeConfiguration<Product
         builder.Property(snapshot => snapshot.PackagingCost).HasPrecision(18, 4).IsRequired();
         builder.Property(snapshot => snapshot.LaborCost).HasPrecision(18, 4).IsRequired();
         builder.Property(snapshot => snapshot.TotalCost).HasPrecision(18, 4).IsRequired();
+        builder.Property(snapshot => snapshot.DirectCost).HasPrecision(18, 4).IsRequired(false);
         builder.Property(snapshot => snapshot.IsComplete).IsRequired();
         builder.Property(snapshot => snapshot.LinesSnapshotJson).IsRequired();
         builder.Property(snapshot => snapshot.TriggerReason).HasMaxLength(64).IsRequired();

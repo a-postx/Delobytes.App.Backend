@@ -28,6 +28,16 @@ public class GetProductCostResponse
     /// <summary>Gets or sets the total cost of one unit.</summary>
     public decimal TotalCost { get; set; }
 
+    /// <summary>Gets or sets which input defined the cost on <see cref="AsOfDate"/>.</summary>
+    public CostBasis Basis { get; set; }
+
+    /// <summary>
+    /// Gets or sets the single entered figure when <see cref="Basis"/> is direct cost; zero in the
+    /// component basis. The buckets stay zero in the direct-cost basis because the figure already
+    /// includes labour and is not decomposed.
+    /// </summary>
+    public decimal DirectCost { get; set; }
+
     /// <summary>Gets or sets a value indicating whether every input was available on the requested date.</summary>
     public bool IsComplete { get; set; }
 

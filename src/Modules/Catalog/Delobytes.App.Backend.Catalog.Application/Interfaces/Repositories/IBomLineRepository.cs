@@ -20,6 +20,13 @@ public interface IBomLineRepository
     /// </summary>
     public Task<IReadOnlyList<BomLine>> GetEffectiveAtAsync(Guid productId, DateOnly asOf, CancellationToken ct);
 
+    /// <summary>
+    /// Returns whether any composition version is in force on <paramref name="asOf"/>. Used to detect
+    /// a date on which both the composition and a single-figure cost apply, which must never happen
+    /// and must not be resolved by silently preferring one of them.
+    /// </summary>
+    public Task<bool> ExistsEffectiveAtAsync(Guid productId, DateOnly asOf, CancellationToken ct);
+
     public Task<IReadOnlyList<Guid>> GetProductIdsByComponentIdAsync(Guid componentId, CancellationToken ct);
 
     public void Add(BomLine line);

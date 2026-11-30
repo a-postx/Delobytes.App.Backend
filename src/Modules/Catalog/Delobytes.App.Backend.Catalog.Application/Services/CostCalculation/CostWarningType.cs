@@ -19,4 +19,11 @@ public enum CostWarningType
 
     /// <summary>The component price covers a zero or negative quantity, so no per-unit price exists.</summary>
     InvalidComponentPriceQuantity,
+
+    /// <summary>
+    /// Both cost bases are in force on the requested date: a composition and a single-figure cost.
+    /// The write paths are meant to prevent this, so the warning reports a data defect instead of
+    /// letting the calculation silently prefer or sum the two bases.
+    /// </summary>
+    ConflictingCostBasis,
 }

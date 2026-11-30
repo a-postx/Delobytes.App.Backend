@@ -15,6 +15,7 @@ public class ProductCostCalculatorTests
     private readonly Mock<IComponentPriceRepository> _componentPriceRepositoryMock;
     private readonly Mock<IProductWorkRateRepository> _productWorkRateRepositoryMock;
     private readonly Mock<IWorkRateVersionRepository> _workRateVersionRepositoryMock;
+    private readonly Mock<IProductDirectCostRepository> _directCostRepositoryMock;
     private readonly ProductCostCalculator _calculator;
 
     public ProductCostCalculatorTests()
@@ -23,12 +24,14 @@ public class ProductCostCalculatorTests
         _componentPriceRepositoryMock = new Mock<IComponentPriceRepository>();
         _productWorkRateRepositoryMock = new Mock<IProductWorkRateRepository>();
         _workRateVersionRepositoryMock = new Mock<IWorkRateVersionRepository>();
+        _directCostRepositoryMock = new Mock<IProductDirectCostRepository>();
 
         _calculator = new ProductCostCalculator(
             _bomLineRepositoryMock.Object,
             _componentPriceRepositoryMock.Object,
             _productWorkRateRepositoryMock.Object,
-            _workRateVersionRepositoryMock.Object);
+            _workRateVersionRepositoryMock.Object,
+            _directCostRepositoryMock.Object);
     }
 
     [Fact]
@@ -500,6 +503,76 @@ public class ProductCostCalculatorTests
             warning.Type == CostWarningType.InvalidComponentPriceQuantity
             && warning.ComponentId == broken.Id);
         breakdown.IsComplete.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CalculateAsync_DirectCostInForce_ReturnsFigureAsTheWholeTotal()
+    {
+        Guid productId = Guid.NewGuid();
+        DateOnly asOf = new DateOnly(2026, 3, 1);
+
+        _directCostRepositoryMock
+            .Setup(repository => repository.GetEffectiveAtAsync(productId, asOf, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProductDirectCost
+            {
+                Id = Guid.NewGuid(),
+                ProductId = productId,
+                AmountPerUnit = 1250m,
+                ValidFrom = new DateOnly(2026, 1, 1),
+            });
+
+        CostBreakdown breakdown = await _calculator.CalculateAsync(productId, asOf, CancellationToken.None);
+
+        breakdown.Basis.Should().Be(CostBasis.DirectCost);
+        breakdown.DirectCost.Should().Be(1250m);
+        breakdown.TotalCost.Should().Be(1250m);
+
+        // The figure already includes labour and is not decomposed: zero buckets mean "not split",
+        // not "no material and no labour".
+        breakdown.MaterialCost.Should().Be(0m);
+        breakdown.LogisticsCost.Should().Be(0m);
+        breakdown.PackagingCost.Should().Be(0m);
+        breakdown.LaborCost.Should().Be(0m);
+        breakdown.Lines.Should().BeEmpty();
+        breakdown.IsComplete.Should().BeTrue(breakdown.Warnings.Count == 0
+            ? "the figure needs no other input"
+            : string.Join("; ", breakdown.Warnings.Select(warning => warning.Message)));
+
+        _bomLineRepositoryMock.Verify(
+            repository => repository.GetEffectiveAtAsync(It.IsAny<Guid>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+
+        _productWorkRateRepositoryMock.Verify(
+            repository => repository.GetEffectiveAtAsync(It.IsAny<Guid>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task CalculateAsync_BothBasesInForce_ReportsConflictInsteadOfSummingThem()
+    {
+        Guid productId = Guid.NewGuid();
+        DateOnly asOf = new DateOnly(2026, 3, 1);
+
+        _directCostRepositoryMock
+            .Setup(repository => repository.GetEffectiveAtAsync(productId, asOf, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProductDirectCost
+            {
+                Id = Guid.NewGuid(),
+                ProductId = productId,
+                AmountPerUnit = 1250m,
+                ValidFrom = new DateOnly(2026, 1, 1),
+            });
+
+        _bomLineRepositoryMock
+            .Setup(repository => repository.ExistsEffectiveAtAsync(productId, asOf, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        CostBreakdown breakdown = await _calculator.CalculateAsync(productId, asOf, CancellationToken.None);
+
+        breakdown.Basis.Should().Be(CostBasis.DirectCost);
+        breakdown.TotalCost.Should().Be(1250m);
+        breakdown.IsComplete.Should().BeFalse();
+        breakdown.Warnings.Should().ContainSingle(warning => warning.Type == CostWarningType.ConflictingCostBasis);
     }
 
     private static Component CreateComponent(string name, ComponentCategory category)

@@ -40,6 +40,7 @@ public class CostSnapshotTriggerIntegrationTests : IDisposable
     private readonly ComponentPriceRepository _componentPriceRepository;
     private readonly ProductWorkRateRepository _productWorkRateRepository;
     private readonly WorkRateVersionRepository _workRateVersionRepository;
+    private readonly ProductDirectCostRepository _directCostRepository;
     private readonly ComponentRepository _componentRepository;
     private readonly DateOnly _today;
 
@@ -58,13 +59,15 @@ public class CostSnapshotTriggerIntegrationTests : IDisposable
         _componentPriceRepository = new ComponentPriceRepository(_context);
         _productWorkRateRepository = new ProductWorkRateRepository(_context);
         _workRateVersionRepository = new WorkRateVersionRepository(_context);
+        _directCostRepository = new ProductDirectCostRepository(_context);
         _componentRepository = new ComponentRepository(_context);
 
         ProductCostCalculator calculator = new ProductCostCalculator(
             _bomLineRepository,
             _componentPriceRepository,
             _productWorkRateRepository,
-            _workRateVersionRepository);
+            _workRateVersionRepository,
+            _directCostRepository);
 
         // The tenant's calendar day is pinned: the snapshot must be dated by it, not by the UTC
         // date the machine happens to be on.
@@ -230,6 +233,7 @@ public class CostSnapshotTriggerIntegrationTests : IDisposable
         CreateBomLineCommandHandler handler = new CreateBomLineCommandHandler(
             _bomLineRepository,
             _componentRepository,
+            _directCostRepository,
             _snapshotService);
 
         await handler.Handle(
@@ -497,7 +501,8 @@ public class CostSnapshotTriggerIntegrationTests : IDisposable
             _bomLineRepository,
             _componentPriceRepository,
             _productWorkRateRepository,
-            _workRateVersionRepository);
+            _workRateVersionRepository,
+            _directCostRepository);
 
         // Before the second version's ValidFrom: the first version is still the effective one,
         // even though it has since been deactivated by the supersede.
@@ -568,7 +573,8 @@ public class CostSnapshotTriggerIntegrationTests : IDisposable
             _bomLineRepository,
             _componentPriceRepository,
             _productWorkRateRepository,
-            _workRateVersionRepository);
+            _workRateVersionRepository,
+            _directCostRepository);
 
         return await calculator.CalculateAsync(productId, _today, CancellationToken.None);
     }
@@ -593,6 +599,41 @@ public class CostSnapshotTriggerIntegrationTests : IDisposable
         await _context.SaveChangesAsync();
 
         return product;
+    }
+
+    [Fact]
+    public async Task DirectCostInForce_SnapshotCarriesTheFigureAndNoBuckets()
+    {
+        Guid productId = Guid.NewGuid();
+        await SeedProductAsync(productId);
+
+        _context.ProductDirectCosts.Add(new ProductDirectCost
+        {
+            Id = Guid.NewGuid(),
+            ProductId = productId,
+            AmountPerUnit = 900m,
+            ValidFrom = _today.AddDays(-3),
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+
+        await _context.SaveChangesAsync();
+
+        CostBreakdown breakdown = await CalculateAsync(productId);
+        breakdown.Basis.Should().Be(CostBasis.DirectCost);
+        breakdown.TotalCost.Should().Be(900m);
+
+        await _snapshotService.CaptureBeforeChangeAsync(new[] { productId }, "CostBasisChanged", CancellationToken.None);
+        await _context.SaveChangesAsync();
+
+        ProductCostSnapshot snapshot = await _context.ProductCostSnapshots
+            .SingleAsync(item => item.ProductId == productId);
+
+        snapshot.TriggerReason.Should().Be("CostBasisChanged");
+        snapshot.TotalCost.Should().Be(900m);
+        snapshot.DirectCost.Should().Be(900m);
+        snapshot.MaterialCost.Should().Be(0m);
+        snapshot.LaborCost.Should().Be(0m);
+        snapshot.IsComplete.Should().BeTrue();
     }
 
     private async Task<Component> SeedComponentAsync(string name, ComponentCategory category, decimal pricePerUnit)

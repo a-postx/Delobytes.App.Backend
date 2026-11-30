@@ -16,6 +16,14 @@ public class ProductCostSnapshot : ITenantScoped
     public decimal PackagingCost { get; set; }
     public decimal LaborCost { get; set; }
     public decimal TotalCost { get; set; }
+
+    /// <summary>
+    /// The single entered figure when the snapshot was taken in the direct-cost basis; null for a
+    /// component-based snapshot. Kept next to the buckets because a total with four zero buckets and
+    /// a total of genuinely free components are otherwise indistinguishable in the history feed.
+    /// </summary>
+    public decimal? DirectCost { get; set; }
+
     public bool IsComplete { get; set; }
     public string LinesSnapshotJson { get; set; } = default!;
     public string TriggerReason { get; set; } = default!;

@@ -57,6 +57,13 @@ public class OrderLineCost : ITenantScoped, IRowVersionedEntity
     public decimal? UnitLaborCost { get; set; }
 
     /// <summary>
+    /// Gets or sets the single-figure cost of one unit, or null when Catalog resolved the product
+    /// through the component basis. The figure already includes labour, so the component buckets
+    /// stay null in that basis: null means "not decomposed", not "zero".
+    /// </summary>
+    public decimal? UnitDirectCost { get; set; }
+
+    /// <summary>
     /// Gets or sets the total cost of one unit.
     /// </summary>
     public decimal? UnitTotalCost { get; set; }

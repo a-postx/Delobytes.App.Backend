@@ -25,6 +25,8 @@ public static class ProductCostResponseMapper
             PackagingCost = breakdown.PackagingCost,
             LaborCost = breakdown.LaborCost,
             TotalCost = breakdown.TotalCost,
+            Basis = breakdown.Basis,
+            DirectCost = breakdown.DirectCost,
             IsComplete = breakdown.IsComplete,
             Lines = breakdown.Lines
                 .Select(line => new GetProductCostLineDto

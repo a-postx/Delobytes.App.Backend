@@ -115,6 +115,7 @@ public class OrderLineCostStore : IOrderLineCostStore
                 .SetProperty(stored => stored.UnitLogisticsCost, cost.UnitLogisticsCost)
                 .SetProperty(stored => stored.UnitPackagingCost, cost.UnitPackagingCost)
                 .SetProperty(stored => stored.UnitLaborCost, cost.UnitLaborCost)
+                .SetProperty(stored => stored.UnitDirectCost, cost.UnitDirectCost)
                 .SetProperty(stored => stored.UnitTotalCost, cost.UnitTotalCost)
                 .SetProperty(stored => stored.TotalCost, cost.TotalCost)
                 .SetProperty(stored => stored.IsComplete, cost.IsComplete)

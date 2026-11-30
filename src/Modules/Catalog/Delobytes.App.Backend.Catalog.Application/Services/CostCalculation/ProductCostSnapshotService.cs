@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
+using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
 
@@ -54,6 +55,7 @@ public class ProductCostSnapshotService : IProductCostSnapshotService
                 PackagingCost = breakdown.PackagingCost,
                 LaborCost = breakdown.LaborCost,
                 TotalCost = breakdown.TotalCost,
+                DirectCost = breakdown.Basis == CostBasis.DirectCost ? breakdown.DirectCost : null,
                 IsComplete = breakdown.IsComplete,
                 LinesSnapshotJson = JsonSerializer.Serialize(breakdown.Lines),
                 TriggerReason = triggerReason,

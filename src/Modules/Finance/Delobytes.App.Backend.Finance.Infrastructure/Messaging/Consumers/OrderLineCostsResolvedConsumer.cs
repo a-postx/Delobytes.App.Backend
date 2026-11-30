@@ -69,6 +69,7 @@ public class OrderLineCostsResolvedConsumer : IConsumer<OrderLineCostsResolvedEv
                 UnitLogisticsCost = result.UnitLogisticsCost,
                 UnitPackagingCost = result.UnitPackagingCost,
                 UnitLaborCost = result.UnitLaborCost,
+                UnitDirectCost = result.UnitDirectCost,
                 UnitTotalCost = result.UnitTotalCost,
                 TotalCost = result.TotalCost,
                 IsComplete = result.IsComplete,

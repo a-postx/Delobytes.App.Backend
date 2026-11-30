@@ -1,8 +1,12 @@
+using Delobytes.App.Backend.Catalog.Domain.Enums;
+
 namespace Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 
 /// <summary>
 /// The result of a product cost calculation for one date.
 /// Costs are split by component category plus labour, so the UI can show where the money goes.
+/// In the single-figure basis the buckets are zero because the figure is not decomposed: the whole
+/// amount, labour included, is reported in <see cref="DirectCost"/> and <see cref="TotalCost"/>.
 /// </summary>
 /// <param name="ProductId">Product the calculation was performed for.</param>
 /// <param name="AsOfDate">Date the versions of all inputs were resolved against.</param>
@@ -10,9 +14,11 @@ namespace Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 /// <param name="LogisticsCost">Sum of lines whose component category is logistics.</param>
 /// <param name="PackagingCost">Sum of lines whose component category is packaging.</param>
 /// <param name="LaborCost">Daily wage divided by the assembly output rate.</param>
-/// <param name="TotalCost">Sum of the four cost buckets.</param>
+/// <param name="TotalCost">Sum of the four cost buckets, or the single figure in the direct-cost basis.</param>
 /// <param name="Lines">BOM lines in the order returned by the repository, never re-sorted.</param>
 /// <param name="Warnings">Everything that prevented a fully reliable calculation.</param>
+/// <param name="Basis">Which input defined the cost on <paramref name="AsOfDate"/>.</param>
+/// <param name="DirectCost">The entered figure when <paramref name="Basis"/> is direct cost; zero otherwise.</param>
 public sealed record CostBreakdown(
     Guid ProductId,
     DateOnly AsOfDate,
@@ -22,7 +28,9 @@ public sealed record CostBreakdown(
     decimal LaborCost,
     decimal TotalCost,
     IReadOnlyList<CostLine> Lines,
-    IReadOnlyList<CostWarning> Warnings)
+    IReadOnlyList<CostWarning> Warnings,
+    CostBasis Basis = CostBasis.Components,
+    decimal DirectCost = 0m)
 {
     /// <summary>
     /// Gets a value indicating whether every input was available on the requested date.

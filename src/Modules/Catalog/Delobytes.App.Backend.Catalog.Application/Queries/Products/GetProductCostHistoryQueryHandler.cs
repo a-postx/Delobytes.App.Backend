@@ -28,6 +28,7 @@ public class ProductCostSnapshotDto
     public decimal PackagingCost { get; set; }
     public decimal LaborCost { get; set; }
     public decimal TotalCost { get; set; }
+    public decimal? DirectCost { get; set; }
     public bool IsComplete { get; set; }
     public string LinesSnapshotJson { get; set; } = default!;
     public string TriggerReason { get; set; } = default!;
@@ -73,6 +74,7 @@ public class GetProductCostHistoryQueryHandler : IRequestHandler<GetProductCostH
                 PackagingCost = snapshot.PackagingCost,
                 LaborCost = snapshot.LaborCost,
                 TotalCost = snapshot.TotalCost,
+                DirectCost = snapshot.DirectCost,
                 IsComplete = snapshot.IsComplete,
                 LinesSnapshotJson = snapshot.LinesSnapshotJson,
                 TriggerReason = snapshot.TriggerReason,

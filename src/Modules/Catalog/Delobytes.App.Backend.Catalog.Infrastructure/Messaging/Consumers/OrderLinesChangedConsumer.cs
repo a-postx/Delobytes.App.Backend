@@ -2,6 +2,7 @@ using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 using Delobytes.App.Backend.Catalog.Contracts.Events;
+using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Sales.Contracts.Events;
@@ -139,6 +140,7 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
                 UnitLogisticsCost = breakdown.LogisticsCost,
                 UnitPackagingCost = breakdown.PackagingCost,
                 UnitLaborCost = breakdown.LaborCost,
+                UnitDirectCost = breakdown.Basis == CostBasis.DirectCost ? breakdown.DirectCost : null,
                 UnitTotalCost = breakdown.TotalCost,
                 TotalCost = breakdown.TotalCost * line.Quantity,
                 IsComplete = breakdown.IsComplete,

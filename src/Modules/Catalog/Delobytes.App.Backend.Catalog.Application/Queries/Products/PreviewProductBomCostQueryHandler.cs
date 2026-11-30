@@ -113,6 +113,7 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
 {
     private readonly IProductRepository _productRepository;
     private readonly IComponentRepository _componentRepository;
+    private readonly IProductDirectCostRepository _directCostRepository;
     private readonly ICostCalculator _costCalculator;
     private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
@@ -120,12 +121,14 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
     public PreviewProductBomCostQueryHandler(
         IProductRepository productRepository,
         IComponentRepository componentRepository,
+        IProductDirectCostRepository directCostRepository,
         ICostCalculator costCalculator,
         ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _productRepository = productRepository;
         _componentRepository = componentRepository;
+        _directCostRepository = directCostRepository;
         _costCalculator = costCalculator;
         _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
@@ -142,6 +145,22 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
             throw new AppException(CatalogErrorCodes.ProductNotFound);
         }
 
+        // The date is settled before anything else, because the basis the product actually uses on
+        // that date decides whether a draft composition can be priced at all.
+        DateOnly asOf = request.AsOf
+            ?? await _tenantTimeService.GetTodayAsync(_tenantContext, cancellationToken);
+
+        // The draft describes a composition that is not the basis in force, so "было/стало" would
+        // price something the product does not use and invite the user to save an edit that will
+        // never apply. Rejected explicitly rather than answered with a misleading comparison.
+        ProductDirectCost? directCost = await _directCostRepository
+            .GetEffectiveAtAsync(request.ProductId, asOf, cancellationToken);
+
+        if (directCost != null)
+        {
+            throw new AppException(CatalogErrorCodes.ProductCostBasisPreviewUnsupported);
+        }
+
         // The draft is rejected exactly like a save would be, so the preview cannot show a figure
         // the save would later refuse to produce.
         if (request.Lines.Any(line => line.Quantity <= 0m))
@@ -155,9 +174,6 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
         }
 
         List<CostCalculationLine> lines = await ResolveDraftLinesAsync(request.Lines, cancellationToken);
-
-        DateOnly asOf = request.AsOf
-            ?? await _tenantTimeService.GetTodayAsync(_tenantContext, cancellationToken);
 
         CostBreakdown previewBreakdown = await _costCalculator.CalculateForLinesAsync(
             request.ProductId,

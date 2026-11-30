@@ -26,6 +26,7 @@ public class UpsertProductBomCommandHandlerTests
 
     private readonly Mock<IBomLineRepository> _bomLineRepositoryMock;
     private readonly Mock<IComponentRepository> _componentRepositoryMock;
+    private readonly Mock<IProductDirectCostRepository> _directCostRepositoryMock;
     private readonly Mock<IProductCostSnapshotService> _snapshotServiceMock;
     private readonly UpsertProductBomCommandHandler _handler;
 
@@ -33,6 +34,7 @@ public class UpsertProductBomCommandHandlerTests
     {
         _bomLineRepositoryMock = new Mock<IBomLineRepository>();
         _componentRepositoryMock = new Mock<IComponentRepository>();
+        _directCostRepositoryMock = new Mock<IProductDirectCostRepository>();
         _snapshotServiceMock = new Mock<IProductCostSnapshotService>();
 
         _bomLineRepositoryMock
@@ -53,6 +55,7 @@ public class UpsertProductBomCommandHandlerTests
         _handler = new UpsertProductBomCommandHandler(
             _bomLineRepositoryMock.Object,
             _componentRepositoryMock.Object,
+            _directCostRepositoryMock.Object,
             _snapshotServiceMock.Object,
             TenantTimeTestDoubles.TenantContext(TenantId).Object,
             TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday).Object);
@@ -410,6 +413,51 @@ public class UpsertProductBomCommandHandlerTests
         Func<Task> action = () => _handler.Handle(command, CancellationToken.None);
 
         await action.Should().ThrowAsync<AppException>();
+
+        _snapshotServiceMock.Verify(
+            service => service.CaptureBeforeChangeAsync(
+                It.IsAny<IReadOnlyCollection<Guid>>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_DirectCostInForce_RejectsCompositionAndDoesNotCaptureSnapshot()
+    {
+        Guid productId = Guid.NewGuid();
+
+        _directCostRepositoryMock
+            .Setup(repository => repository.GetEffectiveAtAsync(
+                productId,
+                TenantToday,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProductDirectCost
+            {
+                Id = Guid.NewGuid(),
+                ProductId = productId,
+                AmountPerUnit = 900m,
+                ValidFrom = TenantToday.AddDays(-3),
+            });
+
+        UpsertProductBomCommand command = new UpsertProductBomCommand
+        {
+            ProductId = productId,
+            Lines = new List<UpsertProductBomItem>
+            {
+                new UpsertProductBomItem
+                {
+                    ComponentId = Guid.NewGuid(),
+                    Quantity = 1m,
+                },
+            },
+        };
+
+        Func<Task> action = () => _handler.Handle(command, CancellationToken.None);
+
+        ExceptionAssertions<AppException> exception = await action.Should().ThrowAsync<AppException>();
+
+        exception.Which.Code.Should().Be(CatalogErrorCodes.ProductCostBasisConflict);
 
         _snapshotServiceMock.Verify(
             service => service.CaptureBeforeChangeAsync(

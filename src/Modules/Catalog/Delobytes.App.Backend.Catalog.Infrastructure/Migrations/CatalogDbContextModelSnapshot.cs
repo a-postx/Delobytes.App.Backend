@@ -872,6 +872,10 @@ namespace Delobytes.App.Backend.Catalog.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("CalculatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<decimal?>("DirectCost")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
                     b.Property<bool>("IsComplete")
                         .HasColumnType("boolean");
 
@@ -917,6 +921,59 @@ namespace Delobytes.App.Backend.Catalog.Infrastructure.Migrations
                     b.HasIndex("ProductId", "AsOfDate");
 
                     b.ToTable("ProductCostSnapshots", "catalog");
+                });
+
+            modelBuilder.Entity("Delobytes.App.Backend.Catalog.Domain.Entities.ProductDirectCost", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("AmountPerUnit")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.HasIndex("ProductId", "ValidTo");
+
+                    b.HasIndex("TenantId", "ProductId", "ValidFrom")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ProductDirectCosts_TenantId_ProductId_ValidFrom");
+
+                    b.ToTable("ProductDirectCosts", "catalog");
                 });
 
             modelBuilder.Entity("Delobytes.App.Backend.Catalog.Domain.Entities.ProductPhoto", b =>
@@ -1380,6 +1437,17 @@ namespace Delobytes.App.Backend.Catalog.Infrastructure.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("Delobytes.App.Backend.Catalog.Domain.Entities.ProductDirectCost", b =>
+                {
+                    b.HasOne("Delobytes.App.Backend.Catalog.Domain.Entities.Product", "Product")
+                        .WithMany("DirectCosts")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("Delobytes.App.Backend.Catalog.Domain.Entities.ProductPhoto", b =>
                 {
                     b.HasOne("Delobytes.App.Backend.Catalog.Domain.Entities.Product", "Product")
@@ -1452,6 +1520,8 @@ namespace Delobytes.App.Backend.Catalog.Infrastructure.Migrations
                     b.Navigation("BomLines");
 
                     b.Navigation("ChannelProducts");
+
+                    b.Navigation("DirectCosts");
 
                     b.Navigation("PackingUnits");
 

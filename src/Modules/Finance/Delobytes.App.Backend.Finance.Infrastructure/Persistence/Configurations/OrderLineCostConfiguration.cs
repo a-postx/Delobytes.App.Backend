@@ -41,6 +41,9 @@ public class OrderLineCostConfiguration : IEntityTypeConfiguration<OrderLineCost
         builder.Property(c => c.UnitLaborCost)
             .HasPrecision(18, 6);
 
+        builder.Property(c => c.UnitDirectCost)
+            .HasPrecision(18, 6);
+
         builder.Property(c => c.UnitTotalCost)
             .HasPrecision(18, 6);
 

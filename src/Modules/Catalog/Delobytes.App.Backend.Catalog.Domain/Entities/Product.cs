@@ -53,6 +53,8 @@ public class Product : ITenantScoped, IAuditableEntity, IRowVersionedEntity
 
     public ICollection<ProductWorkRate> ProductWorkRates { get; set; } = new List<ProductWorkRate>();
 
+    public ICollection<ProductDirectCost> DirectCosts { get; set; } = new List<ProductDirectCost>();
+
     public ICollection<PackingUnit> PackingUnits { get; set; } = new List<PackingUnit>();
 
     public ICollection<ProductBarcode> Barcodes { get; set; } = new List<ProductBarcode>();

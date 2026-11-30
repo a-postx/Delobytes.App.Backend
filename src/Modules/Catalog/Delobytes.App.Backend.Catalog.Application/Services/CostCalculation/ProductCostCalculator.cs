@@ -16,6 +16,7 @@ public class ProductCostCalculator : ICostCalculator
     private readonly IComponentPriceRepository _componentPriceRepository;
     private readonly IProductWorkRateRepository _productWorkRateRepository;
     private readonly IWorkRateVersionRepository _workRateVersionRepository;
+    private readonly IProductDirectCostRepository _directCostRepository;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ProductCostCalculator"/> class.
@@ -24,21 +25,57 @@ public class ProductCostCalculator : ICostCalculator
     /// <param name="componentPriceRepository">Source of component prices.</param>
     /// <param name="productWorkRateRepository">Source of the product assembly output rate.</param>
     /// <param name="workRateVersionRepository">Source of worker daily wages.</param>
+    /// <param name="directCostRepository">Source of the single-figure cost versions.</param>
     public ProductCostCalculator(
         IBomLineRepository bomLineRepository,
         IComponentPriceRepository componentPriceRepository,
         IProductWorkRateRepository productWorkRateRepository,
-        IWorkRateVersionRepository workRateVersionRepository)
+        IWorkRateVersionRepository workRateVersionRepository,
+        IProductDirectCostRepository directCostRepository)
     {
         _bomLineRepository = bomLineRepository;
         _componentPriceRepository = componentPriceRepository;
         _productWorkRateRepository = productWorkRateRepository;
         _workRateVersionRepository = workRateVersionRepository;
+        _directCostRepository = directCostRepository;
     }
 
     /// <inheritdoc/>
     public async Task<CostBreakdown> CalculateAsync(Guid productId, DateOnly asOf, CancellationToken ct)
     {
+        ProductDirectCost? directCost = await _directCostRepository.GetEffectiveAtAsync(productId, asOf, ct);
+
+        if (directCost != null)
+        {
+            // Both bases in force is a data defect the write paths are meant to prevent, not to
+            // resolve: charging the figure and the composition at once would double the cost, while
+            // silently preferring one of them would hide the defect. The figure is reported as the
+            // total because it is the user's explicit statement, but the breakdown is marked
+            // incomplete so the P&L coverage diagnostics treat it as unreliable.
+            bool compositionInForce = await _bomLineRepository.ExistsEffectiveAtAsync(productId, asOf, ct);
+
+            if (compositionInForce)
+            {
+                List<CostWarning> conflictWarnings = new List<CostWarning>
+                {
+                    new CostWarning(
+                        CostWarningType.ConflictingCostBasis,
+                        string.Format(
+                            CultureInfo.InvariantCulture,
+                            "На дату {0} у товара одновременно заданы состав и единая себестоимость.",
+                            asOf),
+                        null),
+                };
+
+                return BuildDirect(productId, asOf, directCost, conflictWarnings);
+            }
+
+            // No composition read and no work rate read: the figure is complete by definition and
+            // labour is already inside it. Skipping both is also what keeps a single-figure product
+            // from being reported as incomplete over a work rate it does not need.
+            return BuildDirect(productId, asOf, directCost, new List<CostWarning>());
+        }
+
         IReadOnlyList<BomLine> bomLines = await _bomLineRepository.GetEffectiveAtAsync(productId, asOf, ct);
 
         List<CostCalculationLine> lines = bomLines
@@ -46,6 +83,31 @@ public class ProductCostCalculator : ICostCalculator
             .ToList();
 
         return await CalculateCoreAsync(productId, asOf, lines, ct);
+    }
+
+    /// <summary>
+    /// Builds the breakdown of the single-figure basis. The buckets stay at zero rather than
+    /// carrying the amount in <c>MaterialCost</c>: the figure is not a material cost, and filling a
+    /// bucket with it would mislabel the split in the snapshot history and in the Finance cost fact.
+    /// </summary>
+    private static CostBreakdown BuildDirect(
+        Guid productId,
+        DateOnly asOf,
+        ProductDirectCost directCost,
+        IReadOnlyList<CostWarning> warnings)
+    {
+        return new CostBreakdown(
+            productId,
+            asOf,
+            0m,
+            0m,
+            0m,
+            0m,
+            directCost.AmountPerUnit,
+            Array.Empty<CostLine>(),
+            warnings,
+            CostBasis.DirectCost,
+            directCost.AmountPerUnit);
     }
 
     /// <inheritdoc/>

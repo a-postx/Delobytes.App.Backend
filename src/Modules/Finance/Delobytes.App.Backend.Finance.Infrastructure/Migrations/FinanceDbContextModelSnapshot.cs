@@ -66,6 +66,10 @@ namespace Delobytes.App.Backend.Finance.Infrastructure.Migrations
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
 
+                    b.Property<decimal?>("UnitDirectCost")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
                     b.Property<decimal?>("UnitLaborCost")
                         .HasPrecision(18, 6)
                         .HasColumnType("numeric(18,6)");
