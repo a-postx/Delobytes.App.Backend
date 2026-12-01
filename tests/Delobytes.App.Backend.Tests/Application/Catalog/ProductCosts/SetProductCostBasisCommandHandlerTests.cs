@@ -143,6 +143,97 @@ public class SetProductCostBasisCommandHandlerTests
         _directCostRepositoryMock.Verify(
             repository => repository.Add(It.IsAny<ProductDirectCost>()),
             Times.Never);
+
+        // The figure is edited inside the same basis: this is not a switch of the cost source.
+        _snapshotServiceMock.Verify(
+            service => service.CaptureBeforeChangeAsync(
+                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(productId)),
+                "DirectCostChanged",
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_NewFigureInDirectCostBasis_ReportsFigureChangeNotBasisSwitch()
+    {
+        Guid productId = Guid.NewGuid();
+        ProductDirectCost existing = new ProductDirectCost
+        {
+            Id = Guid.NewGuid(),
+            ProductId = productId,
+            AmountPerUnit = 219m,
+            ValidFrom = TenantToday.AddDays(-1),
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        SetupProduct(productId);
+        SetupOpenComposition();
+        SetupOpenFigure(existing);
+
+        await _handler.Handle(
+            new SetProductCostBasisCommand
+            {
+                ProductId = productId,
+                Basis = CostBasis.DirectCost,
+                DirectCostPerUnit = 229m,
+            },
+            CancellationToken.None);
+
+        // Same basis, new amount: the history must not claim the user switched the source.
+        _snapshotServiceMock.Verify(
+            service => service.CaptureBeforeChangeAsync(
+                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(productId)),
+                "DirectCostChanged",
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        _snapshotServiceMock.Verify(
+            service => service.CaptureBeforeChangeAsync(
+                It.IsAny<IReadOnlyCollection<Guid>>(),
+                "CostBasisChanged",
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+
+        // A version that started earlier is closed and replaced by a version from today.
+        existing.ValidTo.Should().Be(TenantToday);
+        _directCostRepositoryMock.Verify(
+            repository => repository.Add(It.Is<ProductDirectCost>(cost => cost.AmountPerUnit == 229m)),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_WriteCompositionWithoutFigure_ReportsCompositionChange()
+    {
+        Guid productId = Guid.NewGuid();
+        Guid componentId = Guid.NewGuid();
+
+        SetupProduct(productId);
+        SetupOpenComposition();
+        SetupOpenFigure(null);
+
+        _componentRepositoryMock
+            .Setup(repository => repository.GetByIdAsync(componentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Component { Id = componentId, Name = "Ткань" });
+
+        await _handler.Handle(
+            new SetProductCostBasisCommand
+            {
+                ProductId = productId,
+                Basis = CostBasis.Components,
+                Lines = new List<SetProductCostBasisItem>
+                {
+                    new SetProductCostBasisItem { ComponentId = componentId, Quantity = 1m },
+                },
+            },
+            CancellationToken.None);
+
+        // The basis stays on the composition, so only the composition changed.
+        _snapshotServiceMock.Verify(
+            service => service.CaptureBeforeChangeAsync(
+                It.IsAny<IReadOnlyCollection<Guid>>(),
+                "BomChanged",
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]
@@ -232,6 +323,14 @@ public class SetProductCostBasisCommandHandlerTests
         captured!.ComponentId.Should().Be(componentId);
         captured.Quantity.Should().Be(2m);
         captured.ValidFrom.Should().Be(TenantToday);
+
+        // Figure → composition is a genuine switch of the cost source.
+        _snapshotServiceMock.Verify(
+            service => service.CaptureBeforeChangeAsync(
+                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(productId)),
+                "CostBasisChanged",
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     private void SetupProduct(Guid productId)
