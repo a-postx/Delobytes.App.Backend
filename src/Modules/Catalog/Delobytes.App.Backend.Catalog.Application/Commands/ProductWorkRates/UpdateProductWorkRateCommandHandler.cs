@@ -1,16 +1,19 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
-using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
+using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Errors;
+using Delobytes.App.Backend.Contracts.Interfaces;
 using MediatR;
 
 namespace Delobytes.App.Backend.Catalog.Application.Commands.ProductWorkRates;
 
 /// <summary>
-/// Corrects an existing, still-active work rate version in place (e.g. a typo in the rate or
-/// the date), as opposed to CreateProductWorkRateCommand, which appends a new version.
+/// Corrects a work rate version that has not started yet — the path for an obvious typo entered for
+/// today or a future date. A version that already started is never corrected in place: the interval
+/// it covers has been used by cost calculations, so fixing it there would rewrite closed history and
+/// requires a new version instead.
 /// </summary>
 public class UpdateProductWorkRateCommand : IRequest<UpdateProductWorkRateResponse>, IRequireRole
 {
@@ -33,13 +36,19 @@ public class UpdateProductWorkRateCommandHandler : IRequestHandler<UpdateProduct
 {
     private readonly IProductWorkRateRepository _repository;
     private readonly IWorkRateRepository _workRateRepository;
+    private readonly ITenantContext _tenantContext;
+    private readonly ITenantTimeService _tenantTimeService;
 
     public UpdateProductWorkRateCommandHandler(
         IProductWorkRateRepository repository,
-        IWorkRateRepository workRateRepository)
+        IWorkRateRepository workRateRepository,
+        ITenantContext tenantContext,
+        ITenantTimeService tenantTimeService)
     {
         _repository = repository;
         _workRateRepository = workRateRepository;
+        _tenantContext = tenantContext;
+        _tenantTimeService = tenantTimeService;
     }
 
     public async Task<UpdateProductWorkRateResponse> Handle(UpdateProductWorkRateCommand request, CancellationToken cancellationToken)
@@ -58,6 +67,25 @@ public class UpdateProductWorkRateCommandHandler : IRequestHandler<UpdateProduct
         if (rate.Status != ProductWorkRateStatus.Active)
         {
             throw new AppException(CatalogErrorCodes.ProductWorkRateNotFound);
+        }
+
+        // A version that already started has been charged to at least one date: a sale imported for
+        // that day resolved its cost against this rate. Correcting it in place would silently change
+        // figures already reported, so the only correct path is a new version from the wanted date.
+        // The boundary is the tenant's local day, not UTC: cost resolution uses the same date.
+        DateOnly today = await _tenantTimeService.GetTodayAsync(_tenantContext, cancellationToken);
+
+        if (rate.ValidFrom < today)
+        {
+            throw new AppException(CatalogErrorCodes.ProductWorkRateCorrectionNotAllowed);
+        }
+
+        // Moving the start date backwards would have the same effect as correcting an old version:
+        // the version would begin covering days it never covered. Creating a version for a past date
+        // stays available through POST, where the user states a new version rather than a fix.
+        if (request.ValidFrom < today)
+        {
+            throw new AppException(CatalogErrorCodes.ProductWorkRateValidFromInPast);
         }
 
         if (request.WorkRateId != rate.WorkRateId)
@@ -88,7 +116,6 @@ public class UpdateProductWorkRateCommandHandler : IRequestHandler<UpdateProduct
         rate.WorkRateId = request.WorkRateId;
         rate.AssemblyRatePerDay = request.AssemblyRatePerDay;
         rate.ValidFrom = request.ValidFrom;
-        rate.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _repository.SaveChangesAsync(cancellationToken);
 

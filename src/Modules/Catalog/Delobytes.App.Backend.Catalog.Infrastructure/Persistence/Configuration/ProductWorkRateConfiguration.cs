@@ -36,6 +36,10 @@ public class ProductWorkRateConfiguration : IEntityTypeConfiguration<ProductWork
 
         builder.Property(r => r.UpdatedAt);
 
+        builder.Property(r => r.CreatedByUserId);
+
+        builder.Property(r => r.UpdatedByUserId);
+
         // Unique and deliberately unfiltered on RemovedFrom: a removed version and a new one sharing
         // a ValidFrom would both satisfy the effective-date query for a date before the removal, and
         // the CreatedAt tie-break would then silently cancel the removal. One date, one version.

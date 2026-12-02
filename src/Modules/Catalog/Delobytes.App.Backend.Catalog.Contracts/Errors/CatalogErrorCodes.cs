@@ -22,6 +22,8 @@ public static class CatalogErrorCodes
     public static readonly ErrorCode ProductBarcodeConflict = new ErrorCode("catalog.product_barcode.value_conflict", 409, "Этот штрихкод уже привязан к другому товару.");
     public static readonly ErrorCode ProductWorkRateValidFromConflict = new ErrorCode("catalog.product_work_rate.valid_from_conflict", 409, "Версия нормы с такой датой начала уже существует.");
     public static readonly ErrorCode ProductWorkRateValidFromNotLatest = new ErrorCode("catalog.product_work_rate.valid_from_not_latest", 409, "Дата начала действия должна быть позже даты предыдущей версии.");
+    public static readonly ErrorCode ProductWorkRateCorrectionNotAllowed = new ErrorCode("catalog.product_work_rate.correction_not_allowed", 409, "Версия начала действовать в прошлом: исправить её на месте нельзя, добавьте новую версию с нужной даты.");
+    public static readonly ErrorCode ProductWorkRateValidFromInPast = new ErrorCode("catalog.product_work_rate.valid_from_in_past", 422, "Дата начала действия не может быть в прошлом.");
     public static readonly ErrorCode ProductDirectCostNotFound = new ErrorCode("catalog.product_direct_cost.not_found", 404, "Версия себестоимости товара не найдена.");
     public static readonly ErrorCode ProductDirectCostValidFromConflict = new ErrorCode("catalog.product_direct_cost.valid_from_conflict", 409, "Версия себестоимости с такой датой начала уже существует.");
     public static readonly ErrorCode ProductCostBasisConflict = new ErrorCode("catalog.cost_basis.conflict", 409, "У товара задана единая себестоимость. Переключите базис себестоимости, чтобы вернуться к покомпонентному учёту.");

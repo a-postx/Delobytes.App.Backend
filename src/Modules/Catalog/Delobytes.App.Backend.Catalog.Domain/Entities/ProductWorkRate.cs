@@ -7,12 +7,12 @@ namespace Delobytes.App.Backend.Catalog.Domain.Entities;
 /// Versioned assembly output rate for a specific product.
 /// Captures how many units of this product one worker produces per day.
 /// Adding a new record (POST) supersedes the version currently in force and appends a new one;
-/// an existing version can also be corrected in place (PUT) while it is still active, or withdrawn
-/// by the user (DELETE), which dates the moment it stops being in force.
-/// Neither path overwrites a version's ValidFrom silently, preserving accuracy of historical
-/// cost calculations.
+/// a version that has not started yet can also be corrected in place (PUT), so an obvious typo can
+/// be fixed on the day it was typed, or withdrawn by the user (DELETE), which dates the moment it
+/// stops being in force. A version that already started is never corrected in place: the interval
+/// it covers has been used by cost calculations, and rewriting it would change closed history.
 /// </summary>
-public class ProductWorkRate : ITenantScoped, IRowVersionedEntity
+public class ProductWorkRate : ITenantScoped, IRowVersionedEntity, IAuditableEntity
 {
     public Guid Id { get; set; }
 
@@ -50,6 +50,15 @@ public class ProductWorkRate : ITenantScoped, IRowVersionedEntity
 
     /// <summary>Set on supersede, on removal and on an in-place correction; never implicit.</summary>
     public DateTimeOffset? UpdatedAt { get; set; }
+
+    /// <summary>Identifier of the user who appended this version; null for system-initiated writes.</summary>
+    public Guid? CreatedByUserId { get; set; }
+
+    /// <summary>
+    /// Identifier of the user who last touched this version. On a correction this is the user who
+    /// fixed the typo, which is what makes a corrected version attributable.
+    /// </summary>
+    public Guid? UpdatedByUserId { get; set; }
 
     /// <summary>Optimistic concurrency token mapped to the PostgreSQL xmin system column.</summary>
     public uint RowVersion { get; set; }

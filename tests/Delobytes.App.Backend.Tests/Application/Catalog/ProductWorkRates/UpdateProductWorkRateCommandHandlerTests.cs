@@ -4,10 +4,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Application.Commands.ProductWorkRates;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
-using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Contracts.Errors;
+using Delobytes.App.Backend.Tests.Infrastructure;
 using FluentAssertions;
 using Moq;
 using Xunit;
@@ -17,17 +17,23 @@ namespace Delobytes.App.Backend.Tests.Application.Catalog.ProductWorkRates;
 /// <summary>
 /// Unit tests for UpdateProductWorkRateCommandHandler, run against mocked repositories.
 ///
-/// The RowVersion concurrency token added to ProductWorkRate in this task is enforced by EF
-/// Core's SaveChangesAsync against a real database (DbUpdateConcurrencyException -> AppException
-/// with ErrorCodes.Common.Conflict, via SaveChangesWithConflictTranslationAsync). A mocked
-/// IProductWorkRateRepository never calls SaveChangesAsync on a real DbContext, so no unit test
-/// here can exercise that path; it would only assert that the mock does what it was told to do.
-/// No PostgreSQL-backed repository test fixture exists in this suite (the other Catalog
-/// repository tests all run against the EF InMemory provider, which does not support
-/// xmin-based concurrency), so the end-to-end check is left as a gap — see the Stage 1 report.
+/// A correction is only allowed while the version has not started: from its ValidFrom onwards cost
+/// calculations resolve against it, so rewriting it there would change figures already reported.
+/// The date is the tenant's local calendar day, which is why it is fixed here rather than read from
+/// the machine clock.
+///
+/// The RowVersion concurrency token is enforced by EF Core's SaveChangesAsync against a real
+/// database (DbUpdateConcurrencyException -> AppException with ErrorCodes.Common.Conflict, via
+/// SaveChangesWithConflictTranslationAsync). A mocked IProductWorkRateRepository never calls
+/// SaveChangesAsync on a real DbContext, so no unit test here can exercise that path.
 /// </summary>
 public class UpdateProductWorkRateCommandHandlerTests
 {
+    private static readonly Guid TenantId = Guid.NewGuid();
+
+    // Deliberately not the UTC date: the correction boundary is a tenant-local calendar date.
+    private static readonly DateOnly TenantToday = new DateOnly(2026, 11, 9);
+
     private readonly Mock<IProductWorkRateRepository> _repositoryMock = new();
     private readonly Mock<IWorkRateRepository> _workRateRepositoryMock = new();
 
@@ -37,23 +43,12 @@ public class UpdateProductWorkRateCommandHandlerTests
             .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
 
-        _repositoryMock
-            .Setup(r => r.GetByProductIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Array.Empty<ProductWorkRate>());
-
         return new UpdateProductWorkRateCommandHandler(
             _repositoryMock.Object,
-            _workRateRepositoryMock.Object);
+            _workRateRepositoryMock.Object,
+            TenantTimeTestDoubles.TenantContext(TenantId).Object,
+            TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday).Object);
     }
-
-    private static WorkRate BuildWorkRate(Guid id)
-        => new WorkRate
-        {
-            Id = id,
-            Name = "Базовая ставка",
-            IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow,
-        };
 
     private static ProductWorkRate BuildRate(
         Guid productId,
@@ -74,12 +69,47 @@ public class UpdateProductWorkRateCommandHandlerTests
         };
 
     [Fact]
-    public async Task Handle_ValidCorrection_UpdatesFieldsAndSetsUpdatedAt()
+    public async Task Handle_ValidCorrection_UpdatesFields()
     {
         Guid productId = Guid.NewGuid();
         Guid workRateId = Guid.NewGuid();
 
-        ProductWorkRate rate = BuildRate(productId, workRateId, new DateOnly(2026, 3, 1));
+        ProductWorkRate rate = BuildRate(productId, workRateId, TenantToday);
+
+        _repositoryMock
+            .Setup(r => r.GetByIdAsync(rate.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(rate);
+
+        _repositoryMock
+            .Setup(r => r.GetByProductIdAsync(productId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<ProductWorkRate>());
+
+        UpdateProductWorkRateCommandHandler handler = BuildHandler();
+
+        UpdateProductWorkRateCommand command = new UpdateProductWorkRateCommand
+        {
+            Id = rate.Id,
+            WorkRateId = workRateId,
+            AssemblyRatePerDay = 25,
+            ValidFrom = new DateOnly(2026, 12, 1),
+        };
+
+        await handler.Handle(command, CancellationToken.None);
+
+        rate.AssemblyRatePerDay.Should().Be(25);
+        rate.ValidFrom.Should().Be(new DateOnly(2026, 12, 1));
+        rate.WorkRateId.Should().Be(workRateId);
+
+        _repositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_VersionThatAlreadyStarted_IsRefusedAndWritesNothing()
+    {
+        Guid productId = Guid.NewGuid();
+        Guid workRateId = Guid.NewGuid();
+
+        ProductWorkRate rate = BuildRate(productId, workRateId, TenantToday.AddDays(-1));
 
         _repositoryMock
             .Setup(r => r.GetByIdAsync(rate.Id, It.IsAny<CancellationToken>()))
@@ -92,17 +122,51 @@ public class UpdateProductWorkRateCommandHandlerTests
             Id = rate.Id,
             WorkRateId = workRateId,
             AssemblyRatePerDay = 25,
-            ValidFrom = new DateOnly(2026, 3, 15),
+            ValidFrom = TenantToday.AddDays(1),
         };
 
-        await handler.Handle(command, CancellationToken.None);
+        Func<Task> action = () => handler.Handle(command, CancellationToken.None);
 
-        rate.AssemblyRatePerDay.Should().Be(25);
-        rate.ValidFrom.Should().Be(new DateOnly(2026, 3, 15));
-        rate.WorkRateId.Should().Be(workRateId);
-        rate.UpdatedAt.Should().NotBeNull();
+        AppException exception = (await action.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(CatalogErrorCodes.ProductWorkRateCorrectionNotAllowed);
 
-        _repositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        rate.AssemblyRatePerDay.Should().Be(10);
+        rate.ValidFrom.Should().Be(TenantToday.AddDays(-1));
+
+        _repositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ValidFromMovedIntoPast_IsRefused()
+    {
+        Guid productId = Guid.NewGuid();
+        Guid workRateId = Guid.NewGuid();
+
+        ProductWorkRate rate = BuildRate(productId, workRateId, TenantToday);
+
+        _repositoryMock
+            .Setup(r => r.GetByIdAsync(rate.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(rate);
+
+        UpdateProductWorkRateCommandHandler handler = BuildHandler();
+
+        UpdateProductWorkRateCommand command = new UpdateProductWorkRateCommand
+        {
+            Id = rate.Id,
+            WorkRateId = workRateId,
+            AssemblyRatePerDay = 12,
+            ValidFrom = TenantToday.AddDays(-5),
+        };
+
+        Func<Task> action = () => handler.Handle(command, CancellationToken.None);
+
+        AppException exception = (await action.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(CatalogErrorCodes.ProductWorkRateValidFromInPast);
+
+        rate.AssemblyRatePerDay.Should().Be(10);
+        rate.ValidFrom.Should().Be(TenantToday);
+
+        _repositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -114,7 +178,7 @@ public class UpdateProductWorkRateCommandHandlerTests
         ProductWorkRate rate = BuildRate(
             productId,
             workRateId,
-            new DateOnly(2026, 1, 1),
+            TenantToday.AddMonths(-2),
             ProductWorkRateStatus.Superseded);
 
         _repositoryMock
@@ -128,7 +192,7 @@ public class UpdateProductWorkRateCommandHandlerTests
             Id = rate.Id,
             WorkRateId = workRateId,
             AssemblyRatePerDay = 15,
-            ValidFrom = new DateOnly(2026, 2, 1),
+            ValidFrom = TenantToday,
         };
 
         Func<Task> action = () => handler.Handle(command, CancellationToken.None);
@@ -144,12 +208,12 @@ public class UpdateProductWorkRateCommandHandlerTests
     {
         Guid productId = Guid.NewGuid();
         Guid workRateId = Guid.NewGuid();
-        DateOnly removedFrom = new DateOnly(2026, 2, 10);
+        DateOnly removedFrom = TenantToday.AddMonths(-2);
 
         ProductWorkRate rate = BuildRate(
             productId,
             workRateId,
-            new DateOnly(2026, 1, 1),
+            TenantToday.AddMonths(-3),
             ProductWorkRateStatus.Removed,
             removedFrom);
 
@@ -164,7 +228,7 @@ public class UpdateProductWorkRateCommandHandlerTests
             Id = rate.Id,
             WorkRateId = workRateId,
             AssemblyRatePerDay = 15,
-            ValidFrom = new DateOnly(2026, 2, 1),
+            ValidFrom = TenantToday,
         };
 
         Func<Task> action = () => handler.Handle(command, CancellationToken.None);
@@ -185,25 +249,25 @@ public class UpdateProductWorkRateCommandHandlerTests
         Guid productId = Guid.NewGuid();
         Guid workRateId = Guid.NewGuid();
 
-        ProductWorkRate rate = BuildRate(productId, workRateId, new DateOnly(2026, 3, 1));
-        ProductWorkRate laterVersion = BuildRate(productId, workRateId, new DateOnly(2026, 6, 1));
+        ProductWorkRate rate = BuildRate(productId, workRateId, TenantToday);
+        ProductWorkRate laterVersion = BuildRate(productId, workRateId, TenantToday.AddMonths(1));
 
         _repositoryMock
             .Setup(r => r.GetByIdAsync(rate.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(rate);
 
-        UpdateProductWorkRateCommandHandler handler = BuildHandler();
-
         _repositoryMock
             .Setup(r => r.GetByProductIdAsync(productId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new[] { rate, laterVersion });
+
+        UpdateProductWorkRateCommandHandler handler = BuildHandler();
 
         UpdateProductWorkRateCommand command = new UpdateProductWorkRateCommand
         {
             Id = rate.Id,
             WorkRateId = workRateId,
             AssemblyRatePerDay = 12,
-            ValidFrom = new DateOnly(2026, 4, 1), // earlier than laterVersion.ValidFrom
+            ValidFrom = TenantToday.AddDays(7), // earlier than laterVersion.ValidFrom
         };
 
         Func<Task> action = () => handler.Handle(command, CancellationToken.None);
@@ -219,20 +283,20 @@ public class UpdateProductWorkRateCommandHandlerTests
     {
         Guid productId = Guid.NewGuid();
         Guid workRateId = Guid.NewGuid();
-        DateOnly sharedDate = new DateOnly(2026, 5, 1);
+        DateOnly sharedDate = TenantToday.AddMonths(1);
 
-        ProductWorkRate rate = BuildRate(productId, workRateId, new DateOnly(2026, 1, 1));
+        ProductWorkRate rate = BuildRate(productId, workRateId, TenantToday);
         ProductWorkRate otherVersion = BuildRate(productId, workRateId, sharedDate);
 
         _repositoryMock
             .Setup(r => r.GetByIdAsync(rate.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(rate);
 
-        UpdateProductWorkRateCommandHandler handler = BuildHandler();
-
         _repositoryMock
             .Setup(r => r.GetByProductIdAsync(productId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new[] { rate, otherVersion });
+
+        UpdateProductWorkRateCommandHandler handler = BuildHandler();
 
         UpdateProductWorkRateCommand command = new UpdateProductWorkRateCommand
         {
@@ -257,7 +321,7 @@ public class UpdateProductWorkRateCommandHandlerTests
         Guid oldWorkRateId = Guid.NewGuid();
         Guid newWorkRateId = Guid.NewGuid();
 
-        ProductWorkRate rate = BuildRate(productId, oldWorkRateId, new DateOnly(2026, 1, 1));
+        ProductWorkRate rate = BuildRate(productId, oldWorkRateId, TenantToday);
 
         _repositoryMock
             .Setup(r => r.GetByIdAsync(rate.Id, It.IsAny<CancellationToken>()))
@@ -274,7 +338,7 @@ public class UpdateProductWorkRateCommandHandlerTests
             Id = rate.Id,
             WorkRateId = newWorkRateId,
             AssemblyRatePerDay = 12,
-            ValidFrom = new DateOnly(2026, 2, 1),
+            ValidFrom = TenantToday,
         };
 
         Func<Task> action = () => handler.Handle(command, CancellationToken.None);
