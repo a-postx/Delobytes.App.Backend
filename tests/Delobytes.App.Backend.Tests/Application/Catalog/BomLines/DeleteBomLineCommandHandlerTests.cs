@@ -24,13 +24,11 @@ public class DeleteBomLineCommandHandlerTests
     private static readonly DateOnly TenantToday = new DateOnly(2026, 11, 9);
 
     private readonly Mock<IBomLineRepository> _bomLineRepositoryMock;
-    private readonly Mock<IProductCostSnapshotService> _snapshotServiceMock;
     private readonly DeleteBomLineCommandHandler _handler;
 
     public DeleteBomLineCommandHandlerTests()
     {
         _bomLineRepositoryMock = new Mock<IBomLineRepository>();
-        _snapshotServiceMock = new Mock<IProductCostSnapshotService>();
 
         _bomLineRepositoryMock
             .Setup(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()))
@@ -38,7 +36,6 @@ public class DeleteBomLineCommandHandlerTests
 
         _handler = new DeleteBomLineCommandHandler(
             _bomLineRepositoryMock.Object,
-            _snapshotServiceMock.Object,
             TenantTimeTestDoubles.TenantContext(TenantId).Object,
             TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday).Object);
     }
@@ -109,12 +106,6 @@ public class DeleteBomLineCommandHandlerTests
         // whose cost has already been reported on.
         line.ValidTo.Should().Be(TenantToday.AddDays(-3));
 
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     [Fact]
@@ -152,55 +143,6 @@ public class DeleteBomLineCommandHandlerTests
 
         _bomLineRepositoryMock.Verify(
             repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task Handle_OpenLine_CapturesSnapshotBeforeTheRemoval()
-    {
-        Guid lineId = Guid.NewGuid();
-        Guid productId = Guid.NewGuid();
-
-        BomLine line = new BomLine
-        {
-            Id = lineId,
-            ProductId = productId,
-            ValidFrom = new DateOnly(2025, 1, 1),
-        };
-
-        bool lineWasOpenAtCapture = false;
-
-        _bomLineRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(
-                lineId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(line);
-
-        _snapshotServiceMock
-            .Setup(service => service.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .Callback<IReadOnlyCollection<Guid>, string, CancellationToken>(
-                (_, _, _) => lineWasOpenAtCapture = line.ValidTo == null)
-            .Returns(Task.CompletedTask);
-
-        await _handler.Handle(
-            new DeleteBomLineCommand
-            {
-                Id = lineId,
-            },
-            CancellationToken.None);
-
-        // Removal changes material, logistics and packaging at once, so it is a cost-changing event
-        // like any other input edit and has to leave the same trail.
-        lineWasOpenAtCapture.Should().BeTrue();
-
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(productId)),
-                "BomLineRemoved",
-                It.IsAny<CancellationToken>()),
             Times.Once);
     }
 

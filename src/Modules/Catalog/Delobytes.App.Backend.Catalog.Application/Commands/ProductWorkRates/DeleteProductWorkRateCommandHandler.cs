@@ -24,18 +24,15 @@ public class DeleteProductWorkRateResponse
 public class DeleteProductWorkRateCommandHandler : IRequestHandler<DeleteProductWorkRateCommand, DeleteProductWorkRateResponse>
 {
     private readonly IProductWorkRateRepository _repository;
-    private readonly IProductCostSnapshotService _snapshotService;
     private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
     public DeleteProductWorkRateCommandHandler(
         IProductWorkRateRepository repository,
-        IProductCostSnapshotService snapshotService,
         ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _repository = repository;
-        _snapshotService = snapshotService;
         _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
@@ -64,12 +61,6 @@ public class DeleteProductWorkRateCommandHandler : IRequestHandler<DeleteProduct
         // setting the date to "today" for such a version would resolve it as effective for a span
         // that ends before it begins.
         DateOnly removedFrom = today > rate.ValidFrom ? today : rate.ValidFrom.AddDays(1);
-
-        // Captured before the mutation, like Create and Update: removal changes the labour component
-        // of the cost, and skipping the capture would leave a hole in the snapshot history for
-        // exactly the products this operation affects. A different reason is used because "the rate
-        // was withdrawn" and "the rate was corrected" are separate events in the history feed.
-        await _snapshotService.CaptureBeforeChangeAsync(new[] { rate.ProductId }, "WorkRateRemoved", cancellationToken);
 
         rate.Status = ProductWorkRateStatus.Removed;
         rate.RemovedFrom = removedFrom;

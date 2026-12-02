@@ -27,7 +27,6 @@ public class UpsertProductBomCommandHandlerTests
     private readonly Mock<IBomLineRepository> _bomLineRepositoryMock;
     private readonly Mock<IComponentRepository> _componentRepositoryMock;
     private readonly Mock<IProductDirectCostRepository> _directCostRepositoryMock;
-    private readonly Mock<IProductCostSnapshotService> _snapshotServiceMock;
     private readonly UpsertProductBomCommandHandler _handler;
 
     public UpsertProductBomCommandHandlerTests()
@@ -35,7 +34,6 @@ public class UpsertProductBomCommandHandlerTests
         _bomLineRepositoryMock = new Mock<IBomLineRepository>();
         _componentRepositoryMock = new Mock<IComponentRepository>();
         _directCostRepositoryMock = new Mock<IProductDirectCostRepository>();
-        _snapshotServiceMock = new Mock<IProductCostSnapshotService>();
 
         _bomLineRepositoryMock
             .Setup(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()))
@@ -56,7 +54,6 @@ public class UpsertProductBomCommandHandlerTests
             _bomLineRepositoryMock.Object,
             _componentRepositoryMock.Object,
             _directCostRepositoryMock.Object,
-            _snapshotServiceMock.Object,
             TenantTimeTestDoubles.TenantContext(TenantId).Object,
             TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday).Object);
     }
@@ -299,130 +296,6 @@ public class UpsertProductBomCommandHandlerTests
     // ── Этап 5: автоматическая фиксация снапшота ────────────────────────────────────
 
     [Fact]
-    public async Task Handle_ValidCommand_CapturesSnapshotForProductWithBomChangedReason()
-    {
-        Guid productId = Guid.NewGuid();
-
-        _bomLineRepositoryMock
-            .Setup(repository => repository.GetOpenByProductIdAsync(
-                productId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<BomLine>());
-
-        UpsertProductBomCommand command = new UpsertProductBomCommand
-        {
-            ProductId = productId,
-            Lines = new List<UpsertProductBomItem>
-            {
-                new UpsertProductBomItem
-                {
-                    ComponentId = Guid.NewGuid(),
-                    Quantity = 1m,
-                },
-            },
-        };
-
-        await _handler.Handle(command, CancellationToken.None);
-
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.Is<IReadOnlyCollection<Guid>>(ids =>
-                    ids.Count == 1 && ids.Contains(productId)),
-                "BomChanged",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task Handle_ValidCommand_CapturesSnapshotBeforeOpenLinesAreClosed()
-    {
-        Guid productId = Guid.NewGuid();
-
-        BomLine previous = new BomLine
-        {
-            Id = Guid.NewGuid(),
-            ProductId = productId,
-            ComponentId = Guid.NewGuid(),
-            Quantity = 5m,
-            ValidFrom = new DateOnly(2025, 1, 1),
-        };
-
-        bool previousLineWasOpenAtCapture = false;
-        int addedLineCount = 0;
-
-        _bomLineRepositoryMock
-            .Setup(repository => repository.GetOpenByProductIdAsync(
-                productId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<BomLine> { previous });
-
-        _bomLineRepositoryMock
-            .Setup(repository => repository.Add(It.IsAny<BomLine>()))
-            .Callback<BomLine>(_ => addedLineCount++);
-
-        _snapshotServiceMock
-            .Setup(service => service.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .Callback<IReadOnlyCollection<Guid>, string, CancellationToken>(
-                (_, _, _) =>
-                {
-                    // The full replacement must not have started yet, otherwise the snapshot
-                    // would capture the new composition instead of the one being replaced.
-                    previousLineWasOpenAtCapture = previous.ValidTo == null;
-                    addedLineCount.Should().Be(0);
-                })
-            .Returns(Task.CompletedTask);
-
-        UpsertProductBomCommand command = new UpsertProductBomCommand
-        {
-            ProductId = productId,
-            Lines = new List<UpsertProductBomItem>
-            {
-                new UpsertProductBomItem
-                {
-                    ComponentId = Guid.NewGuid(),
-                    Quantity = 1m,
-                },
-            },
-        };
-
-        await _handler.Handle(command, CancellationToken.None);
-
-        previousLineWasOpenAtCapture.Should().BeTrue();
-        previous.ValidTo.Should().Be(TenantToday);
-    }
-
-    [Fact]
-    public async Task Handle_InvalidCommand_DoesNotCaptureSnapshot()
-    {
-        UpsertProductBomCommand command = new UpsertProductBomCommand
-        {
-            ProductId = Guid.NewGuid(),
-            Lines = new List<UpsertProductBomItem>
-            {
-                new UpsertProductBomItem
-                {
-                    ComponentId = Guid.NewGuid(),
-                    Quantity = 0m,
-                },
-            },
-        };
-
-        Func<Task> action = () => _handler.Handle(command, CancellationToken.None);
-
-        await action.Should().ThrowAsync<AppException>();
-
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
-    }
-
-    [Fact]
     public async Task Handle_DirectCostInForce_RejectsCompositionAndDoesNotCaptureSnapshot()
     {
         Guid productId = Guid.NewGuid();
@@ -459,11 +332,5 @@ public class UpsertProductBomCommandHandlerTests
 
         exception.Which.Code.Should().Be(CatalogErrorCodes.ProductCostBasisConflict);
 
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 }

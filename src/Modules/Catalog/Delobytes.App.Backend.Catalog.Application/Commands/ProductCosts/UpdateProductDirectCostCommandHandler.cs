@@ -31,18 +31,15 @@ public class UpdateProductDirectCostCommandHandler
     : IRequestHandler<UpdateProductDirectCostCommand, UpdateProductDirectCostResponse>
 {
     private readonly IProductDirectCostRepository _repository;
-    private readonly IProductCostSnapshotService _snapshotService;
     private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
     public UpdateProductDirectCostCommandHandler(
         IProductDirectCostRepository repository,
-        IProductCostSnapshotService snapshotService,
         ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _repository = repository;
-        _snapshotService = snapshotService;
         _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
@@ -66,8 +63,6 @@ public class UpdateProductDirectCostCommandHandler
         {
             throw new AppException(CatalogErrorCodes.ProductDirectCostNotFound);
         }
-
-        await _snapshotService.CaptureBeforeChangeAsync(new[] { cost.ProductId }, "DirectCostChanged", cancellationToken);
 
         // In place, not a new version: the user is correcting today's figure, not asserting that it
         // was different yesterday. A genuine change of figure is a new version via the basis switch.

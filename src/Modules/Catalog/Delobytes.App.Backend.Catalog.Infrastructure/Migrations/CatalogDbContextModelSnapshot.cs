@@ -860,69 +860,6 @@ namespace Delobytes.App.Backend.Catalog.Infrastructure.Migrations
                     b.ToTable("ProductBarcodes", "catalog");
                 });
 
-            modelBuilder.Entity("Delobytes.App.Backend.Catalog.Domain.Entities.ProductCostSnapshot", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateOnly>("AsOfDate")
-                        .HasColumnType("date");
-
-                    b.Property<DateTimeOffset>("CalculatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<decimal?>("DirectCost")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)");
-
-                    b.Property<bool>("IsComplete")
-                        .HasColumnType("boolean");
-
-                    b.Property<decimal>("LaborCost")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)");
-
-                    b.Property<string>("LinesSnapshotJson")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<decimal>("LogisticsCost")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)");
-
-                    b.Property<decimal>("MaterialCost")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)");
-
-                    b.Property<decimal>("PackagingCost")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)");
-
-                    b.Property<Guid>("ProductId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uuid");
-
-                    b.Property<decimal>("TotalCost")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("numeric(18,4)");
-
-                    b.Property<string>("TriggerReason")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("TenantId");
-
-                    b.HasIndex("ProductId", "AsOfDate");
-
-                    b.ToTable("ProductCostSnapshots", "catalog");
-                });
-
             modelBuilder.Entity("Delobytes.App.Backend.Catalog.Domain.Entities.ProductDirectCost", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1419,17 +1356,6 @@ namespace Delobytes.App.Backend.Catalog.Infrastructure.Migrations
                 {
                     b.HasOne("Delobytes.App.Backend.Catalog.Domain.Entities.Product", "Product")
                         .WithMany("Barcodes")
-                        .HasForeignKey("ProductId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Product");
-                });
-
-            modelBuilder.Entity("Delobytes.App.Backend.Catalog.Domain.Entities.ProductCostSnapshot", b =>
-                {
-                    b.HasOne("Delobytes.App.Backend.Catalog.Domain.Entities.Product", "Product")
-                        .WithMany()
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

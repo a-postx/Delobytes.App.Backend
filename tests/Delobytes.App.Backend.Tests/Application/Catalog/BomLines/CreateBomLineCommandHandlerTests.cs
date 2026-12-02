@@ -19,7 +19,6 @@ public class CreateBomLineCommandHandlerTests
     private readonly Mock<IBomLineRepository> _bomLineRepositoryMock;
     private readonly Mock<IComponentRepository> _componentRepositoryMock;
     private readonly Mock<IProductDirectCostRepository> _directCostRepositoryMock;
-    private readonly Mock<IProductCostSnapshotService> _snapshotServiceMock;
     private readonly CreateBomLineCommandHandler _handler;
 
     public CreateBomLineCommandHandlerTests()
@@ -27,7 +26,6 @@ public class CreateBomLineCommandHandlerTests
         _bomLineRepositoryMock = new Mock<IBomLineRepository>();
         _componentRepositoryMock = new Mock<IComponentRepository>();
         _directCostRepositoryMock = new Mock<IProductDirectCostRepository>();
-        _snapshotServiceMock = new Mock<IProductCostSnapshotService>();
 
         _bomLineRepositoryMock
             .Setup(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()))
@@ -36,8 +34,7 @@ public class CreateBomLineCommandHandlerTests
         _handler = new CreateBomLineCommandHandler(
             _bomLineRepositoryMock.Object,
             _componentRepositoryMock.Object,
-            _directCostRepositoryMock.Object,
-            _snapshotServiceMock.Object);
+            _directCostRepositoryMock.Object);
     }
 
     [Fact]
@@ -260,131 +257,6 @@ public class CreateBomLineCommandHandlerTests
     // ── Этап 5: автоматическая фиксация снапшота ────────────────────────────────────
 
     [Fact]
-    public async Task Handle_ValidCommand_CapturesSnapshotForProductWithBomChangedReason()
-    {
-        Guid productId = Guid.NewGuid();
-        Guid componentId = Guid.NewGuid();
-
-        _componentRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(
-                componentId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Component { Id = componentId, Name = "Material" });
-
-        _bomLineRepositoryMock
-            .Setup(repository => repository.GetOpenByProductIdAsync(
-                productId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<BomLine>());
-
-        CreateBomLineCommand command = new CreateBomLineCommand
-        {
-            ProductId = productId,
-            ComponentId = componentId,
-            Quantity = 2m,
-            ValidFrom = new DateOnly(2026, 5, 1),
-        };
-
-        await _handler.Handle(command, CancellationToken.None);
-
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.Is<IReadOnlyCollection<Guid>>(ids =>
-                    ids.Count == 1 && ids.Contains(productId)),
-                "BomChanged",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task Handle_ValidCommand_CapturesSnapshotBeforeStateChanges()
-    {
-        Guid productId = Guid.NewGuid();
-        Guid componentId = Guid.NewGuid();
-
-        BomLine previous = new BomLine
-        {
-            Id = Guid.NewGuid(),
-            ProductId = productId,
-            ComponentId = componentId,
-            Quantity = 1m,
-            ValidFrom = new DateOnly(2025, 1, 1),
-        };
-
-        bool previousLineWasOpenAtCapture = false;
-        bool newLineExistedAtCapture = false;
-        int addedLineCount = 0;
-
-        _componentRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(
-                componentId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Component { Id = componentId, Name = "Material" });
-
-        _bomLineRepositoryMock
-            .Setup(repository => repository.GetOpenByProductIdAsync(
-                productId,
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<BomLine> { previous });
-
-        _bomLineRepositoryMock
-            .Setup(repository => repository.Add(It.IsAny<BomLine>()))
-            .Callback<BomLine>(_ => addedLineCount++);
-
-        _snapshotServiceMock
-            .Setup(service => service.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .Callback<IReadOnlyCollection<Guid>, string, CancellationToken>(
-                (_, _, _) =>
-                {
-                    // The snapshot has to reflect the composition as it was, so neither the closing
-                    // of the previous version nor the insertion of the new one may have happened yet.
-                    previousLineWasOpenAtCapture = previous.ValidTo == null;
-                    newLineExistedAtCapture = addedLineCount > 0;
-                })
-            .Returns(Task.CompletedTask);
-
-        CreateBomLineCommand command = new CreateBomLineCommand
-        {
-            ProductId = productId,
-            ComponentId = componentId,
-            Quantity = 3m,
-            ValidFrom = new DateOnly(2026, 5, 1),
-        };
-
-        await _handler.Handle(command, CancellationToken.None);
-
-        previousLineWasOpenAtCapture.Should().BeTrue();
-        newLineExistedAtCapture.Should().BeFalse();
-        previous.ValidTo.Should().Be(new DateOnly(2026, 5, 1));
-    }
-
-    [Fact]
-    public async Task Handle_InvalidCommand_DoesNotCaptureSnapshot()
-    {
-        CreateBomLineCommand command = new CreateBomLineCommand
-        {
-            ProductId = Guid.NewGuid(),
-            ComponentId = Guid.NewGuid(),
-            Quantity = -1m,
-            ValidFrom = new DateOnly(2026, 1, 1),
-        };
-
-        Func<Task> action = () => _handler.Handle(command, CancellationToken.None);
-
-        await action.Should().ThrowAsync<AppException>();
-
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
-    }
-
-    [Fact]
     public async Task Handle_DirectCostInForceOnTheVersionDate_RejectsTheLine()
     {
         Guid productId = Guid.NewGuid();
@@ -421,11 +293,5 @@ public class CreateBomLineCommandHandlerTests
 
         exception.Which.Code.Should().Be(CatalogErrorCodes.ProductCostBasisConflict);
 
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 }

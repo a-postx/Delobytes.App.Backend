@@ -33,7 +33,6 @@ public class UpsertProductBomCommandHandler : IRequestHandler<UpsertProductBomCo
     private readonly IBomLineRepository _repository;
     private readonly IComponentRepository _componentRepository;
     private readonly IProductDirectCostRepository _directCostRepository;
-    private readonly IProductCostSnapshotService _snapshotService;
     private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
@@ -41,14 +40,12 @@ public class UpsertProductBomCommandHandler : IRequestHandler<UpsertProductBomCo
         IBomLineRepository repository,
         IComponentRepository componentRepository,
         IProductDirectCostRepository directCostRepository,
-        IProductCostSnapshotService snapshotService,
         ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _repository = repository;
         _componentRepository = componentRepository;
         _directCostRepository = directCostRepository;
-        _snapshotService = snapshotService;
         _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
@@ -77,7 +74,7 @@ public class UpsertProductBomCommandHandler : IRequestHandler<UpsertProductBomCo
         // местной и сдвинула бы вступление состава в силу на предыдущий день.
         DateOnly today = await _tenantTimeService.GetTodayAsync(_tenantContext, cancellationToken);
 
-        // The two cost bases are alternatives, never a sum. The check runs before the snapshot so a
+        // The two cost bases are alternatives, never a sum. The check runs before any mutation so a
         // rejected request leaves no trace of a change that never happened, and it reports the
         // switch endpoint instead of closing the figure on the caller's behalf.
         ProductDirectCost? directCost = await _directCostRepository.GetEffectiveAtAsync(request.ProductId, today, cancellationToken);
@@ -86,8 +83,6 @@ public class UpsertProductBomCommandHandler : IRequestHandler<UpsertProductBomCo
         {
             throw new AppException(CatalogErrorCodes.ProductCostBasisConflict);
         }
-
-        await _snapshotService.CaptureBeforeChangeAsync(new[] { request.ProductId }, "BomChanged", cancellationToken);
 
         IReadOnlyList<BomLine> open = await _repository.GetOpenByProductIdAsync(request.ProductId, cancellationToken);
         DateTimeOffset now = DateTimeOffset.UtcNow;

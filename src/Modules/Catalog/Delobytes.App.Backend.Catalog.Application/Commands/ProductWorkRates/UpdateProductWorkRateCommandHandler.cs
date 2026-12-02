@@ -33,16 +33,13 @@ public class UpdateProductWorkRateCommandHandler : IRequestHandler<UpdateProduct
 {
     private readonly IProductWorkRateRepository _repository;
     private readonly IWorkRateRepository _workRateRepository;
-    private readonly IProductCostSnapshotService _snapshotService;
 
     public UpdateProductWorkRateCommandHandler(
         IProductWorkRateRepository repository,
-        IWorkRateRepository workRateRepository,
-        IProductCostSnapshotService snapshotService)
+        IWorkRateRepository workRateRepository)
     {
         _repository = repository;
         _workRateRepository = workRateRepository;
-        _snapshotService = snapshotService;
     }
 
     public async Task<UpdateProductWorkRateResponse> Handle(UpdateProductWorkRateCommand request, CancellationToken cancellationToken)
@@ -87,8 +84,6 @@ public class UpdateProductWorkRateCommandHandler : IRequestHandler<UpdateProduct
         {
             throw new AppException(CatalogErrorCodes.ProductWorkRateValidFromNotLatest);
         }
-
-        await _snapshotService.CaptureBeforeChangeAsync(new[] { rate.ProductId }, "WorkRateChanged", cancellationToken);
 
         rate.WorkRateId = request.WorkRateId;
         rate.AssemblyRatePerDay = request.AssemblyRatePerDay;

@@ -49,24 +49,6 @@ public class ProductCostsController : ControllerBase
     }
 
     /// <summary>
-    /// Returns the cost history as periods of constant cost, recalculated from the input versions,
-    /// so the client can show how the current cost was reached. The last period is the one in force.
-    /// </summary>
-    /// <param name="productId">Product identifier.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    [HttpGet("{productId:guid}/history")]
-    public async Task<ActionResult<GetProductCostPeriodsResponse>> GetCostPeriods(
-        Guid productId,
-        CancellationToken cancellationToken)
-    {
-        GetProductCostPeriodsResponse response = await _mediator.Send(
-            new GetProductCostPeriodsQuery { ProductId = productId },
-            cancellationToken);
-
-        return Ok(response);
-    }
-
-    /// <summary>
     /// Prices a composition that has not been saved yet. Nothing is persisted, so the editor can
     /// offer a "what would this cost" preview without the side effect of writing the draft.
     /// </summary>

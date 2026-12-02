@@ -38,18 +38,15 @@ public class CreateComponentPriceCommandHandler : IRequestHandler<CreateComponen
     private readonly IComponentRepository _repository;
     private readonly IComponentPriceRepository _priceRepository;
     private readonly IBomLineRepository _bomLineRepository;
-    private readonly IProductCostSnapshotService _snapshotService;
 
     public CreateComponentPriceCommandHandler(
         IComponentRepository repository,
         IComponentPriceRepository priceRepository,
-        IBomLineRepository bomLineRepository,
-        IProductCostSnapshotService snapshotService)
+        IBomLineRepository bomLineRepository)
     {
         _repository = repository;
         _priceRepository = priceRepository;
         _bomLineRepository = bomLineRepository;
-        _snapshotService = snapshotService;
     }
 
     public async Task<CreateComponentPriceResponse> Handle(CreateComponentPriceCommand request, CancellationToken cancellationToken)
@@ -63,8 +60,6 @@ public class CreateComponentPriceCommandHandler : IRequestHandler<CreateComponen
 
         IReadOnlyList<Guid> affectedProductIds = await _bomLineRepository.GetProductIdsByComponentIdAsync(
             request.ComponentId, cancellationToken);
-
-        await _snapshotService.CaptureBeforeChangeAsync(affectedProductIds, "ComponentPriceChanged", cancellationToken);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
 

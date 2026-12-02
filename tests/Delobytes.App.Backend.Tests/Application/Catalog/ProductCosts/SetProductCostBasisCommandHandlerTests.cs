@@ -29,7 +29,6 @@ public class SetProductCostBasisCommandHandlerTests
     private readonly Mock<IBomLineRepository> _bomLineRepositoryMock;
     private readonly Mock<IComponentRepository> _componentRepositoryMock;
     private readonly Mock<IProductDirectCostRepository> _directCostRepositoryMock;
-    private readonly Mock<IProductCostSnapshotService> _snapshotServiceMock;
     private readonly SetProductCostBasisCommandHandler _handler;
 
     public SetProductCostBasisCommandHandlerTests()
@@ -38,7 +37,6 @@ public class SetProductCostBasisCommandHandlerTests
         _bomLineRepositoryMock = new Mock<IBomLineRepository>();
         _componentRepositoryMock = new Mock<IComponentRepository>();
         _directCostRepositoryMock = new Mock<IProductDirectCostRepository>();
-        _snapshotServiceMock = new Mock<IProductCostSnapshotService>();
 
         _bomLineRepositoryMock
             .Setup(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()))
@@ -53,7 +51,6 @@ public class SetProductCostBasisCommandHandlerTests
             _bomLineRepositoryMock.Object,
             _componentRepositoryMock.Object,
             _directCostRepositoryMock.Object,
-            _snapshotServiceMock.Object,
             TenantTimeTestDoubles.TenantContext(TenantId).Object,
             TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday).Object);
     }
@@ -101,12 +98,6 @@ public class SetProductCostBasisCommandHandlerTests
             repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),
             Times.Once);
 
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(productId)),
-                "CostBasisChanged",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
     }
 
     [Fact]
@@ -145,12 +136,6 @@ public class SetProductCostBasisCommandHandlerTests
             Times.Never);
 
         // The figure is edited inside the same basis: this is not a switch of the cost source.
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(productId)),
-                "DirectCostChanged",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
     }
 
     [Fact]
@@ -180,20 +165,6 @@ public class SetProductCostBasisCommandHandlerTests
             CancellationToken.None);
 
         // Same basis, new amount: the history must not claim the user switched the source.
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(productId)),
-                "DirectCostChanged",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                "CostBasisChanged",
-                It.IsAny<CancellationToken>()),
-            Times.Never);
-
         // A version that started earlier is closed and replaced by a version from today.
         existing.ValidTo.Should().Be(TenantToday);
         _directCostRepositoryMock.Verify(
@@ -228,12 +199,6 @@ public class SetProductCostBasisCommandHandlerTests
             CancellationToken.None);
 
         // The basis stays on the composition, so only the composition changed.
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                "BomChanged",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
     }
 
     [Fact]
@@ -325,12 +290,6 @@ public class SetProductCostBasisCommandHandlerTests
         captured.ValidFrom.Should().Be(TenantToday);
 
         // Figure → composition is a genuine switch of the cost source.
-        _snapshotServiceMock.Verify(
-            service => service.CaptureBeforeChangeAsync(
-                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(productId)),
-                "CostBasisChanged",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
     }
 
     private void SetupProduct(Guid productId)

@@ -18,7 +18,6 @@ public class CreateProductWorkRateCommandHandlerTests
 {
     private readonly Mock<IProductWorkRateRepository> _repositoryMock = new();
     private readonly Mock<IWorkRateRepository> _workRateRepositoryMock = new();
-    private readonly Mock<IProductCostSnapshotService> _snapshotServiceMock = new();
 
     private CreateProductWorkRateCommandHandler BuildHandler()
     {
@@ -38,8 +37,7 @@ public class CreateProductWorkRateCommandHandlerTests
 
         return new CreateProductWorkRateCommandHandler(
             _repositoryMock.Object,
-            _workRateRepositoryMock.Object,
-            _snapshotServiceMock.Object);
+            _workRateRepositoryMock.Object);
     }
 
     private static WorkRate BuildWorkRate(Guid id)
@@ -92,141 +90,6 @@ public class CreateProductWorkRateCommandHandlerTests
 
     // ── Этап 5: автоматическая фиксация снапшота ─────────────────────────────────────
 
-    [Fact]
-    public async Task Handle_ValidCommand_CapturesSnapshotForProductWithWorkRateChangedReason()
-    {
-        Guid productId = Guid.NewGuid();
-        Guid workRateId = Guid.NewGuid();
-
-        _workRateRepositoryMock
-            .Setup(r => r.GetByIdAsync(workRateId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(BuildWorkRate(workRateId));
-
-        CreateProductWorkRateCommandHandler handler = BuildHandler();
-
-        CreateProductWorkRateCommand command = new CreateProductWorkRateCommand
-        {
-            ProductId = productId,
-            WorkRateId = workRateId,
-            AssemblyRatePerDay = 12,
-            ValidFrom = new DateOnly(2026, 5, 1),
-        };
-
-        await handler.Handle(command, CancellationToken.None);
-
-        _snapshotServiceMock.Verify(
-            s => s.CaptureBeforeChangeAsync(
-                It.Is<IReadOnlyCollection<Guid>>(ids =>
-                    ids.Count == 1 && ids.Contains(productId)),
-                "WorkRateChanged",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task Handle_ValidCommand_CapturesSnapshotBeforeNewRateIsSaved()
-    {
-        Guid productId = Guid.NewGuid();
-        Guid workRateId = Guid.NewGuid();
-
-        bool savedAtCapture = false;
-        bool addedAtCapture = false;
-
-        _workRateRepositoryMock
-            .Setup(r => r.GetByIdAsync(workRateId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(BuildWorkRate(workRateId));
-
-        _repositoryMock
-            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .Callback(() => savedAtCapture = true)
-            .ReturnsAsync(1);
-
-        _repositoryMock
-            .Setup(r => r.Add(It.IsAny<ProductWorkRate>()))
-            .Callback<ProductWorkRate>(_ => addedAtCapture = true);
-
-        _repositoryMock
-            .Setup(r => r.GetByProductIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Array.Empty<ProductWorkRate>());
-
-        _repositoryMock
-            .Setup(r => r.GetActiveByProductIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((ProductWorkRate?)null);
-
-        _snapshotServiceMock
-            .Setup(s => s.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .Callback<IReadOnlyCollection<Guid>, string, CancellationToken>(
-                (_, _, _) =>
-                {
-                    // The rate that is about to replace the current one must not be visible in the
-                    // context yet: the raw calculation resolves the effective version by date and
-                    // would otherwise pick the freshly added row.
-                    savedAtCapture.Should().BeFalse();
-                    addedAtCapture.Should().BeFalse();
-                })
-            .Returns(Task.CompletedTask);
-
-        CreateProductWorkRateCommandHandler handler =
-            new CreateProductWorkRateCommandHandler(
-                _repositoryMock.Object,
-                _workRateRepositoryMock.Object,
-                _snapshotServiceMock.Object);
-
-        CreateProductWorkRateCommand command = new CreateProductWorkRateCommand
-        {
-            ProductId = productId,
-            WorkRateId = workRateId,
-            AssemblyRatePerDay = 16,
-            ValidFrom = DateOnly.FromDateTime(DateTime.UtcNow),
-        };
-
-        await handler.Handle(command, CancellationToken.None);
-
-        _snapshotServiceMock.Verify(
-            s => s.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task Handle_MissingWorkRate_DoesNotCaptureSnapshot()
-    {
-        Guid workRateId = Guid.NewGuid();
-
-        _workRateRepositoryMock
-            .Setup(r => r.GetByIdAsync(workRateId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((WorkRate?)null);
-
-        CreateProductWorkRateCommandHandler handler = BuildHandler();
-
-        CreateProductWorkRateCommand command = new CreateProductWorkRateCommand
-        {
-            ProductId = Guid.NewGuid(),
-            WorkRateId = workRateId,
-            AssemblyRatePerDay = 8,
-            ValidFrom = new DateOnly(2026, 1, 1),
-        };
-
-        Func<Task> action = () => handler.Handle(command, CancellationToken.None);
-
-        await action.Should().ThrowAsync<AppException>();
-
-        _snapshotServiceMock.Verify(
-            s => s.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
-
-        _repositoryMock.Verify(
-            r => r.SaveChangesAsync(It.IsAny<CancellationToken>()),
-            Times.Never);
-    }
     // ── Supersede-on-create ──────────────────────────────────────────────────────────────────
 
     private static ProductWorkRate BuildActiveRate(Guid productId, Guid workRateId, DateOnly validFrom)
@@ -284,58 +147,6 @@ public class CreateProductWorkRateCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_SecondVersion_DeactivatesPreviousRateAfterCapturingSnapshot()
-    {
-        Guid productId = Guid.NewGuid();
-        Guid workRateId = Guid.NewGuid();
-
-        ProductWorkRate previousRate = BuildActiveRate(productId, workRateId, new DateOnly(2026, 1, 1));
-        bool capturedBeforeDeactivation = false;
-
-        _workRateRepositoryMock
-            .Setup(r => r.GetByIdAsync(workRateId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(BuildWorkRate(workRateId));
-
-        CreateProductWorkRateCommandHandler handler = BuildHandler();
-
-        _repositoryMock
-            .Setup(r => r.GetByProductIdAsync(productId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new[] { previousRate });
-
-        _repositoryMock
-            .Setup(r => r.GetActiveByProductIdAsync(productId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(previousRate);
-
-        _snapshotServiceMock
-            .Setup(s => s.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .Callback<IReadOnlyCollection<Guid>, string, CancellationToken>(
-                (_, _, _) =>
-                {
-                    // The raw calculation resolves the effective version by date; the previous
-                    // version must still be active (and the new one not yet added) at this point.
-                    previousRate.Status.Should().Be(ProductWorkRateStatus.Active);
-                    capturedBeforeDeactivation = true;
-                })
-            .Returns(Task.CompletedTask);
-
-        CreateProductWorkRateCommand command = new CreateProductWorkRateCommand
-        {
-            ProductId = productId,
-            WorkRateId = workRateId,
-            AssemblyRatePerDay = 20,
-            ValidFrom = new DateOnly(2026, 6, 1),
-        };
-
-        await handler.Handle(command, CancellationToken.None);
-
-        capturedBeforeDeactivation.Should().BeTrue();
-        previousRate.Status.Should().Be(ProductWorkRateStatus.Superseded);
-    }
-
-    [Fact]
     public async Task Handle_DuplicateValidFromForSameProduct_ThrowsValidFromConflict()
     {
         Guid productId = Guid.NewGuid();
@@ -366,13 +177,6 @@ public class CreateProductWorkRateCommandHandlerTests
 
         AppException exception = (await action.Should().ThrowAsync<AppException>()).Which;
         exception.Code.Should().Be(CatalogErrorCodes.ProductWorkRateValidFromConflict);
-
-        _snapshotServiceMock.Verify(
-            s => s.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
 
         _repositoryMock.Verify(r => r.Add(It.IsAny<ProductWorkRate>()), Times.Never);
         _repositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);

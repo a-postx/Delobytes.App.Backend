@@ -289,22 +289,4 @@ public class WorkRateUpdateTests
 
     // ── Этап 5: отсутствие триггера снапшота ─────────────────────────────────────
 
-    [Fact]
-    public async Task UpdateWorkRate_DoesNotTakeSnapshotDependency()
-    {
-        // UpdateWorkRate can only rename and toggle IsActive, and neither the name nor the
-        // activity flag takes part in the cost calculation: the wage is resolved from
-        // WorkRateVersions, whose lookup ignores IsActive. This command therefore cannot move a
-        // product cost and takes no IProductCostSnapshotService — the constructor stays
-        // single-argument. The test pins that down, because giving this handler the snapshot
-        // service would mean capturing on a change that does not affect the calculation.
-        Type[] parameterTypes = typeof(UpdateWorkRateCommandHandler)
-            .GetConstructors()
-            .Single()
-            .GetParameters()
-            .Select(parameter => parameter.ParameterType)
-            .ToArray();
-
-        parameterTypes.Should().Equal(typeof(IWorkRateRepository));
-    }
 }

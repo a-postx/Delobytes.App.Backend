@@ -1,4 +1,4 @@
-using Delobytes.App.Backend.Catalog.Application.Commands.Products;
+﻿using Delobytes.App.Backend.Catalog.Application.Commands.Products;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using MediatR;
@@ -113,21 +113,6 @@ public class ProductsController : ControllerBase
             cancellationToken);
 
         return NoContent();
-    }
-
-    /// <summary>Gets the cost history.</summary>
-    [HttpGet("{id:guid}/cost/history")]
-    public async Task<ActionResult<GetProductCostHistoryResponse>> GetCostHistory(
-        Guid id,
-        [FromQuery] int skip = 0,
-        [FromQuery] int take = 50,
-        CancellationToken cancellationToken = default)
-    {
-        GetProductCostHistoryResponse response = await _mediator.Send(
-            new GetProductCostHistoryQuery { ProductId = id, Skip = skip, Take = take },
-            cancellationToken);
-
-        return Ok(response);
     }
 
     /// <summary>Adds the product to archive.</summary>

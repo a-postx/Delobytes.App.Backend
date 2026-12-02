@@ -18,7 +18,6 @@ public class CreateWorkRateVersionCommandHandlerTests
     private readonly Mock<IWorkRateRepository> _workRateRepoMock = new();
     private readonly Mock<IWorkRateVersionRepository> _versionRepoMock = new();
     private readonly Mock<IProductWorkRateRepository> _productWorkRateRepoMock = new();
-    private readonly Mock<IProductCostSnapshotService> _snapshotServiceMock = new();
 
     private CreateWorkRateVersionCommandHandler BuildHandler(
         IReadOnlyCollection<Guid>? affectedProductIds = null)
@@ -34,8 +33,7 @@ public class CreateWorkRateVersionCommandHandlerTests
         return new CreateWorkRateVersionCommandHandler(
             _workRateRepoMock.Object,
             _versionRepoMock.Object,
-            _productWorkRateRepoMock.Object,
-            _snapshotServiceMock.Object);
+            _productWorkRateRepoMock.Object);
     }
 
     private static WorkRate BuildWorkRate(Guid? id = null)
@@ -299,87 +297,6 @@ public class CreateWorkRateVersionCommandHandlerTests
         // Assert
         workRate.UpdatedAt.Should().NotBeNull();
         workRate.UpdatedAt.Should().BeAfter(originalUpdatedAt);
-    }
-
-    [Fact]
-    public async Task CreateWorkRateVersion_AffectedProducts_CapturesSnapshotsBeforeTheChange()
-    {
-        // A wage change moves the cost of every product assembled at this rate, so the figures in
-        // force before the change have to be captured first.
-        Guid productId = Guid.NewGuid();
-
-        WorkRate workRate = BuildWorkRate();
-
-        _workRateRepoMock
-            .Setup(r => r.GetByIdAsync(workRate.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(workRate);
-
-        _versionRepoMock
-            .Setup(r => r.GetActiveByWorkRateIdAsync(workRate.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((WorkRateVersion?)null);
-
-        _versionRepoMock
-            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
-
-        CreateWorkRateVersionCommandHandler handler = BuildHandler(new[] { productId });
-
-        CreateWorkRateVersionCommand command = new CreateWorkRateVersionCommand
-        {
-            WorkRateId = workRate.Id,
-            DailyWage = 3500m,
-            ValidFrom = new DateOnly(2026, 4, 1),
-        };
-
-        // Act
-        await handler.Handle(command, CancellationToken.None);
-
-        // Assert
-        _snapshotServiceMock.Verify(
-            s => s.CaptureBeforeChangeAsync(
-                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(productId)),
-                "WorkRateChanged",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task CreateWorkRateVersion_NoAffectedProducts_StillCapturesEmptySet()
-    {
-        // Arrange
-        WorkRate workRate = BuildWorkRate();
-
-        _workRateRepoMock
-            .Setup(r => r.GetByIdAsync(workRate.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(workRate);
-
-        _versionRepoMock
-            .Setup(r => r.GetActiveByWorkRateIdAsync(workRate.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((WorkRateVersion?)null);
-
-        _versionRepoMock
-            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
-
-        CreateWorkRateVersionCommandHandler handler = BuildHandler();
-
-        CreateWorkRateVersionCommand command = new CreateWorkRateVersionCommand
-        {
-            WorkRateId = workRate.Id,
-            DailyWage = 3500m,
-            ValidFrom = new DateOnly(2026, 4, 1),
-        };
-
-        // Act
-        await handler.Handle(command, CancellationToken.None);
-
-        // Assert
-        _snapshotServiceMock.Verify(
-            s => s.CaptureBeforeChangeAsync(
-                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 0),
-                "WorkRateChanged",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
     }
 
     [Fact]

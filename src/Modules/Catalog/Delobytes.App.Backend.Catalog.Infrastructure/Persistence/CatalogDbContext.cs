@@ -1,4 +1,4 @@
-using Delobytes.App.Backend.Catalog.Domain.Entities;
+﻿using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -31,7 +31,6 @@ public class CatalogDbContext : TenantScopedDbContext
     public DbSet<WorkRateVersion> WorkRateVersions => Set<WorkRateVersion>();
     public DbSet<ProductWorkRate> ProductWorkRates => Set<ProductWorkRate>();
     public DbSet<ProductDirectCost> ProductDirectCosts => Set<ProductDirectCost>();
-    public DbSet<ProductCostSnapshot> ProductCostSnapshots => Set<ProductCostSnapshot>();
     public DbSet<NumberingSequence> NumberingSequences => Set<NumberingSequence>();
     public DbSet<NumberingScheme> NumberingSchemes => Set<NumberingScheme>();
     public DbSet<NumberingSegment> NumberingSegments => Set<NumberingSegment>();

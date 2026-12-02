@@ -18,7 +18,6 @@ public class ComponentPriceCommandHandlerTests
     private readonly Mock<IComponentRepository> _componentRepoMock = new();
     private readonly Mock<IComponentPriceRepository> _priceRepoMock = new();
     private readonly Mock<IBomLineRepository> _bomLineRepoMock = new();
-    private readonly Mock<IProductCostSnapshotService> _snapshotServiceMock = new();
 
     private CreateComponentPriceCommandHandler BuildHandler(
         IReadOnlyCollection<Guid>? affectedProductIds = null)
@@ -34,8 +33,7 @@ public class ComponentPriceCommandHandlerTests
         return new CreateComponentPriceCommandHandler(
             _componentRepoMock.Object,
             _priceRepoMock.Object,
-            _bomLineRepoMock.Object,
-            _snapshotServiceMock.Object);
+            _bomLineRepoMock.Object);
     }
 
     private static Component BuildComponent(Guid? id = null)
@@ -356,177 +354,4 @@ public class ComponentPriceCommandHandlerTests
 
     // ── Этап 5: автоматическая фиксация снапшота ─────────────────────────────────────
 
-    [Fact]
-    public async Task CreateComponentPrice_UsedByProducts_CapturesSnapshotForEveryAffectedProduct()
-    {
-        // Arrange
-        Component component = BuildComponent();
-        Guid firstProductId = Guid.NewGuid();
-        Guid secondProductId = Guid.NewGuid();
-
-        _componentRepoMock
-            .Setup(r => r.GetByIdAsync(component.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(component);
-
-        _priceRepoMock
-            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
-
-        CreateComponentPriceCommandHandler handler = BuildHandler(new[] { firstProductId, secondProductId });
-
-        CreateComponentPriceCommand command = new CreateComponentPriceCommand
-        {
-            ComponentId = component.Id,
-            PricePerUnit = 200.0m,
-            ValidFrom = new DateOnly(2026, 7, 1),
-        };
-
-        // Act
-        await handler.Handle(command, CancellationToken.None);
-
-        // Assert
-        _bomLineRepoMock.Verify(
-            r => r.GetProductIdsByComponentIdAsync(component.Id, It.IsAny<CancellationToken>()),
-            Times.Once);
-
-        _snapshotServiceMock.Verify(
-            s => s.CaptureBeforeChangeAsync(
-                It.Is<IReadOnlyCollection<Guid>>(ids =>
-                    ids.Count == 2 &&
-                    ids.Contains(firstProductId) &&
-                    ids.Contains(secondProductId)),
-                "ComponentPriceChanged",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task CreateComponentPrice_CapturesSnapshotBeforePreviousPriceIsDeactivated()
-    {
-        // Arrange
-        Component component = BuildComponent();
-        ComponentPrice previous = new ComponentPrice
-        {
-            Id = Guid.NewGuid(),
-            ComponentId = component.Id,
-            PricePerUnit = 100.0m,
-            SupplierId = null,
-            ValidFrom = new DateOnly(2025, 1, 1),
-            IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow.AddMonths(-1),
-        };
-
-        Guid productId = Guid.NewGuid();
-        bool previousPriceWasActiveAtCapture = false;
-
-        _componentRepoMock
-            .Setup(r => r.GetByIdAsync(component.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(component);
-
-        _priceRepoMock
-            .Setup(r => r.GetActiveByComponentIdAsync(component.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(previous);
-
-        _priceRepoMock
-            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
-
-        _snapshotServiceMock
-            .Setup(s => s.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .Callback<IReadOnlyCollection<Guid>, string, CancellationToken>(
-                (_, _, _) =>
-                {
-                    // Touching IsActive in memory before the capture would make the calculation
-                    // inside the snapshot ignore the price that is still in force, so the
-                    // capture has to happen while the old version is untouched.
-                    previousPriceWasActiveAtCapture = previous.IsActive;
-                })
-            .Returns(Task.CompletedTask);
-
-        CreateComponentPriceCommandHandler handler = BuildHandler(new[] { productId });
-
-        CreateComponentPriceCommand command = new CreateComponentPriceCommand
-        {
-            ComponentId = component.Id,
-            PricePerUnit = 250.0m,
-            ValidFrom = new DateOnly(2026, 8, 1),
-        };
-
-        // Act
-        await handler.Handle(command, CancellationToken.None);
-
-        // Assert
-        previousPriceWasActiveAtCapture.Should().BeTrue();
-        previous.IsActive.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task CreateComponentPrice_UnknownComponent_DoesNotCaptureSnapshot()
-    {
-        // Arrange
-        _componentRepoMock
-            .Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Component?)null);
-
-        CreateComponentPriceCommandHandler handler = BuildHandler();
-
-        CreateComponentPriceCommand command = new CreateComponentPriceCommand
-        {
-            ComponentId = Guid.NewGuid(),
-            PricePerUnit = 100.0m,
-            ValidFrom = new DateOnly(2026, 1, 1),
-        };
-
-        // Act
-        Func<Task> act = () => handler.Handle(command, CancellationToken.None);
-
-        // Assert
-        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
-        exception.Code.Should().Be(CatalogErrorCodes.ComponentNotFound);
-
-        _snapshotServiceMock.Verify(
-            s => s.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
-    }
-
-    [Fact]
-    public async Task CreateComponentPrice_NotUsedByAnyProduct_StillCallsCaptureWithEmptySet()
-    {
-        // Arrange
-        Component component = BuildComponent();
-
-        _componentRepoMock
-            .Setup(r => r.GetByIdAsync(component.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(component);
-
-        _priceRepoMock
-            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
-
-        CreateComponentPriceCommandHandler handler = BuildHandler(Array.Empty<Guid>());
-
-        CreateComponentPriceCommand command = new CreateComponentPriceCommand
-        {
-            ComponentId = component.Id,
-            PricePerUnit = 300.0m,
-            ValidFrom = new DateOnly(2026, 9, 1),
-        };
-
-        // Act
-        await handler.Handle(command, CancellationToken.None);
-
-        // Assert
-        _snapshotServiceMock.Verify(
-            s => s.CaptureBeforeChangeAsync(
-                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 0),
-                "ComponentPriceChanged",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
 }

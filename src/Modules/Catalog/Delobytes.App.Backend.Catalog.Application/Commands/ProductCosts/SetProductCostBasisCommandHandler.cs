@@ -61,7 +61,6 @@ public class SetProductCostBasisCommandHandler
     private readonly IBomLineRepository _bomLineRepository;
     private readonly IComponentRepository _componentRepository;
     private readonly IProductDirectCostRepository _directCostRepository;
-    private readonly IProductCostSnapshotService _snapshotService;
     private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
@@ -70,7 +69,6 @@ public class SetProductCostBasisCommandHandler
         IBomLineRepository bomLineRepository,
         IComponentRepository componentRepository,
         IProductDirectCostRepository directCostRepository,
-        IProductCostSnapshotService snapshotService,
         ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
@@ -78,7 +76,6 @@ public class SetProductCostBasisCommandHandler
         _bomLineRepository = bomLineRepository;
         _componentRepository = componentRepository;
         _directCostRepository = directCostRepository;
-        _snapshotService = snapshotService;
         _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
@@ -101,13 +98,6 @@ public class SetProductCostBasisCommandHandler
 
         List<BomLine> openComposition = (await _bomLineRepository.GetOpenByProductIdAsync(product.Id, cancellationToken)).ToList();
         ProductDirectCost? openFigure = await _directCostRepository.GetOpenByProductIdAsync(product.Id, cancellationToken);
-
-        // Captured before any mutation and under the old basis: the snapshot must describe what the
-        // cost was before the change, not after it. The reason names what actually changed: a new
-        // figure inside the figure basis is not a switch of the basis, and reporting it as one made
-        // the history claim the user had switched sources twice.
-        string triggerReason = ResolveSnapshotTrigger(request.Basis, openFigure);
-        await _snapshotService.CaptureBeforeChangeAsync(new[] { product.Id }, triggerReason, cancellationToken);
 
         if (request.Basis == CostBasis.DirectCost)
         {
@@ -210,25 +200,6 @@ public class SetProductCostBasisCommandHandler
         _directCostRepository.Add(cost);
 
         return cost.Id;
-    }
-
-    /// <summary>
-    /// Names what the request actually changes, so the history does not report a figure edit as a
-    /// switch of the cost basis. A figure already in force means the basis stays and only its amount
-    /// changes; without a figure the request moves the product between the two bases.
-    /// </summary>
-    /// <param name="targetBasis">Basis the request writes.</param>
-    /// <param name="openFigure">Figure in force before the change, if any.</param>
-    /// <returns>Snapshot trigger reason for the change.</returns>
-    private static string ResolveSnapshotTrigger(CostBasis targetBasis, ProductDirectCost? openFigure)
-    {
-        if (targetBasis == CostBasis.DirectCost)
-        {
-            return openFigure == null ? "CostBasisChanged" : "DirectCostChanged";
-        }
-
-        // Writing a composition over an existing one is a composition change, not a basis switch.
-        return openFigure == null ? "BomChanged" : "CostBasisChanged";
     }
 
     private async Task ReplaceCompositionAsync(

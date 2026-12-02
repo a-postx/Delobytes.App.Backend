@@ -28,18 +28,15 @@ public class DeleteProductDirectCostCommandHandler
     : IRequestHandler<DeleteProductDirectCostCommand, DeleteProductDirectCostResponse>
 {
     private readonly IProductDirectCostRepository _repository;
-    private readonly IProductCostSnapshotService _snapshotService;
     private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
     public DeleteProductDirectCostCommandHandler(
         IProductDirectCostRepository repository,
-        IProductCostSnapshotService snapshotService,
         ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _repository = repository;
-        _snapshotService = snapshotService;
         _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
@@ -63,8 +60,6 @@ public class DeleteProductDirectCostCommandHandler
         {
             return new DeleteProductDirectCostResponse();
         }
-
-        await _snapshotService.CaptureBeforeChangeAsync(new[] { cost.ProductId }, "DirectCostRemoved", cancellationToken);
 
         // A version withdrawn on the day it was meant to start gets an empty interval instead of an
         // inverted one, exactly as BomLine and ProductWorkRate do.

@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Numbering;
@@ -56,7 +56,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IProductDirectCostRepository, ProductDirectCostRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IChannelProductRepository, ChannelProductRepository>();
-        services.AddScoped<IProductCostSnapshotRepository, ProductCostSnapshotRepository>();
 
         // The read contract other modules resolve SKUs through. Scoped: it reads the scoped
         // CatalogDbContext, whose tenant filter is what keeps the result inside one tenant.
@@ -75,7 +74,6 @@ public static class ServiceCollectionExtensions
 
         // Scoped because the repositories it reads through are bound to the scoped DbContext.
         services.AddScoped<ICostCalculator, ProductCostCalculator>();
-        services.AddScoped<IProductCostSnapshotService, ProductCostSnapshotService>();
 
 
         // Marketplace photo downloads are plain unauthenticated GETs, so no message handler

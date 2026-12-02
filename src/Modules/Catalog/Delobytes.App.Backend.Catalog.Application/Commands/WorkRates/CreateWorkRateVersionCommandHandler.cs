@@ -33,18 +33,15 @@ public class CreateWorkRateVersionCommandHandler : IRequestHandler<CreateWorkRat
     private readonly IWorkRateRepository _repository;
     private readonly IWorkRateVersionRepository _versionRepository;
     private readonly IProductWorkRateRepository _productWorkRateRepository;
-    private readonly IProductCostSnapshotService _snapshotService;
 
     public CreateWorkRateVersionCommandHandler(
         IWorkRateRepository repository,
         IWorkRateVersionRepository versionRepository,
-        IProductWorkRateRepository productWorkRateRepository,
-        IProductCostSnapshotService snapshotService)
+        IProductWorkRateRepository productWorkRateRepository)
     {
         _repository = repository;
         _versionRepository = versionRepository;
         _productWorkRateRepository = productWorkRateRepository;
-        _snapshotService = snapshotService;
     }
 
     public async Task<CreateWorkRateVersionResponse> Handle(CreateWorkRateVersionCommand request, CancellationToken cancellationToken)
@@ -58,8 +55,6 @@ public class CreateWorkRateVersionCommandHandler : IRequestHandler<CreateWorkRat
 
         IReadOnlyList<Guid> affectedProductIds = await _productWorkRateRepository.GetProductIdsByWorkRateIdAsync(
             request.WorkRateId, cancellationToken);
-
-        await _snapshotService.CaptureBeforeChangeAsync(affectedProductIds, "WorkRateChanged", cancellationToken);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
 

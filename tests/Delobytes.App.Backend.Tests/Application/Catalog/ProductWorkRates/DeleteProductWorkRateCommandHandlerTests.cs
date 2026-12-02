@@ -33,7 +33,6 @@ public class DeleteProductWorkRateCommandHandlerTests
     private static readonly DateOnly TenantToday = new DateOnly(2026, 11, 9);
 
     private readonly Mock<IProductWorkRateRepository> _repositoryMock = new();
-    private readonly Mock<IProductCostSnapshotService> _snapshotServiceMock = new();
 
     private DeleteProductWorkRateCommandHandler BuildHandler()
     {
@@ -43,7 +42,6 @@ public class DeleteProductWorkRateCommandHandlerTests
 
         return new DeleteProductWorkRateCommandHandler(
             _repositoryMock.Object,
-            _snapshotServiceMock.Object,
             TenantTimeTestDoubles.TenantContext(TenantId).Object,
             TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday).Object);
     }
@@ -129,43 +127,6 @@ public class DeleteProductWorkRateCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ExistingRate_CapturesSnapshotBeforeMutatingTheRow()
-    {
-        ProductWorkRate rate = BuildRate(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-10));
-        bool capturedBeforeMutation = false;
-
-        ArrangeExistingRate(rate);
-
-        _snapshotServiceMock
-            .Setup(s => s.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .Callback<IReadOnlyCollection<Guid>, string, CancellationToken>((_, _, _) =>
-            {
-                // The snapshot describes the product as it was before the removal, so the row must
-                // still read as Active when the capture runs.
-                rate.Status.Should().Be(ProductWorkRateStatus.Active);
-                rate.RemovedFrom.Should().BeNull();
-                capturedBeforeMutation = true;
-            })
-            .Returns(Task.CompletedTask);
-
-        DeleteProductWorkRateCommandHandler handler = BuildHandler();
-
-        await handler.Handle(new DeleteProductWorkRateCommand { Id = rate.Id }, CancellationToken.None);
-
-        capturedBeforeMutation.Should().BeTrue();
-
-        _snapshotServiceMock.Verify(
-            s => s.CaptureBeforeChangeAsync(
-                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(rate.ProductId)),
-                "WorkRateRemoved",
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
     public async Task Handle_AlreadyRemovedVersion_IsIdempotentAndKeepsTheOriginalRemovalDate()
     {
         DateOnly originalRemoval = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-5);
@@ -183,39 +144,7 @@ public class DeleteProductWorkRateCommandHandlerTests
         // RemovedFrom forward would extend the period the version is still charged for.
         rate.RemovedFrom.Should().Be(originalRemoval);
 
-        _snapshotServiceMock.Verify(
-            s => s.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
-
         _repositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact]
-    public async Task Handle_UnknownId_ReturnsNotFoundAndCapturesNoSnapshot()
-    {
-        _repositoryMock
-            .Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((ProductWorkRate?)null);
-
-        DeleteProductWorkRateCommandHandler handler = BuildHandler();
-
-        Func<Task> act = () => handler.Handle(
-            new DeleteProductWorkRateCommand { Id = Guid.NewGuid() },
-            CancellationToken.None);
-
-        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
-        exception.Code.Should().Be(CatalogErrorCodes.ProductWorkRateNotFound);
-
-        _snapshotServiceMock.Verify(
-            s => s.CaptureBeforeChangeAsync(
-                It.IsAny<IReadOnlyCollection<Guid>>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
-
-        _repositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
-    }
 }

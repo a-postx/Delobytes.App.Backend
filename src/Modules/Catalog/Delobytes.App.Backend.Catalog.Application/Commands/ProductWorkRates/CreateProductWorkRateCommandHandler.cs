@@ -31,16 +31,13 @@ public class CreateProductWorkRateCommandHandler : IRequestHandler<CreateProduct
 {
     private readonly IProductWorkRateRepository _repository;
     private readonly IWorkRateRepository _workRateRepository;
-    private readonly IProductCostSnapshotService _snapshotService;
 
     public CreateProductWorkRateCommandHandler(
         IProductWorkRateRepository repository,
-        IWorkRateRepository workRateRepository,
-        IProductCostSnapshotService snapshotService)
+        IWorkRateRepository workRateRepository)
     {
         _repository = repository;
         _workRateRepository = workRateRepository;
-        _snapshotService = snapshotService;
     }
 
     public async Task<CreateProductWorkRateResponse> Handle(CreateProductWorkRateCommand request, CancellationToken cancellationToken)
@@ -58,8 +55,6 @@ public class CreateProductWorkRateCommandHandler : IRequestHandler<CreateProduct
         {
             throw new AppException(CatalogErrorCodes.ProductWorkRateValidFromConflict);
         }
-
-        await _snapshotService.CaptureBeforeChangeAsync(new[] { request.ProductId }, "WorkRateChanged", cancellationToken);
 
         // Supersede the version currently in force, mirroring CreateComponentPriceCommandHandler:
         // without this, several rows per product could stay Active simultaneously. The lookup

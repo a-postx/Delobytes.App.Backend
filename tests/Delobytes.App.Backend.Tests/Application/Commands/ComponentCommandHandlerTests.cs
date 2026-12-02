@@ -22,7 +22,6 @@ public class ComponentCommandHandlerTests
     private readonly Mock<IComponentRepository> _repoMock = new();
     private readonly Mock<IComponentPriceRepository> _priceRepoMock = new();
     private readonly Mock<IBomLineRepository> _bomLineRepoMock = new();
-    private readonly Mock<IProductCostSnapshotService> _snapshotServiceMock = new();
 
     private CreateComponentPriceCommandHandler CreatePriceHandler()
     {
@@ -35,8 +34,7 @@ public class ComponentCommandHandlerTests
         return new CreateComponentPriceCommandHandler(
             _repoMock.Object,
             _priceRepoMock.Object,
-            _bomLineRepoMock.Object,
-            _snapshotServiceMock.Object);
+            _bomLineRepoMock.Object);
     }
 
     private static ComponentPrice BuildPrice(

@@ -27,18 +27,15 @@ public class CreateBomLineCommandHandler : IRequestHandler<CreateBomLineCommand,
     private readonly IBomLineRepository _repository;
     private readonly IComponentRepository _componentRepository;
     private readonly IProductDirectCostRepository _directCostRepository;
-    private readonly IProductCostSnapshotService _snapshotService;
 
     public CreateBomLineCommandHandler(
         IBomLineRepository repository,
         IComponentRepository componentRepository,
-        IProductDirectCostRepository directCostRepository,
-        IProductCostSnapshotService snapshotService)
+        IProductDirectCostRepository directCostRepository)
     {
         _repository = repository;
         _componentRepository = componentRepository;
         _directCostRepository = directCostRepository;
-        _snapshotService = snapshotService;
     }
 
     public async Task<CreateBomLineResponse> Handle(CreateBomLineCommand request, CancellationToken cancellationToken)
@@ -51,8 +48,8 @@ public class CreateBomLineCommandHandler : IRequestHandler<CreateBomLineCommand,
         Component? component = await _componentRepository.GetByIdAsync(request.ComponentId, cancellationToken) ?? throw new AppException(CatalogErrorCodes.BomComponentNotFound);
 
         // Checked against the version's own start date, because the line may be future-dated and
-        // must not open a composition on a date the single figure already covers. Runs before the
-        // snapshot so a rejected request cannot fabricate a history entry.
+        // must not open a composition on a date the single figure already covers. Runs before any
+        // mutation so a rejected request cannot change the composition.
         ProductDirectCost? directCost = await _directCostRepository
             .GetEffectiveAtAsync(request.ProductId, request.ValidFrom, cancellationToken);
 
@@ -60,8 +57,6 @@ public class CreateBomLineCommandHandler : IRequestHandler<CreateBomLineCommand,
         {
             throw new AppException(CatalogErrorCodes.ProductCostBasisConflict);
         }
-
-        await _snapshotService.CaptureBeforeChangeAsync(new[] { request.ProductId }, "BomChanged", cancellationToken);
 
         IReadOnlyList<BomLine> open = await _repository.GetOpenByProductIdAsync(request.ProductId, cancellationToken);
         DateTimeOffset now = DateTimeOffset.UtcNow;

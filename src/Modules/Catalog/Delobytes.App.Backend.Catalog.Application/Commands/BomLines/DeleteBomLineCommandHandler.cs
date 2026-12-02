@@ -22,18 +22,15 @@ public class DeleteBomLineResponse
 public class DeleteBomLineCommandHandler : IRequestHandler<DeleteBomLineCommand, DeleteBomLineResponse>
 {
     private readonly IBomLineRepository _repository;
-    private readonly IProductCostSnapshotService _snapshotService;
     private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
     public DeleteBomLineCommandHandler(
         IBomLineRepository repository,
-        IProductCostSnapshotService snapshotService,
         ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _repository = repository;
-        _snapshotService = snapshotService;
         _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
@@ -55,13 +52,6 @@ public class DeleteBomLineCommandHandler : IRequestHandler<DeleteBomLineCommand,
         {
             throw new AppException(CatalogErrorCodes.BomLineNotFound);
         }
-
-        // Captured before the mutation: removal changes the material, logistics and packaging
-        // components of the cost at once, and skipping the capture would leave a hole in the snapshot
-        // history for exactly the products this operation affects. The reason is distinct because
-        // "the component was removed from the composition" and "the composition was replaced" are
-        // separate events in the history feed.
-        await _snapshotService.CaptureBeforeChangeAsync(new[] { line.ProductId }, "BomLineRemoved", cancellationToken);
 
         // Dated, not flagged: the component stops counting from this date onwards and keeps counting
         // for every earlier date. A version withdrawn on the day it was meant to start gets an empty
