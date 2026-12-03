@@ -1,0 +1,7 @@
+# Keep the bytes in the working tree identical on every OS: dotnet format validates the file here,
+# and git would otherwise rewrite line endings per machine (core.autocrlf).
+* text=auto eol=lf
+
+# Windows shells expect CRLF in batch files.
+*.cmd text eol=crlf
+*.bat text eol=crlf
