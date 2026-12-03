@@ -12,7 +12,8 @@ public static class CatalogErrorCodes
     public static readonly ErrorCode ProductNotRestorable = new ErrorCode("catalog.product.not_restorable", 409, "Восстановить можно только товар в архиве или с неудачным удалением.");
     public static readonly ErrorCode ProductDeletionAlreadyInProgress = new ErrorCode("catalog.product.deletion_already_in_progress", 409, "Удаление товара уже выполняется.");
     public static readonly ErrorCode ProductAlreadyDeleted = new ErrorCode("catalog.product.already_deleted", 409, "Товар уже удалён.");
-    public static readonly ErrorCode ProductWorkRateNotFound = new ErrorCode("catalog.product_work_rate.not_found", 404, "Норма выработки не найдена.");    public static readonly ErrorCode WorkRateNotFound = new ErrorCode("catalog.work_rate.not_found", 404, "Ставка работы не найдена.");
+    public static readonly ErrorCode ProductWorkRateNotFound = new ErrorCode("catalog.product_work_rate.not_found", 404, "Норма выработки не найдена.");
+    public static readonly ErrorCode WorkRateNotFound = new ErrorCode("catalog.work_rate.not_found", 404, "Ставка работы не найдена.");
     public static readonly ErrorCode ProductSkuConflict = new ErrorCode("catalog.product.sku_conflict", 409, "Товар с таким артикулом уже существует.");
     public static readonly ErrorCode ProductCodeAllocationFailed = new ErrorCode("catalog.product.code_allocation_failed", 409, "Не удалось выделить свободный код товара: полученные номера уже заняты.");
     public static readonly ErrorCode BomLineNotFound = new ErrorCode("catalog.bom_line.not_found", 404, "Строка BOM не найдена.");

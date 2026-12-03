@@ -1,4 +1,4 @@
-﻿using Delobytes.App.Backend.Catalog.Application.Commands.Products;
+using Delobytes.App.Backend.Catalog.Application.Commands.Products;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using MediatR;

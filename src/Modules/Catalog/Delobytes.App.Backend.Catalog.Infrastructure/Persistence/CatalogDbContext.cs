@@ -1,4 +1,4 @@
-﻿using Delobytes.App.Backend.Catalog.Domain.Entities;
+using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Persistence;
 using Microsoft.EntityFrameworkCore;
