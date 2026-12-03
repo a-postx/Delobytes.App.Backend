@@ -60,4 +60,7 @@ public class AppSecrets
 
     /// <summary>Secret key of the service account used for Object Storage.</summary>
     public string? ObjectStorageSecretAccessKey { get; set; }
+
+    /// <summary>Api key used for email sending.</summary>
+    public string? MailerApiKey { get; set; }
 }
