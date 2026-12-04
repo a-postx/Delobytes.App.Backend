@@ -3,6 +3,7 @@ using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Finance.Infrastructure.Persistence;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
 using Delobytes.App.Backend.Integrations.Infrastructure.Persistence;
+using Delobytes.App.Backend.Notifications.Infrastructure.Persistence;
 using Delobytes.App.Backend.Sales.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,6 +35,7 @@ public static class MigrationExtensions
         await ApplyAsync<CatalogDbContext>(scope, logger, "Catalog", cancellationToken);
         await ApplyAsync<SalesDbContext>(scope, logger, "Sales", cancellationToken);
         await ApplyAsync<FinanceDbContext>(scope, logger, "Finance", cancellationToken);
+        await ApplyAsync<NotificationsDbContext>(scope, logger, "Notifications", cancellationToken);
 
         foreach (IDataBackfill backfill in scope.ServiceProvider.GetServices<IDataBackfill>())
         {

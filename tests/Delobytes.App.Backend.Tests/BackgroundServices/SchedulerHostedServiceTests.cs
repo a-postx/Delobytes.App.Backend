@@ -17,6 +17,7 @@ using Delobytes.App.Backend.Integrations.Infrastructure.SalesChannels;
 using Delobytes.App.Backend.Services;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -546,9 +547,43 @@ public partial class SchedulerHostedServiceTests
 
     // ── Helpers ─────────────────────────────────────────────────────────────────────
 
+    [Fact]
+    public async Task ExecuteAsync_WhenStoppedDuringTick_DoesNotLogError()
+    {
+        // SIGTERM cancels the tick's DB call. That is a normal stop, not a failure: logging it at
+        // error level makes every rollout look like a crash.
+        TaskCompletionSource entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        _scheduleRepositoryMock
+            .Setup(r => r.GetDueSchedulesAsync(It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .Returns<DateTimeOffset, CancellationToken>(async (_, cancellationToken) =>
+            {
+                entered.TrySetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                return new List<JobSchedule>();
+            });
+
+        Mock<ILogger<SchedulerHostedService>> logger = new Mock<ILogger<SchedulerHostedService>>();
+        SchedulerHostedService scheduler = BuildScheduler(tickIntervalSeconds: 1, logger: logger.Object);
+
+        await scheduler.StartAsync(CancellationToken.None);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        await scheduler.StopAsync(CancellationToken.None);
+
+        logger.Verify(
+            l => l.Log(
+                LogLevel.Error,
+                It.IsAny<EventId>(),
+                It.IsAny<It.IsAnyType>(),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Never);
+    }
+
     private SchedulerHostedService BuildScheduler(
         int tickIntervalSeconds = 3600,
-        IChannelRateLimiter? ordersRateLimiter = null)
+        IChannelRateLimiter? ordersRateLimiter = null,
+        ILogger<SchedulerHostedService>? logger = null)
     {
         ServiceCollection services = new ServiceCollection();
         services.AddSingleton(_scheduleRepositoryMock.Object);
@@ -570,7 +605,7 @@ public partial class SchedulerHostedServiceTests
         return new SchedulerHostedService(
             provider.GetRequiredService<IServiceScopeFactory>(),
             Microsoft.Extensions.Options.Options.Create(new BackgroundJobsOptions { SchedulerTickIntervalSeconds = tickIntervalSeconds }),
-            NullLogger<SchedulerHostedService>.Instance,
+            logger ?? NullLogger<SchedulerHostedService>.Instance,
             TimeProvider.System,
             new ChannelJobTypeRegistry(new ChannelModule[] { new WildberriesChannelModule(), new OzonChannelModule() }));
     }

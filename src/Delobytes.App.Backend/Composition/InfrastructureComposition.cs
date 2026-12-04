@@ -31,6 +31,7 @@ internal static class InfrastructureComposition
             builder.Services.AddHostedService<WatchdogHostedService>();
             builder.Services.AddHostedService<RawApiResponseCleanupHostedService>();
             builder.Services.AddHostedService<ExpectationAgingHostedService>();
+            builder.Services.AddHostedService<EmailDispatchHostedService>();
         }
 
         return builder;

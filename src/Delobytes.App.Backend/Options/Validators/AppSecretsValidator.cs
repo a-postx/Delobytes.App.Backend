@@ -39,6 +39,14 @@ public class AppSecretsValidator : IValidateOptions<AppSecrets>
             failures.Add($"{nameof(options.MessageBusConnectionString)} secret is not found.");
         }
 
+        // Email is enabled only where Notifications:Enabled is explicitly true (staging and
+        // production). With it off, the sender is a no-op, so a missing key must not stop startup.
+        bool notificationsEnabled = _configuration.GetValue<bool>("Notifications:Enabled");
+        if (notificationsEnabled && string.IsNullOrWhiteSpace(options.MailerApiKey))
+        {
+            failures.Add($"{nameof(options.MailerApiKey)} secret is not found.");
+        }
+
         // Shipping logs to OpenSearch is on by default; if it is on, the secrets must be there,
         // otherwise the sink is skipped and centralised logging is silently lost.
         bool useRemoteSink = _configuration.GetValue<bool?>("Observability:UseRemoteSink") ?? true;

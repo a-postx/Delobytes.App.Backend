@@ -33,6 +33,7 @@ public class AuthApiHost : IAsyncLifetime
         ["Background:Enabled"] = "false",
         ["Messaging:UseInMemory"] = "true",
         ["Observability:UseRemoteSink"] = "false",
+        ["Notifications:Enabled"] = "false",
 
         // Only satisfies startup validation; the in-memory identity context replaces the real one.
         ["AppSecrets:ConnectionString"] = "Host=localhost;Database=delobytes_tests;Username=tests;Password=tests",

@@ -22,6 +22,7 @@ public sealed class ApiHost : IAsyncLifetime
         ["Background:Enabled"] = "false",
         ["Messaging:UseInMemory"] = "true",
         ["Observability:UseRemoteSink"] = "false",
+        ["Notifications:Enabled"] = "false",
 
         // Only satisfies startup validation; a smoke test never opens these endpoints.
         ["AppSecrets:ConnectionString"] = "Host=localhost;Database=delobytes_tests;Username=tests;Password=tests",

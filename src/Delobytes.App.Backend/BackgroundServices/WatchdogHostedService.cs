@@ -45,6 +45,10 @@ public class WatchdogHostedService : BackgroundService
             {
                 await TickAsync(stoppingToken);
             }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "WatchdogHostedService: tick failed.");
@@ -100,6 +104,10 @@ public class WatchdogHostedService : BackgroundService
             try
             {
                 await FailJobAsync(stuckJob, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {

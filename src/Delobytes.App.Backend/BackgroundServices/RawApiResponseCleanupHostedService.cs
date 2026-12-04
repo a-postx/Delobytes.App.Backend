@@ -42,6 +42,10 @@ public class RawApiResponseCleanupHostedService : BackgroundService
             {
                 await TickAsync(stoppingToken);
             }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "RawApiResponseCleanupHostedService: tick failed.");

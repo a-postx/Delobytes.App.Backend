@@ -53,6 +53,10 @@ public class WorkerHostedService : BackgroundService
             {
                 await TickAsync(stoppingToken);
             }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "WorkerHostedService: tick failed.");
@@ -73,6 +77,10 @@ public class WorkerHostedService : BackgroundService
                 try
                 {
                     await ProcessTenantAsync(tenantId, cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    throw;
                 }
                 catch (Exception ex)
                 {

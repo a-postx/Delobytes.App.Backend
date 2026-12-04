@@ -51,6 +51,10 @@ public class SchedulerHostedService : BackgroundService
             {
                 await TickAsync(stoppingToken);
             }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "SchedulerHostedService: tick failed.");
@@ -81,6 +85,10 @@ public class SchedulerHostedService : BackgroundService
             try
             {
                 await ProcessScheduleAsync(schedule, now, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
             }
             catch (Exception ex)
             {
