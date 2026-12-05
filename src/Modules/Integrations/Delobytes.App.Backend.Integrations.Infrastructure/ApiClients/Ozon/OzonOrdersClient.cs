@@ -76,7 +76,6 @@ internal sealed class OzonOrdersClient
             OrdersRateLimiterMethods.OzonPostingFboList,
             OrdersSchema.Fbo,
             JsonSerializer.Serialize(body, OzonJson.Options),
-            OzonResponseReader.Flat,
             cancellationToken);
     }
 
@@ -95,15 +94,14 @@ internal sealed class OzonOrdersClient
             OrdersRateLimiterMethods.OzonPostingFbsList,
             OrdersSchema.Fbs,
             JsonSerializer.Serialize(body, OzonJson.Options),
-            OzonResponseReader.Wrapped,
             cancellationToken);
     }
 
     /// <summary>
     /// Runs one posting list call end to end. Shared by both schemas because the only differences are
-    /// the path, the limiter method, the request body shape and the reader, all of which the caller
-    /// supplies. Keeping one implementation is what stops the two schemas from drifting apart in how
-    /// they report throttling or turn a page into orders.
+    /// the path, the limiter method and the request body shape, all of which the caller supplies.
+    /// Keeping one implementation is what stops the two schemas from drifting apart in how they report
+    /// throttling or turn a page into orders.
     /// </summary>
     /// <remarks>
     /// <c>sourceSchema</c> is passed on to <see cref="OzonOrderMapper.Map"/> so a posting that omits
@@ -116,14 +114,13 @@ internal sealed class OzonOrdersClient
         string rateLimiterMethod,
         OrdersSchema sourceSchema,
         string body,
-        Func<string, OzonPostingListResponse?> readPage,
         CancellationToken cancellationToken)
     {
-        OzonSendResult<OzonPostingListResponse> result = await _pipeline.SendAsync(
-            connectionId,
-            new OzonRequest(path, rateLimiterMethod, body, SlotWaitTolerance: null),
-            readPage,
-            cancellationToken);
+        OzonSendResult<OzonPostingListResponse> result =
+            await _pipeline.SendAsync<OzonPostingListResponse>(
+                connectionId,
+                new OzonRequest(path, rateLimiterMethod, body, SlotWaitTolerance: null),
+                cancellationToken);
 
         if (result.SlotRefused || result.Throttled)
         {

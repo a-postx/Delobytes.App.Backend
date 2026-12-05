@@ -47,15 +47,15 @@ internal sealed class OzonProductsClient
         OzonProductAttributesRequest body =
             OzonRequestFactory.BuildProductAttributesBody(pageSize, cursor?.Token);
 
-        OzonSendResult<OzonProductAttributesResponse> result = await _pipeline.SendAsync(
-            connectionId,
-            new OzonRequest(
-                AttributesPath,
-                AttributesPath,
-                JsonSerializer.Serialize(body, OzonJson.Options),
-                SlotWaitTolerance),
-            payload => JsonSerializer.Deserialize<OzonProductAttributesResponse>(payload, OzonJson.Options),
-            cancellationToken);
+        OzonSendResult<OzonProductAttributesResponse> result =
+            await _pipeline.SendAsync<OzonProductAttributesResponse>(
+                connectionId,
+                new OzonRequest(
+                    AttributesPath,
+                    AttributesPath,
+                    JsonSerializer.Serialize(body, OzonJson.Options),
+                    SlotWaitTolerance),
+                cancellationToken);
 
         // The orchestrator treats any non-success page as a failed job, so a short wait is always
         // better than a refusal: the failure is reported only when the slot is beyond the tolerance.

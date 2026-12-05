@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Models;
 using Delobytes.App.Backend.Integrations.Application.SalesChannels;
@@ -47,15 +48,13 @@ internal sealed class OzonRequestPipeline
     /// also returned, because what it means (a deferred page, a key-role problem, a failed run)
     /// differs per capability.
     /// </summary>
-    /// <typeparam name="T">Shape the response body is read into.</typeparam>
+    /// <typeparam name="T">Shape the response body is deserialized into.</typeparam>
     public async Task<OzonSendResult<T>> SendAsync<T>(
         Guid connectionId,
         OzonRequest request,
-        Func<string, T?> readBody,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(readBody);
 
         Connection connection = await _connectionResolver.ResolveByIdAsync(connectionId, cancellationToken);
 
@@ -147,7 +146,9 @@ internal sealed class OzonRequestPipeline
 
         string body = await response.Content.ReadAsStringAsync(cancellationToken);
 
-        return OzonSendResult<T>.Ok(readBody(body));
+        T? parsedBody = JsonSerializer.Deserialize<T>(body, OzonJson.Options);
+
+        return OzonSendResult<T>.Ok(parsedBody);
     }
 
     private static string TruncateForLog(string responseBody)

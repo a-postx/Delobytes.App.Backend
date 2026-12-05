@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Models;
 using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.RateLimiting;
@@ -44,17 +45,15 @@ internal sealed class WildberriesRequestPipeline
     /// A limiter refusal and a <c>429</c> both return without throwing, because the caller has to
     /// keep its cursor and retry later. A non-success status other than <c>429</c> is also returned:
     /// what it means (a credential problem, a failed run, an empty page) differs per capability.
-    /// A body that fails to deserialize surfaces as <see cref="System.Text.Json.JsonException"/> from
-    /// <paramref name="readBody"/>, which is what lets the cards import retry a malformed payload.
+    /// A body that fails to deserialize surfaces as <see cref="JsonException"/>, which is what lets
+    /// the cards import retry a malformed payload.
     /// </remarks>
-    /// <typeparam name="T">Shape the response body is read into.</typeparam>
+    /// <typeparam name="T">Shape the response body is deserialized into.</typeparam>
     public async Task<WildberriesSendResult<T>> SendAsync<T>(
         WildberriesRequest request,
-        Func<string, T?> readBody,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(readBody);
 
         if (request.SlotWaitTolerance is { } tolerance)
         {
@@ -116,7 +115,9 @@ internal sealed class WildberriesRequestPipeline
 
         string body = await response.Content.ReadAsStringAsync(cancellationToken);
 
-        return WildberriesSendResult<T>.Ok(response.StatusCode, rateLimitSignal, readBody(body));
+        T? parsedBody = JsonSerializer.Deserialize<T>(body, JsonSerializerOptions.Web);
+
+        return WildberriesSendResult<T>.Ok(response.StatusCode, rateLimitSignal, parsedBody);
     }
 
     private static HttpRequestMessage BuildRequest(WildberriesRequest request)

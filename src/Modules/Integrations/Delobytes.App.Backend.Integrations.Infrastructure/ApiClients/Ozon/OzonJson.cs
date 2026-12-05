@@ -8,5 +8,27 @@ namespace Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Ozon;
 /// </summary>
 internal static class OzonJson
 {
-    public static readonly JsonSerializerOptions Options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+    /// <summary>
+    /// Settings for every Ozon body, including the posting-list envelope
+    /// <see cref="OzonPostingListResponseConverter"/> unwraps.
+    /// </summary>
+    public static readonly JsonSerializerOptions Options = CreateOptions(withPostingListEnvelope: true);
+
+    /// <summary>
+    /// The same settings without the envelope converter, for reading a posting-list body once its
+    /// <c>result</c> wrapper has been removed.
+    /// </summary>
+    public static readonly JsonSerializerOptions PostingListReadOptions = CreateOptions(withPostingListEnvelope: false);
+
+    private static JsonSerializerOptions CreateOptions(bool withPostingListEnvelope)
+    {
+        JsonSerializerOptions options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+        if (withPostingListEnvelope)
+        {
+            options.Converters.Add(new OzonPostingListResponseConverter());
+        }
+
+        return options;
+    }
 }

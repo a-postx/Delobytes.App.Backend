@@ -134,7 +134,7 @@ public class WildberriesApiClient : IChannelApiClient, IProductsSource, IOrdersS
         try
         {
             WildberriesSendResult<WildberriesSellerInfoResponse> result =
-                await _pipeline.SendAsync(request, ReadSellerInfo, ct);
+                await _pipeline.SendAsync<WildberriesSellerInfoResponse>(request, ct);
 
             if (result.SlotRefused)
             {
@@ -266,7 +266,7 @@ public class WildberriesApiClient : IChannelApiClient, IProductsSource, IOrdersS
             try
             {
                 WildberriesSendResult<WildberriesGetCardsResponse> result =
-                    await _pipeline.SendAsync(request, ReadCardsResponse, ct);
+                    await _pipeline.SendAsync<WildberriesGetCardsResponse>(request, ct);
 
                 return ToCardsResponse(result);
             }
@@ -358,7 +358,7 @@ public class WildberriesApiClient : IChannelApiClient, IProductsSource, IOrdersS
             AuthorizationHeader: null);
 
         WildberriesSendResult<List<WildberriesOrderDto>> result =
-            await _pipeline.SendAsync(wbRequest, ReadOrdersResponse, cancellationToken);
+            await _pipeline.SendAsync<List<WildberriesOrderDto>>(wbRequest, cancellationToken);
 
         if (result.SlotRefused)
         {
@@ -431,7 +431,7 @@ public class WildberriesApiClient : IChannelApiClient, IProductsSource, IOrdersS
             AuthorizationHeader: null);
 
         WildberriesSendResult<List<WildberriesFinanceReportRow>> result =
-            await _pipeline.SendAsync(wbRequest, ReadFinanceRows, cancellationToken);
+            await _pipeline.SendAsync<List<WildberriesFinanceReportRow>>(wbRequest, cancellationToken);
 
         return ToFinancePage(result, limit);
     }
@@ -534,26 +534,6 @@ public class WildberriesApiClient : IChannelApiClient, IProductsSource, IOrdersS
         {
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
         });
-    }
-
-    private static WildberriesGetCardsResponse? ReadCardsResponse(string body)
-    {
-        return JsonSerializer.Deserialize<WildberriesGetCardsResponse>(body, JsonSerializerOptions.Web);
-    }
-
-    private static List<WildberriesOrderDto>? ReadOrdersResponse(string body)
-    {
-        return JsonSerializer.Deserialize<List<WildberriesOrderDto>>(body, JsonSerializerOptions.Web);
-    }
-
-    private static List<WildberriesFinanceReportRow>? ReadFinanceRows(string body)
-    {
-        return JsonSerializer.Deserialize<List<WildberriesFinanceReportRow>>(body, JsonSerializerOptions.Web);
-    }
-
-    private static WildberriesSellerInfoResponse? ReadSellerInfo(string body)
-    {
-        return JsonSerializer.Deserialize<WildberriesSellerInfoResponse>(body, JsonSerializerOptions.Web);
     }
 
     private static string BuildOrdersUrl(

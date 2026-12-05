@@ -58,14 +58,13 @@ internal sealed class OzonFinanceClient
             last_id = cursor,
         };
 
-        OzonSendResult<OzonAccrualsResponse> result = await _pipeline.SendAsync(
+        OzonSendResult<OzonAccrualsResponse> result = await _pipeline.SendAsync<OzonAccrualsResponse>(
             connectionId,
             new OzonRequest(
                 AccrualsPath,
                 AccrualsMethod,
                 JsonSerializer.Serialize(body, OzonJson.Options),
                 SlotWaitTolerance),
-            payload => JsonSerializer.Deserialize<OzonAccrualsResponse>(payload, OzonJson.Options),
             cancellationToken);
 
         // A routine pacing wait is absorbed by the pipeline; only a refusal beyond the tolerance
