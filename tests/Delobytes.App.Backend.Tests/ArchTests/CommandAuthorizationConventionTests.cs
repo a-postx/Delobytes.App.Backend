@@ -31,6 +31,10 @@ public class CommandAuthorizationConventionTests
         nameof(CreateTenantCommand),
         nameof(SwitchTenantCommand),
         nameof(AcceptInvitationCommand),
+        nameof(ConfirmEmailCommand),
+        nameof(ResendEmailConfirmationCommand),
+        nameof(ForgotPasswordCommand),
+        nameof(ResetPasswordCommand),
     };
 
     private static readonly Assembly[] ApplicationAssemblies =

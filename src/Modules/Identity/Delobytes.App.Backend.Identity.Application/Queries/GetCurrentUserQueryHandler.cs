@@ -53,6 +53,12 @@ public class GetCurrentUserResponse
     public bool CanChangePassword { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the account email address is confirmed.
+    /// The frontend banner keys off this value.
+    /// </summary>
+    public bool EmailConfirmed { get; set; }
+
+    /// <summary>
     /// Gets or sets the active tenant identifier.
     /// </summary>
     public Guid TenantId { get; set; }
@@ -152,6 +158,7 @@ public class GetCurrentUserQueryHandler : IRequestHandler<GetCurrentUserQuery, G
             Email = user.Email,
             IdentityProvider = user.IdentityProvider,
             CanChangePassword = user.CanChangePassword,
+            EmailConfirmed = user.EmailConfirmed,
             TenantId = tenant.Id,
             TenantName = tenant.Name,
             Currency = tenant.Currency,

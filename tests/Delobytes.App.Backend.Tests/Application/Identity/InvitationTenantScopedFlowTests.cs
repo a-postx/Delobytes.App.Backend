@@ -204,6 +204,7 @@ public class InvitationTenantScopedFlowTests
                 PasswordHash = "hash",
                 CreatedAt = DateTimeOffset.UtcNow,
                 IsActive = true,
+                EmailConfirmed = true,
             });
             await ctx.SaveChangesAsync();
         }
@@ -284,6 +285,7 @@ public class InvitationTenantScopedFlowTests
                 PasswordHash = "hash",
                 CreatedAt = DateTimeOffset.UtcNow,
                 IsActive = true,
+                EmailConfirmed = true,
             });
             await ctx.SaveChangesAsync();
         }

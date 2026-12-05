@@ -41,6 +41,13 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(u => u.CreatedAt)
             .IsRequired();
 
+        builder.Property(u => u.EmailConfirmed)
+            .IsRequired()
+            .HasDefaultValue(false);
+
+        builder.Property(u => u.EmailConfirmedAt)
+            .IsRequired(false);
+
         builder.Property(u => u.IsActive)
             .IsRequired()
             .HasDefaultValue(true);

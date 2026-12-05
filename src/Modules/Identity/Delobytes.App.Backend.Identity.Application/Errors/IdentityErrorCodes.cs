@@ -14,6 +14,8 @@ public static class IdentityErrorCodes
     public static readonly ErrorCode MembershipNotFound = new ErrorCode("identity.membership.not_found", 404, "Участник аккаунта не найден.");
     public static readonly ErrorCode AccountDisabled = new ErrorCode("identity.user.disabled", 403, "Учётная запись отключена. Обратитесь к администратору.");
     public static readonly ErrorCode EmailAlreadyExists = new ErrorCode("identity.user.email_conflict", 409, "Аккаунт с таким email уже существует.");
+    public static readonly ErrorCode EmailConfirmationRequired = new ErrorCode("identity.user.email_confirmation_required", 403, "Подтвердите адрес электронной почты. Письмо отправлено на адрес, указанный при регистрации.");
+    public static readonly ErrorCode TokenInvalid = new ErrorCode("identity.user.token_invalid", 422, "Ссылка недействительна или истекла. Запросите новую.");
     public static readonly ErrorCode PasswordNotSet = new ErrorCode("identity.user.password_not_set", 422, "Для этого аккаунта пароль не задан.");
     public static readonly ErrorCode CurrentPasswordIncorrect = new ErrorCode("identity.user.password_incorrect", 422, "Текущий пароль неверен.");
     public static readonly ErrorCode InvitationAlreadyAccepted = new ErrorCode("identity.invitation.already_accepted", 409, "Приглашение уже принято.");

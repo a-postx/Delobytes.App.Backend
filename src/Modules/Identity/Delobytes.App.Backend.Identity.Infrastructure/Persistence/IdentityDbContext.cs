@@ -46,6 +46,11 @@ public class IdentityDbContext : TenantScopedDbContext
     /// </summary>
     public DbSet<TenantTaxProfile> TenantTaxProfiles => Set<TenantTaxProfile>();
 
+    /// <summary>
+    /// Gets or sets the single-use token entity set.
+    /// </summary>
+    public DbSet<UserToken> UserTokens => Set<UserToken>();
+
     /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

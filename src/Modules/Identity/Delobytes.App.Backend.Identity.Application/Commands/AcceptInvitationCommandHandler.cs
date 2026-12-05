@@ -90,9 +90,17 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
 
         User? user = await _userRepository.FindByIdAsync(request.UserId, cancellationToken) ?? throw new AppException(IdentityErrorCodes.UserNotFound);
 
-        if (!string.Equals(user.Email, invitation.Email, StringComparison.OrdinalIgnoreCase))
+        if (!user.HasEmail(invitation.Email))
         {
             throw new AppException(IdentityErrorCodes.InvitationEmailMismatch);
+        }
+
+        // A typed address is not proof of ownership: without this gate anyone could register a
+        // victim's address, open the invitation sent to it, and take the seat in a tenant they
+        // do not own. Confirming the mailbox is the only thing that makes the address the user's.
+        if (!user.EmailConfirmed)
+        {
+            throw new AppException(IdentityErrorCodes.EmailConfirmationRequired);
         }
 
         TenantMembership? existingMembership = await _membershipRepository

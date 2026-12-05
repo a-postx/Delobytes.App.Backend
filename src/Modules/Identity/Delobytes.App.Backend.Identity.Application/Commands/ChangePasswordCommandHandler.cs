@@ -68,8 +68,7 @@ public class ChangePasswordCommandHandler : IRequestHandler<ChangePasswordComman
             throw new AppException(ErrorCodes.Common.ValidationFailed, "Текущий пароль неверен.");
         }
 
-        user.PasswordHash = _passwordHasher.Hash(request.NewPassword);
-        user.TokensValidAfter = _timeProvider.GetUtcNow();
+        user.SetPassword(_passwordHasher.Hash(request.NewPassword), _timeProvider.GetUtcNow());
 
         await _userRepository.SaveChangesAsync(cancellationToken);
 

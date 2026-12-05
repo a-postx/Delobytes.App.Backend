@@ -5,7 +5,11 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Delobytes.App.Backend.Identity.Domain.Entities;
+using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Delobytes.App.Backend.Tests.Api;
 
@@ -31,24 +35,50 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
             "/api/auth/register",
             new { email = UniqueEmail("register"), password = Password, displayName = "Ivan" });
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        // 201 rather than 200: a new account is created and a session is issued in one call.
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
 
         JsonElement body = await ReadJsonAsync(response);
         body.GetProperty("accessToken").GetString().Should().NotBeNullOrWhiteSpace();
         body.GetProperty("userId").GetGuid().Should().NotBeEmpty();
         body.GetProperty("requiresTenantSetup").GetBoolean().Should().BeTrue();
         body.GetProperty("success").GetBoolean().Should().BeTrue();
+        body.GetProperty("emailConfirmationRequired").GetBoolean().Should().BeTrue();
     }
 
     [Fact]
-    public async Task Post_Register_SecondTimeWithSameEmail_Returns409WithIdentityCode()
+    public async Task Post_Register_SecondTimeBeforeConfirmation_Returns202WithoutToken()
     {
         string email = UniqueEmail("duplicate");
 
         using HttpResponseMessage first = await PostJsonAsync(
             "/api/auth/register",
             new { email, password = Password });
-        first.StatusCode.Should().Be(HttpStatusCode.OK);
+        first.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        using HttpResponseMessage second = await PostJsonAsync(
+            "/api/auth/register",
+            new { email, password = Password });
+
+        second.StatusCode.Should().Be(HttpStatusCode.Accepted);
+
+        JsonElement body = await ReadJsonAsync(second);
+        body.GetProperty("accessToken").ValueKind.Should().Be(JsonValueKind.Null);
+        body.GetProperty("userId").ValueKind.Should().Be(JsonValueKind.Null);
+        body.GetProperty("emailConfirmationRequired").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Post_Register_SecondTimeAfterConfirmation_Returns409WithIdentityCode()
+    {
+        string email = UniqueEmail("confirmed-duplicate");
+
+        using HttpResponseMessage first = await PostJsonAsync(
+            "/api/auth/register",
+            new { email, password = Password });
+        first.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        await MarkEmailConfirmedAsync(email);
 
         using HttpResponseMessage second = await PostJsonAsync(
             "/api/auth/register",
@@ -116,6 +146,7 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
         me.GetProperty("tenantName").GetString().Should().Be("Local account tenant");
         me.GetProperty("identityProvider").GetString().Should().Be("Local");
         me.GetProperty("canChangePassword").GetBoolean().Should().BeTrue();
+        me.GetProperty("emailConfirmed").GetBoolean().Should().BeFalse();
     }
 
     [Fact]
@@ -129,6 +160,9 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 
         me.GetProperty("identityProvider").GetString().Should().Be("YandexID");
         me.GetProperty("canChangePassword").GetBoolean().Should().BeFalse();
+
+        // D5: the provider verified the address, so the account is confirmed by construction.
+        me.GetProperty("emailConfirmed").GetBoolean().Should().BeTrue();
     }
 
     [Fact]
@@ -169,10 +203,27 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
             "/api/auth/register",
             new { email, password = Password });
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
 
         JsonElement body = await ReadJsonAsync(response);
         return body.GetProperty("accessToken").GetString()!;
+    }
+
+    /// <summary>
+    /// Simulates the user opening the confirmation link: the raw token only exists inside the
+    /// email, so the test flips the flag directly.
+    /// </summary>
+    private async Task MarkEmailConfirmedAsync(string email)
+    {
+        using IServiceScope scope = _host.Services.CreateScope();
+        IdentityDbContext db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+
+        User? user = await db.Users.FirstOrDefaultAsync(u => u.Email == email);
+        user.Should().NotBeNull();
+
+        user!.EmailConfirmed = true;
+        user.EmailConfirmedAt = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync();
     }
 
     private async Task<string> OAuthCallbackAsync(string path, string redirectUri)

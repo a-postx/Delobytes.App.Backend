@@ -101,6 +101,11 @@ public class OAuthCallbackCommandHandler : IRequestHandler<OAuthCallbackCommand,
                 NormalizedEmail = EmailNormalizer.Normalize(userInfo.Email),
                 CreatedAt = DateTimeOffset.UtcNow,
                 IsActive = true,
+
+                // The provider verified the address before issuing the profile, so asking the
+                // user to confirm it again would only add noise.
+                EmailConfirmed = true,
+                EmailConfirmedAt = DateTimeOffset.UtcNow,
             };
 
             _userRepository.Add(user);

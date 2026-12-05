@@ -84,7 +84,9 @@ internal static class ApiSurface
         });
 
         // Limits anonymous authentication traffic per client address: password guessing on
-        // login, bulk sign-up on register, and OAuth code replay on the callbacks.
+        // login, bulk sign-up on register, and OAuth code replay on the callbacks. The email
+        // flows are limited separately because a confirmation or reset link is a token guess
+        // surface of its own.
         // Behind a reverse proxy this key is only useful with ForwardedHeaders configured
         // to trust that proxy. Limits are configurable so HTTP tests can exercise the
         // endpoints without exhausting the bucket, while production keeps the defaults.
@@ -92,6 +94,10 @@ internal static class ApiSurface
         int loginPermitLimit = rateLimits.GetValue("LoginPerMinute", 10);
         int registerPermitLimit = rateLimits.GetValue("RegisterPerMinute", 5);
         int oauthCallbackPermitLimit = rateLimits.GetValue("OAuthCallbackPerMinute", 10);
+        int confirmEmailPermitLimit = rateLimits.GetValue("ConfirmEmailPerMinute", 10);
+        int resendConfirmationPermitLimit = rateLimits.GetValue("ResendConfirmationPerMinute", 5);
+        int forgotPasswordPermitLimit = rateLimits.GetValue("ForgotPasswordPerMinute", 5);
+        int resetPasswordPermitLimit = rateLimits.GetValue("ResetPasswordPerMinute", 10);
 
         builder.Services.AddRateLimiter(options =>
         {
@@ -102,6 +108,14 @@ internal static class ApiSurface
             options.AddPolicy("register", httpContext => PerClientAddress(httpContext, registerPermitLimit));
 
             options.AddPolicy("oauth-callback", httpContext => PerClientAddress(httpContext, oauthCallbackPermitLimit));
+
+            options.AddPolicy("confirm-email", httpContext => PerClientAddress(httpContext, confirmEmailPermitLimit));
+
+            options.AddPolicy("resend-confirmation", httpContext => PerClientAddress(httpContext, resendConfirmationPermitLimit));
+
+            options.AddPolicy("forgot-password", httpContext => PerClientAddress(httpContext, forgotPasswordPermitLimit));
+
+            options.AddPolicy("reset-password", httpContext => PerClientAddress(httpContext, resetPasswordPermitLimit));
         });
 
         builder.Services.AddCustomCors();

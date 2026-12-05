@@ -1,8 +1,11 @@
-using Delobytes.App.Backend.Contracts.Errors;
+﻿using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Identity.Application.Commands;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
+using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Identity.Domain.Entities;
+using Delobytes.App.Backend.Tests.TestSupport;
 using FluentAssertions;
+using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
 
@@ -10,11 +13,14 @@ namespace Delobytes.App.Backend.Identity.Tests.Commands;
 
 /// <summary>
 /// Tests for LoginCommandHandler. Tenant selection and token issuance live in
-/// <c>UserSessionIssuerTests</c>; here only credential checks and delegation are covered.
+/// <c>UserSessionIssuerTests</c>; here only credential checks, the confirmation gate and
+/// delegation are covered.
 /// </summary>
 public class LoginCommandHandlerTests
 {
     private const string LocalProvider = "Local";
+
+    private static readonly DateTimeOffset Now = new DateTimeOffset(2026, 12, 4, 12, 0, 0, TimeSpan.Zero);
 
     private readonly Mock<IUserRepository> _userRepository = new();
     private readonly Mock<IUserSessionIssuer> _sessionIssuer = new();
@@ -26,10 +32,15 @@ public class LoginCommandHandlerTests
         _handler = new LoginCommandHandler(
             _userRepository.Object,
             _sessionIssuer.Object,
-            _passwordHasher.Object);
+            _passwordHasher.Object,
+            Microsoft.Extensions.Options.Options.Create(new IdentityOptions { EmailConfirmationGraceDays = 7 }),
+            new FixedTimeProvider(Now));
     }
 
-    private static User BuildUser(bool isActive = true)
+    private static User BuildUser(
+        bool isActive = true,
+        bool emailConfirmed = true,
+        DateTimeOffset? createdAt = null)
         => new User
         {
             Id = Guid.NewGuid(),
@@ -39,7 +50,8 @@ public class LoginCommandHandlerTests
             IdentityProvider = LocalProvider,
             PasswordHash = "hashed_password",
             IsActive = isActive,
-            CreatedAt = DateTimeOffset.UtcNow,
+            EmailConfirmed = emailConfirmed,
+            CreatedAt = createdAt ?? Now.AddDays(-1),
         };
 
     private static LoginCommand BuildCommand(string email = "test@example.com", string password = "password123")
@@ -151,6 +163,73 @@ public class LoginCommandHandlerTests
 
         // Assert
         exception.Code.Should().Be(ErrorCodes.Common.Forbidden);
+        _sessionIssuer.Verify(s => s.IssueAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_UnconfirmedInsideGracePeriod_IssuesSession()
+    {
+        // Arrange
+        User user = BuildUser(emailConfirmed: false, createdAt: Now.AddDays(-3));
+
+        _userRepository
+            .Setup(r => r.FindByEmailAsync("test@example.com", LocalProvider, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _passwordHasher
+            .Setup(h => h.Verify("password123", "hashed_password"))
+            .Returns(true);
+        _sessionIssuer
+            .Setup(s => s.IssueAsync(user, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new LoginResponse { AccessToken = "jwt", UserId = user.Id });
+
+        // Act
+        LoginResponse response = await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+        // Assert
+        response.AccessToken.Should().Be("jwt");
+        _sessionIssuer.Verify(s => s.IssueAsync(user, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_UnconfirmedPastGracePeriod_ThrowsConfirmationRequired()
+    {
+        // Arrange
+        User user = BuildUser(emailConfirmed: false, createdAt: Now.AddDays(-8));
+
+        _userRepository
+            .Setup(r => r.FindByEmailAsync("test@example.com", LocalProvider, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _passwordHasher
+            .Setup(h => h.Verify("password123", "hashed_password"))
+            .Returns(true);
+
+        // Act
+        AppException exception = await Assert.ThrowsAsync<AppException>(
+            () => _handler.Handle(BuildCommand(), CancellationToken.None));
+
+        // Assert
+        exception.Code.Should().Be(IdentityErrorCodes.EmailConfirmationRequired);
+        _sessionIssuer.Verify(s => s.IssueAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WrongPasswordOnUnconfirmedAccount_StillThrowsUnauthorized()
+    {
+        // Arrange
+        User user = BuildUser(emailConfirmed: false, createdAt: Now.AddDays(-30));
+
+        _userRepository
+            .Setup(r => r.FindByEmailAsync("test@example.com", LocalProvider, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _passwordHasher
+            .Setup(h => h.Verify("password123", "hashed_password"))
+            .Returns(false);
+
+        // Act
+        Func<Task> act = async () => await _handler.Handle(BuildCommand(), CancellationToken.None);
+
+        // Assert: the confirmation state must not leak to someone without the password.
+        await act.Should().ThrowAsync<UnauthorizedAccessException>();
         _sessionIssuer.Verify(s => s.IssueAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

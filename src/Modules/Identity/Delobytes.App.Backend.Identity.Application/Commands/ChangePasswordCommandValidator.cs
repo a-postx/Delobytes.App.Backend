@@ -19,6 +19,6 @@ public class ChangePasswordCommandValidator : AbstractValidator<ChangePasswordCo
             .NotEmpty();
 
         RuleFor(x => x.NewPassword)
-            .NotEmpty();
+            .ApplyPasswordPolicy();
     }
 }

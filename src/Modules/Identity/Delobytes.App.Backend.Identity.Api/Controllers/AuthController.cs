@@ -4,6 +4,7 @@ using Delobytes.App.Backend.Identity.Application.Commands;
 using Delobytes.App.Backend.Identity.Application.Models;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Logging;
@@ -40,6 +41,8 @@ public class AuthController : TenantApiControllerBase
 
     /// <summary>
     /// Register a new user with email/password.
+    /// Returns 201 with a session for a new account and 202 without a token for an existing
+    /// unconfirmed account, which only receives a fresh confirmation email.
     /// </summary>
     /// <param name="command">Registration details.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -52,7 +55,98 @@ public class AuthController : TenantApiControllerBase
         CancellationToken cancellationToken)
     {
         RegisterResponse response = await _mediator.Send(command, cancellationToken);
-        return Ok(response);
+
+        if (response.AccessToken is null)
+        {
+            return Accepted(response);
+        }
+
+        return StatusCode(StatusCodes.Status201Created, response);
+    }
+
+    /// <summary>
+    /// Confirms the email address with the token from the email link.
+    /// </summary>
+    /// <param name="request">Confirmation token.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>No content on success.</returns>
+    [HttpPost("confirm-email")]
+    [AllowAnonymous]
+    [EnableRateLimiting("confirm-email")]
+    public async Task<IActionResult> ConfirmEmail(
+        [FromBody] ConfirmEmailRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _mediator.Send(
+            new ConfirmEmailCommand { Token = request.Token },
+            cancellationToken);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Re-sends the confirmation email. Always answers 202: the outcome must not reveal whether
+    /// the address has an account.
+    /// </summary>
+    /// <param name="request">Email address.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Accepted with an empty body.</returns>
+    [HttpPost("confirm-email/resend")]
+    [AllowAnonymous]
+    [EnableRateLimiting("resend-confirmation")]
+    public async Task<IActionResult> ResendEmailConfirmation(
+        [FromBody] ResendEmailConfirmationRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _mediator.Send(
+            new ResendEmailConfirmationCommand { Email = request.Email },
+            cancellationToken);
+
+        return Accepted();
+    }
+
+    /// <summary>
+    /// Starts a password reset. Always answers 202 for the same neutrality reason.
+    /// </summary>
+    /// <param name="request">Email address.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Accepted with an empty body.</returns>
+    [HttpPost("forgot-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting("forgot-password")]
+    public async Task<IActionResult> ForgotPassword(
+        [FromBody] ForgotPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _mediator.Send(
+            new ForgotPasswordCommand { Email = request.Email },
+            cancellationToken);
+
+        return Accepted();
+    }
+
+    /// <summary>
+    /// Sets a new password with the reset token and revokes every existing session.
+    /// </summary>
+    /// <param name="request">Reset token and the new password.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>No content on success.</returns>
+    [HttpPost("reset-password")]
+    [AllowAnonymous]
+    [EnableRateLimiting("reset-password")]
+    public async Task<IActionResult> ResetPassword(
+        [FromBody] ResetPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        await _mediator.Send(
+            new ResetPasswordCommand
+            {
+                Token = request.Token,
+                NewPassword = request.NewPassword,
+            },
+            cancellationToken);
+
+        return NoContent();
     }
 
     /// <summary>
@@ -232,6 +326,55 @@ public class ChangePasswordRequest
     /// Gets or sets the current password.
     /// </summary>
     public string CurrentPassword { get; set; } = default!;
+
+    /// <summary>
+    /// Gets or sets the new password.
+    /// </summary>
+    public string NewPassword { get; set; } = default!;
+}
+
+/// <summary>
+/// Request model for confirming the email address.
+/// </summary>
+public class ConfirmEmailRequest
+{
+    /// <summary>
+    /// Gets or sets the raw token from the email link.
+    /// </summary>
+    public string Token { get; set; } = default!;
+}
+
+/// <summary>
+/// Request model for re-sending the confirmation email.
+/// </summary>
+public class ResendEmailConfirmationRequest
+{
+    /// <summary>
+    /// Gets or sets the email address.
+    /// </summary>
+    public string Email { get; set; } = default!;
+}
+
+/// <summary>
+/// Request model for starting a password reset.
+/// </summary>
+public class ForgotPasswordRequest
+{
+    /// <summary>
+    /// Gets or sets the email address.
+    /// </summary>
+    public string Email { get; set; } = default!;
+}
+
+/// <summary>
+/// Request model for setting a new password with a reset token.
+/// </summary>
+public class ResetPasswordRequest
+{
+    /// <summary>
+    /// Gets or sets the raw token from the reset link.
+    /// </summary>
+    public string Token { get; set; } = default!;
 
     /// <summary>
     /// Gets or sets the new password.

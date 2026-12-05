@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Models;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
+using Delobytes.App.Backend.Notifications.Infrastructure.Persistence;
 using Delobytes.App.Backend.Persistence;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -43,6 +44,8 @@ public class AuthApiHost : IAsyncLifetime
     private WebApplication _app = null!;
 
     public HttpClient Client { get; private set; } = null!;
+
+    public IServiceProvider Services => _app.Services;
 
     protected virtual IReadOnlyDictionary<string, string?> ExtraSettings { get; } = new Dictionary<string, string?>
     {
@@ -95,6 +98,14 @@ public class AuthApiHost : IAsyncLifetime
         services.RemoveAll<IDbContextOptionsConfiguration<IdentityDbContext>>();
         services.AddModuleDbContext<IdentityDbContext>(
             (_, options) => options.UseInMemoryDatabase(databaseName));
+
+        // Registration enqueues a confirmation email; the outbox must not reach the real Npgsql
+        // instance the production registration points at.
+        services.RemoveAll<NotificationsDbContext>();
+        services.RemoveAll<DbContextOptions<NotificationsDbContext>>();
+        services.RemoveAll<IDbContextOptionsConfiguration<NotificationsDbContext>>();
+        services.AddModuleDbContext<NotificationsDbContext>(
+            (_, options) => options.UseInMemoryDatabase(databaseName + "-notifications"));
 
         services.RemoveAll<IOAuthProvider>();
         services.AddScoped<IOAuthProvider>(_ => new StubOAuthProvider(

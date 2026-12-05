@@ -35,7 +35,7 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
                 });
 
             allowed.StatusCode.Should().Be(
-                HttpStatusCode.OK,
+                HttpStatusCode.Created,
                 "attempt {0} is within the register limit",
                 attempt);
         }

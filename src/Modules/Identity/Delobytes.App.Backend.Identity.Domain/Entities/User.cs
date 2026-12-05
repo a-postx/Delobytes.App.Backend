@@ -53,6 +53,18 @@ public class User
     public DateTimeOffset? LastLoginAt { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the address was confirmed by its owner.
+    /// OAuth-created accounts are confirmed by construction; local accounts stay unconfirmed
+    /// until the confirmation link is opened or a password reset proves mailbox control.
+    /// </summary>
+    public bool EmailConfirmed { get; set; }
+
+    /// <summary>
+    /// Gets or sets the instant the address was confirmed, if it was.
+    /// </summary>
+    public DateTimeOffset? EmailConfirmedAt { get; set; }
+
+    /// <summary>
     /// Gets or sets a value indicating whether the user account is active.
     /// </summary>
     public bool IsActive { get; set; }
@@ -80,6 +92,56 @@ public class User
     /// Single source of truth for both the UI flag and the change-password guard.
     /// </summary>
     public bool CanChangePassword
-        => string.Equals(IdentityProvider, "Local", StringComparison.Ordinal)
-            && !string.IsNullOrEmpty(PasswordHash);
+    {
+        get
+        {
+            return string.Equals(IdentityProvider, "Local", StringComparison.Ordinal)
+                && !string.IsNullOrEmpty(PasswordHash);
+        }
+    }
+
+    /// <summary>
+    /// Marks the address as confirmed. The first confirmation instant is kept, so a later
+    /// password reset does not overwrite when the mailbox was actually proven.
+    /// </summary>
+    /// <param name="now">Current instant.</param>
+    public void ConfirmEmail(DateTimeOffset now)
+    {
+        EmailConfirmed = true;
+        EmailConfirmedAt ??= now;
+    }
+
+    /// <summary>
+    /// Returns whether an unconfirmed address has passed its grace period and must block login.
+    /// The grace length is a policy value and is supplied by the caller.
+    /// </summary>
+    /// <param name="now">Current instant.</param>
+    /// <param name="grace">How long after registration an unconfirmed account may still log in.</param>
+    /// <returns><see langword="true"/> when confirmation is already required.</returns>
+    public bool IsConfirmationExpired(DateTimeOffset now, TimeSpan grace)
+    {
+        return !EmailConfirmed && now >= CreatedAt + grace;
+    }
+
+    /// <summary>
+    /// Returns whether the account belongs to the given address, ignoring case.
+    /// </summary>
+    /// <param name="email">Address to compare.</param>
+    /// <returns><see langword="true"/> when the addresses match.</returns>
+    public bool HasEmail(string email)
+    {
+        return string.Equals(Email, email, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Replaces the password hash and revokes every session issued before the change.
+    /// The two assignments are kept together so a new caller cannot set one without the other.
+    /// </summary>
+    /// <param name="passwordHash">New password hash.</param>
+    /// <param name="now">Current instant.</param>
+    public void SetPassword(string passwordHash, DateTimeOffset now)
+    {
+        PasswordHash = passwordHash;
+        TokensValidAfter = now;
+    }
 }

@@ -64,6 +64,7 @@ public class AcceptInvitationCommandHandlerTests
             ExternalId = "ext-001",
             IdentityProvider = "GoogleID",
             IsActive = true,
+            EmailConfirmed = true,
             CreatedAt = DateTimeOffset.UtcNow,
         };
 
@@ -441,6 +442,43 @@ public class AcceptInvitationCommandHandlerTests
         response.AccessToken.Should().Be(expectedToken);
 
         _jwtService.Verify(s => s.GenerateToken(userId, tenantId, role), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_UnconfirmedUser_ThrowsConfirmationRequiredWithoutCreatingMembership()
+    {
+        // Arrange: this is the tenant-takeover path R1 closes. The address matches the invitation,
+        // but the account never proved it owns the mailbox.
+        Guid userId = Guid.NewGuid();
+        Guid tenantId = Guid.NewGuid();
+        string email = "victim@corp.example";
+
+        AcceptInvitationCommand command = BuildCommand("valid-token", userId);
+
+        Invitation invitation = BuildInvitation(tenantId, email);
+        invitation.Tenant = BuildTenant(tenantId);
+
+        User user = BuildUser(userId, email);
+        user.EmailConfirmed = false;
+
+        _invitationRepo
+            .Setup(r => r.FindByTokenAsync("valid-token", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(invitation);
+
+        _userRepo
+            .Setup(r => r.FindByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        // Act
+        Func<Task> act = async () => await BuildHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(IdentityErrorCodes.EmailConfirmationRequired);
+
+        _membershipRepo.Verify(r => r.Add(It.IsAny<TenantMembership>()), Times.Never);
+        _membershipRepo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        invitation.IsAccepted.Should().BeFalse();
     }
 
     [Fact]

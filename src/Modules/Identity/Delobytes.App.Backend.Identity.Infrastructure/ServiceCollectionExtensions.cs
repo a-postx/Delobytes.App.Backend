@@ -6,6 +6,7 @@ using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
+using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Identity.Application.Services;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
@@ -71,6 +72,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITenantMembershipRepository, Persistence.Repositories.TenantMembershipRepository>();
         services.AddScoped<IInvitationRepository, Persistence.Repositories.InvitationRepository>();
         services.AddScoped<ITenantTaxProfileRepository, Persistence.Repositories.TenantTaxProfileRepository>();
+        services.AddScoped<IUserTokenRepository, Persistence.Repositories.UserTokenRepository>();
+        services.AddScoped<IUserTokenHasher, Services.UserTokenHasher>();
         services.AddScoped<ITenantSettingsProvider, Services.TenantSettingsProvider>();
         services.AddScoped<ITenantDirectory, Services.TenantDirectory>();
         services.AddScoped<ITenantTimeService, Services.TenantTimeService>();
@@ -78,6 +81,9 @@ public static class ServiceCollectionExtensions
         services.AddModuleDbContext<IdentityDbContext>((_, options) =>
             options.UseNpgsql(connectionString, npgsqlOptions =>
                 npgsqlOptions.MigrationsHistoryTable("__IdentityMigrationsHistory", "identity")));
+
+        services.AddOptions<IdentityOptions>()
+            .Bind(configuration.GetSection("Identity"));
 
         services.AddSingleton<ITokenValidityCache, TokenValidityCache>();
 
