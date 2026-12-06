@@ -1,6 +1,7 @@
 using Delobytes.App.Backend.Integrations.Application.DTOs.Catalog;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Integrations.Application.Models;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
 using MediatR;
@@ -29,8 +30,8 @@ public class GetCatalogQueryHandler : IRequestHandler<GetCatalogQuery, GetCatalo
 
     public async Task<GetCatalogResponse> Handle(GetCatalogQuery request, CancellationToken cancellationToken)
     {
-        List<SystemChannelTemplate> templates = await _templateRepository
-            .GetAllActiveAsync(cancellationToken);
+        List<SystemChannelTemplate> templates = ChannelTemplateOrder.Sort(
+            await _templateRepository.GetAllActiveAsync(cancellationToken));
 
         List<Connection> connections = await _connectionRepository
             .GetAllByTenantAsync(cancellationToken);
@@ -58,7 +59,7 @@ public class GetCatalogQueryHandler : IRequestHandler<GetCatalogQuery, GetCatalo
                 ChannelId = connection?.ChannelId,
                 ConnectionId = connection?.Id,
                 State = MapState(connection?.Status),
-                MaskedApiKey = Mask(connection?.ApiKey),
+                MaskedApiKey = ApiKeyMask.Mask(connection?.ApiKey),
                 CustomerName = connection?.CustomerName,
                 CustomerLegalName = connection?.CustomerLegalName,
                 CustomerInn = connection?.CustomerInn,
@@ -79,17 +80,5 @@ public class GetCatalogQueryHandler : IRequestHandler<GetCatalogQuery, GetCatalo
             ConnectionStatus.Failed => CatalogCardState.Failed,
             _ => CatalogCardState.Available,
         };
-    }
-
-    private static string? Mask(string? apiKey)
-    {
-        if (string.IsNullOrEmpty(apiKey))
-        {
-            return null;
-        }
-
-        return apiKey.Length >= 6
-            ? new string('*', apiKey.Length - 6) + apiKey[^6..]
-            : null;
     }
 }

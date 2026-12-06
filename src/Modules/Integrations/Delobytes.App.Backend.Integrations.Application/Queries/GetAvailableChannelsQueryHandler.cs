@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Integrations.Application.DTOs.Channels;
 using Delobytes.App.Backend.Integrations.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Integrations.Application.Models;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using MediatR;
 
@@ -27,8 +28,8 @@ public class GetAvailableChannelsQueryHandler : IRequestHandler<GetAvailableChan
         GetAvailableChannelsQuery request,
         CancellationToken cancellationToken)
     {
-        List<SystemChannelTemplate> templates =
-            await _templateRepository.GetAllActiveAsync(cancellationToken);
+        List<SystemChannelTemplate> templates = ChannelTemplateOrder.Sort(
+            await _templateRepository.GetAllActiveAsync(cancellationToken));
 
         List<AvailableChannelDto> items = templates
             .Select(t => new AvailableChannelDto

@@ -105,7 +105,7 @@ public class GetCatalogQueryHandlerTests
         card.ConnectionId.Should().Be(connection.Id);
         card.ChannelId.Should().Be(connection.ChannelId);
         card.CustomerName.Should().Be("ИП Иванов И. И.");
-        card.MaskedApiKey.Should().Be("**********4f7a2c");
+        card.MaskedApiKey.Should().Be("******4f7a2c");
 
         card.MaskedApiKey.Should().NotContain(
             "abcdefgh",
@@ -183,18 +183,45 @@ public class GetCatalogQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ReturnsEveryActiveTemplateInTemplateOrder()
+    public async Task Handle_ReturnsTemplatesInMarketplaceOrder()
     {
-        SystemChannelTemplate wildberries = BuildTemplate("wildberries", "Wildberries");
+        // Repository order is arbitrary (no ORDER BY in SQL), so the handler has to impose the order:
+        // Wildberries, Ozon, Яндекс.Кит, then anything else.
+        SystemChannelTemplate yandexKit = BuildTemplate("yandex.kit", "Яндекс.Кит");
         SystemChannelTemplate ozon = BuildTemplate("ozon", "Ozon");
+        SystemChannelTemplate wildberries = BuildTemplate("wildberries", "Wildberries");
+        SystemChannelTemplate custom = BuildTemplate("sbermegamarket", "Сбермегамаркет");
 
         Setup(
-            new List<SystemChannelTemplate> { wildberries, ozon },
-            new List<Connection> { BuildConnection(wildberries, ConnectionStatus.Active) });
+            new List<SystemChannelTemplate> { yandexKit, custom, ozon, wildberries },
+            new List<Connection>());
 
         GetCatalogResponse response = await CreateHandler().Handle(new GetCatalogQuery(), CancellationToken.None);
 
-        response.Items.Select(c => c.TemplateCode).Should().ContainInOrder("wildberries", "ozon");
-        response.Items.Should().HaveCount(2, "a card is a marketplace, so every template is always offered");
+        response.Items.Select(c => c.TemplateCode).Should().ContainInOrder(
+            "wildberries",
+            "ozon",
+            "yandex.kit",
+            "sbermegamarket");
+        response.Items.Should().HaveCount(4, "a card is a marketplace, so every template is always offered");
+    }
+
+    [Fact]
+    public async Task Handle_LongApiKey_IsMaskedWithFixedWidth()
+    {
+        SystemChannelTemplate template = BuildTemplate("wildberries", "Wildberries");
+        string longKey = new string('a', 200) + "4f7a2c";
+
+        Setup(
+            new List<SystemChannelTemplate> { template },
+            new List<Connection> { BuildConnection(template, ConnectionStatus.Active, apiKey: longKey) });
+
+        GetCatalogResponse response = await CreateHandler().Handle(new GetCatalogQuery(), CancellationToken.None);
+
+        CatalogCardDto card = response.Items.Single();
+        card.MaskedApiKey.Should().Be("******4f7a2c");
+        card.MaskedApiKey.Should().HaveLength(
+            12,
+            "the mask must not disclose the key length or overflow the card");
     }
 }

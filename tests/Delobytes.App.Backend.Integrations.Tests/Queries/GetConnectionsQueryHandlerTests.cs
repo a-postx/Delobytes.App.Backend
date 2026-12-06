@@ -83,7 +83,7 @@ public class GetConnectionsQueryHandlerTests
         dto.TemplateDisplayName.Should().Be("Wildberries");
         dto.IsActive.Should().BeTrue();
         dto.CreatedAt.Should().Be(now);
-        dto.MaskedApiKey.Should().Be("*************567890");
+        dto.MaskedApiKey.Should().Be("******567890");
         dto.CustomerName.Should().Be("My Store");
         dto.CustomerLegalName.Should().Be("LLC MyCompany");
         dto.CustomerInn.Should().Be("1234567890");
@@ -155,7 +155,7 @@ public class GetConnectionsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ShortApiKey_MaskedApiKeyIsNull()
+    public async Task Handle_ShortApiKey_IsFullyMasked()
     {
         Connection connection = new Connection
         {
@@ -183,6 +183,8 @@ public class GetConnectionsQueryHandlerTests
         GetConnectionsResponse result =
             await handler.Handle(new GetConnectionsQuery(), CancellationToken.None);
 
-        result.Items.Single().MaskedApiKey.Should().BeNull();
+        result.Items.Single().MaskedApiKey.Should().Be(
+            "******",
+            "a key shorter than the visible suffix is masked entirely instead of being revealed");
     }
 }

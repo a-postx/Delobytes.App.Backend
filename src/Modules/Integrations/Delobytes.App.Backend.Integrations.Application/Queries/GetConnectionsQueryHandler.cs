@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Integrations.Application.DTOs.Connections;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
+using Delobytes.App.Backend.Integrations.Application.Models;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
 using MediatR;
@@ -38,9 +39,7 @@ public class GetConnectionsQueryHandler : IRequestHandler<GetConnectionsQuery, G
                 TemplateDisplayName = c.SystemChannelTemplate?.DisplayName ?? string.Empty,
                 IsActive = c.IsActive,
                 CreatedAt = c.CreatedAt,
-                MaskedApiKey = c.ApiKey.Length >= 6
-                    ? new string('*', c.ApiKey.Length - 6) + c.ApiKey[^6..]
-                    : null,
+                MaskedApiKey = ApiKeyMask.Mask(c.ApiKey),
                 CustomerName = c.CustomerName,
                 CustomerLegalName = c.CustomerLegalName,
                 CustomerInn = c.CustomerInn,
