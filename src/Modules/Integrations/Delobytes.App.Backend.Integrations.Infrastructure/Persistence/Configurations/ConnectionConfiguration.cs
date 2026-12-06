@@ -42,8 +42,9 @@ public class ConnectionConfiguration : IEntityTypeConfiguration<Connection>
         builder.Property(c => c.CustomerInn)
             .HasMaxLength(50);
 
-        builder.Property(c => c.IsActive)
-            .IsRequired();
+        builder.Property(c => c.Status)
+            .IsRequired()
+            .HasConversion<int>();
 
         builder.Property(c => c.LastSyncAt);
 
@@ -52,18 +53,28 @@ public class ConnectionConfiguration : IEntityTypeConfiguration<Connection>
 
         builder.Property(c => c.UpdatedAt);
 
+        // Derived from Status; not a column, so EF must not try to materialize it.
+        builder.Ignore(c => c.IsActive);
+
         builder.HasIndex(c => c.ChannelId);
         builder.HasIndex(c => c.SystemChannelTemplateId);
-        builder.HasIndex(c => c.IsActive);
+        builder.HasIndex(c => c.Status);
         builder.HasIndex(c => c.LastSyncAt);
 
-        // At most one active connection per channel. Enforced in the database because the handler's
-        // HasActiveConnectionForChannelAsync check is a race: two concurrent creates both see no
-        // active row and both insert, which would make one channel report two credential instances.
+        // One live (active or being provisioned) connection per channel. Enforced in the database
+        // because the handler's read-then-write check is a race: two concurrent connects both see no
+        // live row and both insert, which would make one channel report two credential instances.
         builder.HasIndex("TenantId", nameof(Connection.ChannelId))
             .IsUnique()
-            .HasFilter("\"IsActive\"")
+            .HasFilter("\"Status\" IN (0, 1)")
             .HasDatabaseName("IX_Connections_TenantId_ChannelId_Active");
+
+        // A channel card equals a marketplace, so a tenant has at most one live connection per
+        // template. Filtered on live statuses: an inactive row is history and may coexist.
+        builder.HasIndex("TenantId", nameof(Connection.SystemChannelTemplateId))
+            .IsUnique()
+            .HasFilter("\"Status\" IN (0, 1)")
+            .HasDatabaseName("IX_Connections_TenantId_SystemChannelTemplateId");
 
         builder.HasOne(c => c.SystemChannelTemplate)
             .WithMany(s => s.Connections)

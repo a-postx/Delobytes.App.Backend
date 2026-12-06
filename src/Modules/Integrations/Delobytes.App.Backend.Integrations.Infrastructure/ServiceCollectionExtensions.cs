@@ -15,6 +15,7 @@ using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Ozon;
 using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.RateLimiting;
 using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Wildberries;
 using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.YandexKit;
+using Delobytes.App.Backend.Integrations.Infrastructure.BackgroundServices;
 using Delobytes.App.Backend.Integrations.Infrastructure.Messaging;
 using Delobytes.App.Backend.Integrations.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Integrations.Infrastructure.Options.Validators;
@@ -139,6 +140,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<JobRunStarter>();
         services.AddScoped<IConnectionResolver, ConnectionResolver>();
         services.AddScoped<IEndpointResolver, EndpointResolver>();
+
+        // Repairs connections whose Channel never appeared; see the class remarks for why this exists
+        // instead of a transactional outbox.
+        services.AddHostedService<ConnectionProvisioningReconciler>();
 
         // AsyncLocal-ambient контекст текущего JobRun; читается RawApiResponseCaptureHandler,
         // чтобы привязать перехваченный сырой ответ к задаче синхронизации, которая его вызвала.

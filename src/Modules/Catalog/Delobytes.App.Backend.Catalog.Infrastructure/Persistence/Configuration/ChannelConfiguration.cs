@@ -48,6 +48,15 @@ public class ChannelConfiguration : IEntityTypeConfiguration<Channel>
         builder.HasIndex(c => c.IsCustom);
         builder.HasIndex(c => c.Code);
 
+        // The sales channel page treats a card as a marketplace, so a tenant has at most one live
+        // channel per template. Enforced here because the connection side (Integrations) mints the
+        // identifier and can only be idempotent on it, not on the template. Custom channels have no
+        // template and are unlimited.
+        builder.HasIndex("TenantId", nameof(Channel.SystemChannelTemplateId))
+            .IsUnique()
+            .HasFilter("\"IsActive\" AND \"SystemChannelTemplateId\" IS NOT NULL")
+            .HasDatabaseName("IX_Channels_TenantId_SystemChannelTemplateId_Active");
+
         // SystemChannelTemplate lives in Integrations — no FK navigation, only the ID is stored.
         builder.HasMany(c => c.ChannelProducts)
             .WithOne(cp => cp.Channel)

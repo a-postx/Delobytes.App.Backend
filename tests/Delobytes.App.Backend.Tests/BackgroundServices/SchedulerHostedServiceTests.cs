@@ -313,7 +313,7 @@ public partial class SchedulerHostedServiceTests
         // Advancing anyway keeps an inactive connection from wedging the scheduler on
         // every subsequent tick.
         Connection inactive = BuildConnection();
-        inactive.IsActive = false;
+        inactive.Status = ConnectionStatus.Inactive;
 
         _connectionRepositoryMock
             .Setup(r => r.FindByIdWithTemplateAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
@@ -657,7 +657,7 @@ public partial class SchedulerHostedServiceTests
             SystemChannelTemplateId = templateId,
             Name = "Test connection",
             ApiKey = "test-key",
-            IsActive = true,
+            Status = ConnectionStatus.Active,
             CreatedAt = DateTimeOffset.UtcNow,
             SystemChannelTemplate = new SystemChannelTemplate
             {

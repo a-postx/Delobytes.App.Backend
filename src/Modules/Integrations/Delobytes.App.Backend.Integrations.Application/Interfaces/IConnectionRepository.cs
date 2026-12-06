@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Integrations.Application.Models;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 
 namespace Delobytes.App.Backend.Integrations.Application.Interfaces;
@@ -23,13 +24,36 @@ public interface IConnectionRepository
     /// <returns>Connection entity with Template or null.</returns>
     public Task<Connection?> FindByIdWithTemplateAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Finds the tenant's connection for a channel template. A channel card equals a marketplace, so
+    /// there is at most one such row per tenant.
+    /// </summary>
+    /// <param name="systemChannelTemplateId">System channel template identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Connection entity with Template or null.</returns>
+    public Task<Connection?> FindByTemplateAsync(Guid systemChannelTemplateId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Finds the connection that owns the given Catalog.Channel.
+    /// </summary>
+    /// <param name="channelId">Channel identifier minted by Integrations.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Connection entity or null.</returns>
+    public Task<Connection?> FindByChannelIdAsync(Guid channelId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns every connection of the current tenant, regardless of status.
+    /// </summary>
     public Task<List<Connection>> GetAllByTenantAsync(CancellationToken ct);
 
     /// <summary>
-    /// Checks whether the given Catalog Channel already has an active connection.
-    /// Used to enforce "one active connection per channel" without knowledge of the Channel entity itself.
+    /// Returns connections stuck in <c>Provisioning</c> across all tenants, oldest first.
     /// </summary>
-    public Task<bool> HasActiveConnectionForChannelAsync(Guid channelId, CancellationToken ct);
+    /// <param name="updatedBefore">Rows whose last update is older than this instant are stale.</param>
+    /// <param name="ct">Cancellation token.</param>
+    public Task<List<StaleProvisioningConnection>> GetStaleProvisioningAsync(
+        DateTimeOffset updatedBefore,
+        CancellationToken ct);
 
     public void Add(Connection connection);
 

@@ -36,6 +36,17 @@ public interface IJobScheduleRepository
     public Task<int> DisableForConnectionAsync(Guid connectionId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Enables every disabled schedule of <paramref name="connectionId"/>, so a resumed connection
+    /// starts firing again. Persists the change. <c>NextRunAt</c> is left as it was: a schedule paused
+    /// for a while is due on the next tick, and the import jobs are watermark-driven, so the single
+    /// catch-up run is harmless and usually wanted.
+    /// </summary>
+    /// <param name="connectionId">Connection whose schedules should be enabled.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of schedules that were disabled and are now enabled.</returns>
+    public Task<int> EnableForConnectionAsync(Guid connectionId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Adds the given schedules for a connection, skipping the (ConnectionId, JobType) pairs that
     /// already have one, and persists them in a single save.
     /// </summary>

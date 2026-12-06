@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Integrations.Application.Commands;
+using Delobytes.App.Backend.Integrations.Application.DTOs.Catalog;
 using Delobytes.App.Backend.Integrations.Application.DTOs.Channels;
 using Delobytes.App.Backend.Integrations.Application.DTOs.Connections;
 using Delobytes.App.Backend.Integrations.Application.DTOs.Jobs;
@@ -50,34 +51,72 @@ public class IntegrationsController : ControllerBase
     }
 
     /// <summary>
-    /// Creates a connection.
+    /// Get the sales channel catalogue: every active template plus the tenant's connection state.
     /// </summary>
-    [HttpPost("connections")]
-    public async Task<ActionResult<CreateConnectionResponse>> CreateConnection(
-        [FromBody] CreateConnectionRequest request,
+    /// <remarks>
+    /// The card is the marketplace, so the response always contains all templates. A card with no
+    /// connection is <c>Available</c>, one waiting for its Catalog.Channel is <c>Provisioning</c>.
+    /// </remarks>
+    [HttpGet("catalog")]
+    [ProducesResponseType(typeof(GetCatalogResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<GetCatalogResponse>> GetCatalog(CancellationToken cancellationToken)
+    {
+        GetCatalogResponse response = await _mediator.Send(new GetCatalogQuery(), cancellationToken);
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Connects the tenant to the marketplace behind the card. Credentials are validated here; the
+    /// channel is created by Catalog from the published event, so the response is returned before
+    /// the channel row exists.
+    /// </summary>
+    [HttpPost("catalog/{templateCode}/connect")]
+    [ProducesResponseType(typeof(ConnectChannelResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<ConnectChannelResponse>> ConnectChannel(
+        string templateCode,
+        [FromBody] ConnectChannelRequest request,
         CancellationToken cancellationToken)
     {
-        CreateConnectionResponse response = await _mediator.Send(
-            new CreateConnectionCommand
+        ConnectChannelResponse response = await _mediator.Send(
+            new ConnectChannelCommand
             {
-                ChannelId = request.ChannelId,
-                SystemChannelTemplateCode = request.SystemChannelTemplateCode,
+                TemplateCode = templateCode,
                 ApiKey = request.ApiKey,
                 ApiSecret = request.ApiSecret,
                 Settings = request.Settings,
             },
             cancellationToken);
 
-        return CreatedAtAction(nameof(GetConnections), new { id = response.ConnectionId }, response);
+        return CreatedAtAction(nameof(GetCatalog), null, response);
     }
 
     /// <summary>
-    /// Deletes the connection.
+    /// Pauses a connection: synchronization stops, the channel and its data stay, the key is kept.
     /// </summary>
-    [HttpDelete("connections/{id:guid}")]
-    public async Task<IActionResult> DeleteConnection(Guid id, CancellationToken cancellationToken)
+    [HttpPost("connections/{id:guid}/pause")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> PauseConnection(Guid id, CancellationToken cancellationToken)
     {
-        await _mediator.Send(new DeleteConnectionCommand { Id = id }, cancellationToken);
+        await _mediator.Send(new PauseConnectionCommand { Id = id }, cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Resumes a paused connection without re-entering the key. A connection whose provisioning failed
+    /// is re-provisioned instead.
+    /// </summary>
+    [HttpPost("connections/{id:guid}/resume")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ResumeConnection(Guid id, CancellationToken cancellationToken)
+    {
+        await _mediator.Send(new ResumeConnectionCommand { Id = id }, cancellationToken);
         return NoContent();
     }
 

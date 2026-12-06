@@ -56,9 +56,6 @@ namespace Delobytes.App.Backend.Integrations.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
-
                     b.Property<DateTimeOffset?>("LastSyncAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -69,6 +66,9 @@ namespace Delobytes.App.Backend.Integrations.Infrastructure.Migrations
 
                     b.Property<string>("Settings")
                         .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("SystemChannelTemplateId")
                         .HasColumnType("uuid");
@@ -83,9 +83,9 @@ namespace Delobytes.App.Backend.Integrations.Infrastructure.Migrations
 
                     b.HasIndex("ChannelId");
 
-                    b.HasIndex("IsActive");
-
                     b.HasIndex("LastSyncAt");
+
+                    b.HasIndex("Status");
 
                     b.HasIndex("SystemChannelTemplateId");
 
@@ -94,7 +94,12 @@ namespace Delobytes.App.Backend.Integrations.Infrastructure.Migrations
                     b.HasIndex("TenantId", "ChannelId")
                         .IsUnique()
                         .HasDatabaseName("IX_Connections_TenantId_ChannelId_Active")
-                        .HasFilter("\"IsActive\"");
+                        .HasFilter("\"Status\" IN (0, 1)");
+
+                    b.HasIndex("TenantId", "SystemChannelTemplateId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Connections_TenantId_SystemChannelTemplateId")
+                        .HasFilter("\"Status\" IN (0, 1)");
 
                     b.ToTable("Connections", "integrations");
                 });

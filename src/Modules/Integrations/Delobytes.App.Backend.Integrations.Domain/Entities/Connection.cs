@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Integrations.Domain.Enums;
 
 namespace Delobytes.App.Backend.Integrations.Domain.Entities;
 
@@ -43,9 +44,22 @@ public class Connection : ITenantScoped
     public string? Settings { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the connection is active.
+    /// Gets or sets the lifecycle status. Persisted; <see cref="IsActive"/> is derived from it.
     /// </summary>
-    public bool IsActive { get; set; }
+    public ConnectionStatus Status { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the connection currently synchronizes the channel.
+    /// </summary>
+    /// <remarks>
+    /// Compatibility facade over <see cref="Status"/>: the column is gone, but the readable predicate
+    /// is still what call sites ask for. Writing it moves the connection between Active and Inactive.
+    /// </remarks>
+    public bool IsActive
+    {
+        get => Status == ConnectionStatus.Active;
+        set => Status = value ? ConnectionStatus.Active : ConnectionStatus.Inactive;
+    }
 
     /// <summary>
     /// Gets or sets the date and time when the connection was created.

@@ -13,6 +13,7 @@ public static class IntegrationsErrorCodes
     public static readonly ErrorCode JobNotFound = new ErrorCode("integrations.job.not_found", 404, "Задача не найдена.");
     public static readonly ErrorCode JobAlreadyRunning = new ErrorCode("integrations.job.already_running", 409, "Для этого подключения уже есть активная задача импорта.");
     public static readonly ErrorCode ConnectionAlreadyActive = new ErrorCode("integrations.connection.already_active", 409, "К этому каналу продаж уже привязано активное подключение.");
+    public static readonly ErrorCode ConnectionStateConflict = new ErrorCode("integrations.connection.state_conflict", 409, "Действие недоступно в текущем состоянии подключения.");
     public static readonly ErrorCode ConnectionInactive = new ErrorCode("integrations.connection.inactive", 409, "Подключение неактивно: импорт невозможен.");
     public static readonly ErrorCode ChannelJobTypeAmbiguous = new ErrorCode("integrations.channel.job_type_ambiguous", 409, "Канал объявляет несколько типов задач импорта товаров.");
     public static readonly ErrorCode UnknownJobType = new ErrorCode("integrations.job.unknown_type", 400, "Неизвестный тип задачи.");

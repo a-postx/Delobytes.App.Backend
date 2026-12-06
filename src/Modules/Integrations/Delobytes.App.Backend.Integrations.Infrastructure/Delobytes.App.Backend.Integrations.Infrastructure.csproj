@@ -9,6 +9,8 @@
     <ProjectReference Include="..\..\..\Delobytes.App.Backend.Persistence\Delobytes.App.Backend.Persistence.csproj" />
     <ProjectReference Include="..\Delobytes.App.Backend.Integrations.Domain\Delobytes.App.Backend.Integrations.Domain.csproj" />
     <ProjectReference Include="..\Delobytes.App.Backend.Integrations.Application\Delobytes.App.Backend.Integrations.Application.csproj" />
+    <!-- Contracts only: the channel confirmation arrives as an event, never as a call into Catalog. -->
+    <ProjectReference Include="..\..\Catalog\Delobytes.App.Backend.Catalog.Contracts\Delobytes.App.Backend.Catalog.Contracts.csproj" />
   </ItemGroup>
 
   <ItemGroup>

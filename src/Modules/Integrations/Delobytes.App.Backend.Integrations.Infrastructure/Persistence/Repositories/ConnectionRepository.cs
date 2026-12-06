@@ -1,5 +1,7 @@
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
+using Delobytes.App.Backend.Integrations.Application.Models;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
+using Delobytes.App.Backend.Integrations.Domain.Enums;
 using Delobytes.App.Backend.Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,6 +29,7 @@ public class ConnectionRepository : IConnectionRepository
         return _context.Connections.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
     }
 
+    /// <inheritdoc/>
     public Task<Connection?> FindByIdWithTemplateAsync(Guid id, CancellationToken cancellationToken)
     {
         return _context.Connections
@@ -34,25 +37,58 @@ public class ConnectionRepository : IConnectionRepository
                 .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
     }
 
-    public Task<List<Connection>> GetAllByTenantAsync(CancellationToken ct)
+    /// <inheritdoc/>
+    public Task<Connection?> FindByTemplateAsync(Guid systemChannelTemplateId, CancellationToken cancellationToken)
     {
         return _context.Connections
                 .Include(c => c.SystemChannelTemplate)
-                .Where(c => c.IsActive)
+                .FirstOrDefaultAsync(c => c.SystemChannelTemplateId == systemChannelTemplateId, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public Task<Connection?> FindByChannelIdAsync(Guid channelId, CancellationToken cancellationToken)
+    {
+        return _context.Connections.FirstOrDefaultAsync(c => c.ChannelId == channelId, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public Task<List<Connection>> GetAllByTenantAsync(CancellationToken ct)
+    {
+        // Every status: an inactive connection is what makes the card show "Не подключено" instead
+        // of "Подключить", so the catalogue needs the paused rows as well.
+        return _context.Connections
+                .Include(c => c.SystemChannelTemplate)
                 .ToListAsync(ct);
     }
 
-    public Task<bool> HasActiveConnectionForChannelAsync(Guid channelId, CancellationToken ct)
+    /// <inheritdoc/>
+    public Task<List<StaleProvisioningConnection>> GetStaleProvisioningAsync(
+        DateTimeOffset updatedBefore,
+        CancellationToken ct)
     {
+        // Cross-tenant by design: the reconciler republishes each row under its own tenant, so the
+        // tenant filter has to be bypassed and the shadow TenantId projected out for the caller.
         return _context.Connections
-                .AnyAsync(c => c.IsActive && c.ChannelId == channelId, ct);
+                .IgnoreQueryFilters()
+                .Where(c => c.Status == ConnectionStatus.Provisioning
+                    && (c.UpdatedAt ?? c.CreatedAt) < updatedBefore)
+                .OrderBy(c => c.UpdatedAt ?? c.CreatedAt)
+                .Select(c => new StaleProvisioningConnection
+                {
+                    TenantId = EF.Property<Guid>(c, "TenantId"),
+                    Connection = c,
+                    TemplateCode = c.SystemChannelTemplate!.Code,
+                })
+                .ToListAsync(ct);
     }
 
+    /// <inheritdoc/>
     public void Add(Connection connection)
     {
         _context.Connections.Add(connection);
     }
 
+    /// <inheritdoc/>
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
     {
         return _context.SaveChangesAsync(cancellationToken);

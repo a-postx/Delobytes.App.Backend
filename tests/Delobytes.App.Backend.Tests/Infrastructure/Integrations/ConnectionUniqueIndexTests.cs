@@ -10,30 +10,58 @@ using Xunit;
 namespace Delobytes.App.Backend.Tests.Infrastructure.Integrations;
 
 /// <summary>
-/// Guards the database-level invariant behind <c>HasActiveConnectionForChannelAsync</c>: at most one
-/// active connection per channel. The handler check is a race — two concurrent creates both see no
-/// active row — so the guarantee has to exist as a filtered unique index.
+/// Guards the database-level invariants behind the catalogue: a channel card equals a marketplace,
+/// so a tenant has at most one live connection per channel and per template. The handler checks are
+/// races — two concurrent connects both see no live row — so the guarantee has to be a filtered
+/// unique index. "Live" means Active or still being provisioned.
 /// </summary>
 public class ConnectionUniqueIndexTests
 {
-    private const string IndexName = "IX_Connections_TenantId_ChannelId_Active";
+    private const string ChannelIndexName = "IX_Connections_TenantId_ChannelId_Active";
+    private const string TemplateIndexName = "IX_Connections_TenantId_SystemChannelTemplateId";
+    private const string LiveFilter = "\"Status\" IN (0, 1)";
 
     [Fact]
-    public void ActiveConnectionPerChannel_IsUniqueAndFilteredByIsActive()
+    public void LiveConnectionPerChannel_IsUniqueAndFilteredByStatus()
     {
-        // Arrange
         using IntegrationsDbContext context = CreateContext();
         IEntityType entity = context.Model.FindEntityType(typeof(Connection))!;
 
-        // Act
         IIndex? index = entity.GetIndexes()
-            .SingleOrDefault(candidate => candidate.GetDatabaseName() == IndexName);
+            .SingleOrDefault(candidate => candidate.GetDatabaseName() == ChannelIndexName);
 
-        // Assert
         index.Should().NotBeNull();
         index!.IsUnique.Should().BeTrue();
         index.Properties.Select(property => property.Name).Should().Equal("TenantId", "ChannelId");
-        index.GetFilter().Should().Be("\"IsActive\"");
+        index.GetFilter().Should().Be(LiveFilter);
+    }
+
+    [Fact]
+    public void LiveConnectionPerTemplate_IsUniqueAndFilteredByStatus()
+    {
+        using IntegrationsDbContext context = CreateContext();
+        IEntityType entity = context.Model.FindEntityType(typeof(Connection))!;
+
+        IIndex? index = entity.GetIndexes()
+            .SingleOrDefault(candidate => candidate.GetDatabaseName() == TemplateIndexName);
+
+        index.Should().NotBeNull("one card per marketplace means one live connection per template");
+        index!.IsUnique.Should().BeTrue();
+        index.Properties.Select(property => property.Name)
+            .Should().Equal("TenantId", "SystemChannelTemplateId");
+        index.GetFilter().Should().Be(LiveFilter);
+    }
+
+    [Fact]
+    public void ConnectionStatus_IsPersistedAndIsActiveIsDerived()
+    {
+        using IntegrationsDbContext context = CreateContext();
+        IEntityType entity = context.Model.FindEntityType(typeof(Connection))!;
+
+        entity.FindProperty(nameof(Connection.Status)).Should().NotBeNull();
+        entity.FindProperty(nameof(Connection.IsActive))
+            .Should()
+            .BeNull("IsActive is a readability facade over Status, not a second column");
     }
 
     private static IntegrationsDbContext CreateContext()

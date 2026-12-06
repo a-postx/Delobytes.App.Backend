@@ -1,6 +1,7 @@
 using Delobytes.App.Backend.Integrations.Application.DTOs.Connections;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
+using Delobytes.App.Backend.Integrations.Domain.Enums;
 using MediatR;
 
 namespace Delobytes.App.Backend.Integrations.Application.Queries;
@@ -25,7 +26,10 @@ public class GetConnectionsQueryHandler : IRequestHandler<GetConnectionsQuery, G
         List<Connection> connections =
             await _connectionRepository.GetAllByTenantAsync(cancellationToken);
 
+        // The endpoint feeds import pickers, which can only run against a live connection. Paused and
+        // half-provisioned rows belong to the catalogue endpoint, not here.
         List<ConnectionDto> items = connections
+            .Where(c => c.Status == ConnectionStatus.Active)
             .Select(c => new ConnectionDto
             {
                 Id = c.Id,

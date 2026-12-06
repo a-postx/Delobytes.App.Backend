@@ -140,6 +140,11 @@ namespace Delobytes.App.Backend.Catalog.Infrastructure.Migrations
 
                     b.HasIndex("TenantId");
 
+                    b.HasIndex("TenantId", "SystemChannelTemplateId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Channels_TenantId_SystemChannelTemplateId_Active")
+                        .HasFilter("\"IsActive\" AND \"SystemChannelTemplateId\" IS NOT NULL");
+
                     b.ToTable("Channels", "catalog");
                 });
 

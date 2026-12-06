@@ -1,6 +1,7 @@
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
+using Delobytes.App.Backend.Integrations.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -45,10 +46,11 @@ public sealed class ConnectionSchedulesBackfill : IDataBackfill
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
         // Cross-tenant sweep: there is no ambient tenant during the migrate step.
+        // Status is the stored column; Connection.IsActive is derived and cannot be translated by EF.
         List<Connection> activeConnections = await _context.Connections
             .IgnoreQueryFilters()
             .Include(c => c.SystemChannelTemplate)
-            .Where(c => c.IsActive)
+            .Where(c => c.Status == ConnectionStatus.Active)
             .ToListAsync(cancellationToken);
 
         if (activeConnections.Count == 0)

@@ -82,7 +82,7 @@ public class ConnectionCreatedEventConsumerTests
             SystemChannelTemplate = template,
             Name = "Test connection",
             ApiKey = "test-api-key",
-            IsActive = isActive,
+            Status = isActive ? ConnectionStatus.Active : ConnectionStatus.Inactive,
             CreatedAt = DateTimeOffset.UtcNow,
         };
     }
