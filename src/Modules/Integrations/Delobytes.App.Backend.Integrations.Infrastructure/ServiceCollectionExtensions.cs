@@ -115,6 +115,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<BatchImportFinalizer>();
         services.AddScoped<ImportRunCompletion>();
         services.AddScoped<OrdersImportWatermarkWriter>();
+        services.AddScoped<ConnectionAuthorizationFailureHandler>();
+        services.AddScoped<IIntegrationAlertNotifier, Notifications.IntegrationAlertNotifier>();
         services.AddScoped<OrdersBatchAggregator>();
 
         services.AddSingleton<IChannelCatalogService, ChannelCatalogService>();

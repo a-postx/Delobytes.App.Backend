@@ -4,6 +4,7 @@ using System.Text;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Contracts.Notifications;
 using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Options;
@@ -77,6 +78,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITenantSettingsProvider, Services.TenantSettingsProvider>();
         services.AddScoped<ITenantDirectory, Services.TenantDirectory>();
         services.AddScoped<ITenantTimeService, Services.TenantTimeService>();
+        services.AddScoped<ITenantAlertRecipientProvider, Services.TenantAlertRecipientProvider>();
 
         services.AddModuleDbContext<IdentityDbContext>((_, options) =>
             options.UseNpgsql(connectionString, npgsqlOptions =>

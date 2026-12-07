@@ -59,6 +59,15 @@ public class ResumeConnectionCommandHandler : IRequestHandler<ResumeConnectionCo
                 "Подключение ещё устанавливается, дождитесь завершения.");
         }
 
+        if (connection.Status == ConnectionStatus.CredentialsRejected)
+        {
+            // The stored key is the reason synchronization stopped; resuming it unchanged would fail
+            // again on the next run. Replacing the key goes through the connect flow instead.
+            throw new AppException(
+                IntegrationsErrorCodes.ConnectionStateConflict,
+                "Маркетплейс отклонил API-ключ. Обновите ключ, чтобы возобновить импорт.");
+        }
+
         bool channelMustBeProvisioned = connection.Status == ConnectionStatus.Failed;
 
         connection.Status = channelMustBeProvisioned

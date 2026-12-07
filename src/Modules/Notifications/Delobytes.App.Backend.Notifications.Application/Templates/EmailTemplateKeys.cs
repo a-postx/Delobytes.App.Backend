@@ -15,6 +15,9 @@ public static class EmailTemplateKeys
     /// <summary>Password reset email.</summary>
     public const string PasswordReset = "auth.password_reset";
 
+    /// <summary>Operational alert for a tenant.</summary>
+    public const string TenantAlert = "tenant.alert";
+
     /// <summary>
     /// Maps a purpose to the key that the outbox stores and the provider log groups by.
     /// </summary>
@@ -26,6 +29,7 @@ public static class EmailTemplateKeys
         {
             EmailPurpose.EmailConfirmation => EmailConfirmation,
             EmailPurpose.PasswordReset => PasswordReset,
+            EmailPurpose.TenantAlert => TenantAlert,
             _ => throw new ArgumentOutOfRangeException(
                 nameof(purpose),
                 purpose,

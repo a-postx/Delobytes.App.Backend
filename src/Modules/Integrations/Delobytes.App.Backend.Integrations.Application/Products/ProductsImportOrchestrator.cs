@@ -2,7 +2,9 @@ using System.Text.Json;
 using Delobytes.App.Backend.Integrations.Application.DTOs;
 using Delobytes.App.Backend.Integrations.Application.Events;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
+using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Application.Options;
+using Delobytes.App.Backend.Integrations.Application.SalesChannels;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
@@ -27,6 +29,7 @@ public class ProductsImportOrchestrator
     private readonly IProductsImportTuningResolver _tunings;
     private readonly ILogger<ProductsImportOrchestrator> _logger;
     private readonly TimeProvider _timeProvider;
+    private readonly ConnectionAuthorizationFailureHandler _authorizationFailures;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ProductsImportOrchestrator"/> class.
@@ -39,6 +42,7 @@ public class ProductsImportOrchestrator
     /// <param name="tunings">Resolves the products import tuning of the run's channel.</param>
     /// <param name="logger">Logger instance.</param>
     /// <param name="timeProvider">Clock source.</param>
+    /// <param name="authorizationFailures">Reacts to a rejected channel credential.</param>
     public ProductsImportOrchestrator(
         IJobRunRepository jobRunRepository,
         IJobCheckpointRepository jobCheckpointRepository,
@@ -47,7 +51,8 @@ public class ProductsImportOrchestrator
         IJobRunExecutionScope executionScope,
         IProductsImportTuningResolver tunings,
         ILogger<ProductsImportOrchestrator> logger,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ConnectionAuthorizationFailureHandler authorizationFailures)
     {
         _jobRunRepository = jobRunRepository;
         _jobCheckpointRepository = jobCheckpointRepository;
@@ -57,6 +62,7 @@ public class ProductsImportOrchestrator
         _tunings = tunings;
         _logger = logger;
         _timeProvider = timeProvider;
+        _authorizationFailures = authorizationFailures;
     }
 
     /// <summary>
@@ -319,6 +325,18 @@ public class ProductsImportOrchestrator
 
                 // Do not change status - let MassTransit redeliver. Checkpoint is already persisted.
                 throw;
+            }
+            catch (ChannelAuthorizationException ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "JobRun {JobRunId}: the channel rejected the connection credentials ({Failure}).",
+                    jobRun.Id,
+                    ex.Failure);
+
+                await FailJobAsync(jobRun, ex.Message, cancellationToken);
+                await _authorizationFailures.HandleAsync(
+                    connection, ex, jobRun.JobType.ToString(), cancellationToken);
             }
             catch (Exception ex)
             {

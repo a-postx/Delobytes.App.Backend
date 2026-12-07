@@ -318,7 +318,8 @@ public class FinanceImportOrchestratorTests
                 new FixedTenantContext(TenantId),
                 Options.Create(new FinanceImportOptions()),
                 Clock,
-                NullLogger<FinanceImportOrchestrator>.Instance);
+                NullLogger<FinanceImportOrchestrator>.Instance,
+                AuthorizationFailureHandlerTestFactory.Create());
         }
 
         public Guid TenantId { get; } = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");

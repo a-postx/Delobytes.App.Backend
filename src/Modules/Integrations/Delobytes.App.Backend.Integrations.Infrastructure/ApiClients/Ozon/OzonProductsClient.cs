@@ -3,6 +3,7 @@ using System.Text.Json;
 using Delobytes.App.Backend.Integrations.Application.DTOs;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Models;
+using Delobytes.App.Backend.Integrations.Application.SalesChannels;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Ozon.Dtos;
 using Microsoft.Extensions.Logging;
@@ -91,8 +92,22 @@ internal sealed class OzonProductsClient
 
         if (!result.IsSuccess)
         {
+            ChannelAuthorizationFailure? failure = OzonRejectionClassifier.Classify(
+                (int)result.StatusCode,
+                result.ErrorCode,
+                result.ErrorMessage);
+
+            if (failure is { } kind)
+            {
+                throw new ChannelAuthorizationException(
+                    kind,
+                    (int)result.StatusCode,
+                    result.ErrorMessage,
+                    OzonRejectionClassifier.BuildMessage(kind, result.ErrorMessage));
+            }
+
             throw new HttpRequestException(
-                $"Ozon products API returned {(int)result.StatusCode}.",
+                $"Ozon products API returned {(int)result.StatusCode}. {result.ErrorMessage}".TrimEnd(),
                 null,
                 result.StatusCode);
         }

@@ -133,7 +133,7 @@ public partial class OrdersImportOrchestratorBackfillTests
             _logger.Object,
             _timeProvider,
             new JobRunLifecycle(_jobRunRepo.Object, _timeProvider),
-            new OrdersContinuationScheduler(_jobRunRepo.Object, _timeProvider));
+            new OrdersContinuationScheduler(_jobRunRepo.Object, _timeProvider), AuthorizationFailureHandlerTestFactory.Create());
     }
 
     private SystemChannelTemplate BuildWildberriesTemplate()

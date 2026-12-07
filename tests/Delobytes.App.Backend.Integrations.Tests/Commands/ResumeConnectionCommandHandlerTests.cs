@@ -168,4 +168,23 @@ public class ResumeConnectionCommandHandlerTests
             Times.Never);
         _createdEvent.Should().BeNull();
     }
+
+    [Fact]
+    public async Task Handle_CredentialsRejected_ThrowsStateConflict()
+    {
+        Connection connection = BuildConnection(ConnectionStatus.CredentialsRejected);
+        SetupConnection(connection);
+
+        Func<Task> act = () => CreateHandler().Handle(
+            new ResumeConnectionCommand { Id = connection.Id },
+            CancellationToken.None);
+
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(IntegrationsErrorCodes.ConnectionStateConflict);
+
+        connection.Status.Should().Be(ConnectionStatus.CredentialsRejected);
+        _scheduleRepo.Verify(
+            r => r.EnableForConnectionAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
 }

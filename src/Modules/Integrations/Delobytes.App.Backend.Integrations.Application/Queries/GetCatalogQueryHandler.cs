@@ -78,6 +78,7 @@ public class GetCatalogQueryHandler : IRequestHandler<GetCatalogQuery, GetCatalo
             ConnectionStatus.Active => CatalogCardState.Connected,
             ConnectionStatus.Inactive => CatalogCardState.Inactive,
             ConnectionStatus.Failed => CatalogCardState.Failed,
+            ConnectionStatus.CredentialsRejected => CatalogCardState.CredentialsRejected,
             _ => CatalogCardState.Available,
         };
     }

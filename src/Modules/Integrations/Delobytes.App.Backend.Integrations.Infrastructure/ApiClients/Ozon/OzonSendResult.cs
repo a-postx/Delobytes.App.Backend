@@ -37,6 +37,16 @@ internal sealed class OzonSendResult<T>
 
     public T? Body { get; private init; }
 
+    /// <summary>
+    /// Gets the Ozon domain error code, when the response carried the error envelope.
+    /// </summary>
+    public int? ErrorCode { get; private init; }
+
+    /// <summary>
+    /// Gets the verbatim Ozon error message, when the response carried the error envelope.
+    /// </summary>
+    public string? ErrorMessage { get; private init; }
+
     public static OzonSendResult<T> Refused(DateTimeOffset retryAt)
     {
         return new OzonSendResult<T>
@@ -57,9 +67,14 @@ internal sealed class OzonSendResult<T>
         };
     }
 
-    public static OzonSendResult<T> Failed(HttpStatusCode status)
+    public static OzonSendResult<T> Failed(HttpStatusCode status, OzonApiError? error = null)
     {
-        return new OzonSendResult<T> { StatusCode = status };
+        return new OzonSendResult<T>
+        {
+            StatusCode = status,
+            ErrorCode = error?.Code,
+            ErrorMessage = error?.Message,
+        };
     }
 
     public static OzonSendResult<T> Ok(T? body)

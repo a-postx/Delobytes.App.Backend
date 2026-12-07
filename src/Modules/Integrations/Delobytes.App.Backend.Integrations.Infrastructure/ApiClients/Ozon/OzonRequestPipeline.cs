@@ -128,15 +128,17 @@ internal sealed class OzonRequestPipeline
         if (!response.IsSuccessStatusCode)
         {
             string errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            OzonApiError? apiError = OzonApiError.TryParse(errorBody);
 
             _logger.LogWarning(
-                "Ozon API returned {StatusCode} for method {Method} (x-request-id {RequestId}). Response: {Response}",
+                "Ozon API returned {StatusCode} for method {Method} (x-request-id {RequestId}, code {ErrorCode}). Response: {Response}",
                 (int)response.StatusCode,
                 scope.Method,
                 rateLimitSignal.RequestId,
+                apiError?.Code,
                 TruncateForLog(errorBody));
 
-            return OzonSendResult<T>.Failed(response.StatusCode);
+            return OzonSendResult<T>.Failed(response.StatusCode, apiError);
         }
 
         // Reported before the body is read: the counters describe this response, and a body that fails

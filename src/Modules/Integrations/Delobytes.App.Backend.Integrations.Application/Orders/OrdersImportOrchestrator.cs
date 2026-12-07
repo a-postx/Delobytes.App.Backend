@@ -2,6 +2,7 @@ using Delobytes.App.Backend.Integrations.Application.Events;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Application.Models;
+using Delobytes.App.Backend.Integrations.Application.SalesChannels;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
@@ -23,6 +24,7 @@ public class OrdersImportOrchestrator
     private readonly IOrdersFetcherResolver _fetcherResolver;
     private readonly JobRunLifecycle _jobRunLifecycle;
     private readonly OrdersContinuationScheduler _continuationScheduler;
+    private readonly ConnectionAuthorizationFailureHandler _authorizationFailures;
     private readonly IChannelApiClientFactory _clientFactory;
     private readonly IEventPublisher _eventPublisher;
     private readonly IJobRunExecutionScope _executionScope;
@@ -43,6 +45,7 @@ public class OrdersImportOrchestrator
     /// <param name="timeProvider">Clock source.</param>
     /// <param name="jobRunLifecycle">Job run status transitions.</param>
     /// <param name="continuationScheduler">Schedules the successor run after a stop.</param>
+    /// <param name="authorizationFailures">Reacts to a rejected channel credential.</param>
     public OrdersImportOrchestrator(
         IJobRunRepository jobRunRepository,
         OrdersImportCheckpointStore checkpointStore,
@@ -54,7 +57,8 @@ public class OrdersImportOrchestrator
         ILogger<OrdersImportOrchestrator> logger,
         TimeProvider timeProvider,
         JobRunLifecycle jobRunLifecycle,
-        OrdersContinuationScheduler continuationScheduler)
+        OrdersContinuationScheduler continuationScheduler,
+        ConnectionAuthorizationFailureHandler authorizationFailures)
     {
         _jobRunRepository = jobRunRepository;
         _checkpointStore = checkpointStore;
@@ -62,6 +66,7 @@ public class OrdersImportOrchestrator
         _fetcherResolver = fetcherResolver;
         _jobRunLifecycle = jobRunLifecycle;
         _continuationScheduler = continuationScheduler;
+        _authorizationFailures = authorizationFailures;
         _clientFactory = clientFactory;
         _eventPublisher = eventPublisher;
         _executionScope = executionScope;
@@ -139,6 +144,18 @@ public class OrdersImportOrchestrator
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (ChannelAuthorizationException ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "JobRun {JobRunId}: the channel rejected the connection credentials ({Failure}).",
+                    jobRun.Id,
+                    ex.Failure);
+
+                await _jobRunLifecycle.FailAsync(jobRun, ex.Message, cancellationToken);
+                await _authorizationFailures.HandleAsync(
+                    connection, ex, jobRun.JobType.ToString(), cancellationToken);
             }
             catch (Exception ex)
             {

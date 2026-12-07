@@ -18,5 +18,11 @@ public enum CatalogCardState
     Inactive = 3,
 
     /// <summary>Provisioning gave up: the channel was never created.</summary>
-    Failed = 4
+    Failed = 4,
+
+    /// <summary>
+    /// The channel rejected the stored credentials. The channel and its history exist, and the
+    /// card offers replacing the key rather than setting the marketplace up again.
+    /// </summary>
+    CredentialsRejected = 5
 }

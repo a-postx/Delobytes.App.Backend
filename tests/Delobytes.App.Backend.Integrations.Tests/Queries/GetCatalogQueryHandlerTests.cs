@@ -151,6 +151,26 @@ public class GetCatalogQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_CredentialsRejectedConnection_IsReportedSeparatelyFromFailedProvisioning()
+    {
+        SystemChannelTemplate template = BuildTemplate("ozon", "Ozon");
+        Connection connection = BuildConnection(
+            template,
+            ConnectionStatus.CredentialsRejected,
+            apiKey: "expired-key-123456",
+            customerName: "ООО Ромашка");
+
+        Setup(new List<SystemChannelTemplate> { template }, new List<Connection> { connection });
+
+        GetCatalogResponse response = await CreateHandler().Handle(new GetCatalogQuery(), CancellationToken.None);
+
+        CatalogCardDto card = response.Items.Single();
+        card.State.Should().Be(CatalogCardState.CredentialsRejected);
+        card.MaskedApiKey.Should().NotBeNull("the rejected key is kept until the user replaces it");
+        card.CustomerName.Should().Be("ООО Ромашка");
+    }
+
+    [Fact]
     public async Task Handle_LegacyDuplicateConnections_NewestOneIsShown()
     {
         SystemChannelTemplate template = BuildTemplate("ozon", "Ozon");

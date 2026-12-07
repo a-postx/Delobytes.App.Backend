@@ -55,6 +55,7 @@ public class FinanceImportOrchestrator
     private readonly FinanceImportOptions _options;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<FinanceImportOrchestrator> _logger;
+    private readonly ConnectionAuthorizationFailureHandler _authorizationFailures;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FinanceImportOrchestrator"/> class.
@@ -73,6 +74,7 @@ public class FinanceImportOrchestrator
     /// <param name="options">Finance import tuning.</param>
     /// <param name="timeProvider">Clock source.</param>
     /// <param name="logger">Logger instance.</param>
+    /// <param name="authorizationFailures">Reacts to a rejected channel credential.</param>
     public FinanceImportOrchestrator(
         IJobRunRepository jobRuns,
         FinanceImportCheckpointStore checkpoints,
@@ -87,7 +89,8 @@ public class FinanceImportOrchestrator
         ITenantContext tenantContext,
         IOptions<FinanceImportOptions> options,
         TimeProvider timeProvider,
-        ILogger<FinanceImportOrchestrator> logger)
+        ILogger<FinanceImportOrchestrator> logger,
+        ConnectionAuthorizationFailureHandler authorizationFailures)
     {
         _jobRuns = jobRuns;
         _checkpoints = checkpoints;
@@ -103,6 +106,7 @@ public class FinanceImportOrchestrator
         _options = options.Value;
         _timeProvider = timeProvider;
         _logger = logger;
+        _authorizationFailures = authorizationFailures;
     }
 
     /// <summary>
@@ -205,6 +209,18 @@ public class FinanceImportOrchestrator
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
+            }
+            catch (ChannelAuthorizationException ex)
+            {
+                _logger.LogError(
+                    ex,
+                    "JobRun {JobRunId}: the channel rejected the connection credentials ({Failure}).",
+                    run.Id,
+                    ex.Failure);
+
+                await _jobRunLifecycle.FailAsync(run, ex.Message, cancellationToken);
+                await _authorizationFailures.HandleAsync(
+                    connection, ex, run.JobType.ToString(), cancellationToken);
             }
             catch (Exception ex)
             {

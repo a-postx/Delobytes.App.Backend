@@ -130,6 +130,8 @@ public sealed class EmailMessageProcessor
             DisplayName = message.ToName ?? message.ToEmail,
             Token = ReadToken(message.TemplateData),
             FrontendBaseUrl = ResolveFrontendBaseUrl(message),
+            AlertSubject = ReadString(message.TemplateData, "alertSubject"),
+            AlertBody = ReadString(message.TemplateData, "alertBody"),
         };
     }
 
@@ -152,12 +154,17 @@ public sealed class EmailMessageProcessor
 
     private static string ReadToken(JsonDocument data)
     {
-        if (data.RootElement.TryGetProperty("token", out JsonElement token))
+        return ReadString(data, "token") ?? string.Empty;
+    }
+
+    private static string? ReadString(JsonDocument data, string propertyName)
+    {
+        if (data.RootElement.TryGetProperty(propertyName, out JsonElement element))
         {
-            return token.GetString() ?? string.Empty;
+            return element.GetString();
         }
 
-        return string.Empty;
+        return null;
     }
 
     private void RecordFailure(EmailMessage message, string? error, DateTimeOffset now)

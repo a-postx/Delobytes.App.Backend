@@ -250,7 +250,7 @@ public class OrdersImportOrchestratorAdaptivePacingEndToEndTests
             NullLogger<OrdersImportOrchestrator>.Instance,
             _timeProvider,
             new JobRunLifecycle(_jobRunRepo.Object, _timeProvider),
-            new OrdersContinuationScheduler(_jobRunRepo.Object, _timeProvider));
+            new OrdersContinuationScheduler(_jobRunRepo.Object, _timeProvider), AuthorizationFailureHandlerTestFactory.Create());
     }
 
     private OrdersImportCheckpointPayload? CaptureLastPayload()

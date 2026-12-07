@@ -50,7 +50,8 @@ public class ProductsImportOrchestratorTests
             _jobRunExecutionContext,
             tunings,
             _logger.Object,
-            TimeProvider.System);
+            TimeProvider.System,
+            AuthorizationFailureHandlerTestFactory.Create());
     }
 
     private sealed class FixedTuningResolver : IProductsImportTuningResolver

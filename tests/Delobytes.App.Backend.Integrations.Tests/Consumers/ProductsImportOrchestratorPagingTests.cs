@@ -364,7 +364,8 @@ public class ProductsImportOrchestratorPagingTests
             _executionContext,
             tunings,
             _logger.Object,
-            TimeProvider.System);
+            TimeProvider.System,
+            AuthorizationFailureHandlerTestFactory.Create());
 
         await orchestrator.ProcessAsync(
             new ProductsImportRequestedEvent { JobRunId = jobRun.Id, ConnectionId = connection.Id },

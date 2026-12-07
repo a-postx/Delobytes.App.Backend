@@ -11,6 +11,7 @@ public sealed class EmailRenderer
 {
     private static readonly EmailConfirmationTemplate Confirmation = new();
     private static readonly PasswordResetTemplate PasswordReset = new();
+    private static readonly TenantAlertTemplate TenantAlert = new();
 
     /// <summary>
     /// Renders the message for the given purpose and stamps its provider tag.
@@ -28,6 +29,7 @@ public sealed class EmailRenderer
         {
             EmailPurpose.EmailConfirmation => Confirmation.Render(model),
             EmailPurpose.PasswordReset => PasswordReset.Render(model),
+            EmailPurpose.TenantAlert => TenantAlert.Render(model),
             _ => null,
         };
 

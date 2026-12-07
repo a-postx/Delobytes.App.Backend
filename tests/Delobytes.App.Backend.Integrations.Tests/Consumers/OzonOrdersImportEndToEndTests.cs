@@ -135,7 +135,7 @@ public class OzonOrdersImportEndToEndTests
             _logger.Object,
             _timeProvider,
             new JobRunLifecycle(_jobRunRepo.Object, _timeProvider),
-            new OrdersContinuationScheduler(_jobRunRepo.Object, _timeProvider));
+            new OrdersContinuationScheduler(_jobRunRepo.Object, _timeProvider), AuthorizationFailureHandlerTestFactory.Create());
     }
 
     private static CursorPagedOrdersReader BuildFboReader(PacedOrdersSource pacedSource, OzonImportOptions options)
@@ -586,7 +586,7 @@ public class OzonOrdersImportEndToEndTests
             _logger.Object,
             _timeProvider,
             new JobRunLifecycle(_jobRunRepo.Object, _timeProvider),
-            new OrdersContinuationScheduler(_jobRunRepo.Object, _timeProvider));
+            new OrdersContinuationScheduler(_jobRunRepo.Object, _timeProvider), AuthorizationFailureHandlerTestFactory.Create());
 
         await RunAsync(jobRun, connection, consumer);
 

@@ -19,4 +19,14 @@ public sealed class EmailTemplateModel
     /// Gets or sets the frontend base URL with no trailing slash.
     /// </summary>
     public string FrontendBaseUrl { get; set; } = default!;
+
+    /// <summary>
+    /// Gets or sets the subject of an operational tenant alert.
+    /// </summary>
+    public string? AlertSubject { get; set; }
+
+    /// <summary>
+    /// Gets or sets the plain-text body of an operational tenant alert.
+    /// </summary>
+    public string? AlertBody { get; set; }
 }
