@@ -171,6 +171,22 @@ public class GetCatalogQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ConnectionWithStoredClientId_ExposesItForPrefill()
+    {
+        SystemChannelTemplate template = BuildTemplate("ozon", "Ozon");
+        Connection connection = BuildConnection(template, ConnectionStatus.CredentialsRejected);
+        connection.Settings = "{\"sellerId\":\"123456\"}";
+
+        Setup(new List<SystemChannelTemplate> { template }, new List<Connection> { connection });
+
+        GetCatalogResponse response = await CreateHandler().Handle(new GetCatalogQuery(), CancellationToken.None);
+
+        response.Items.Single().ClientId.Should().Be(
+            "123456",
+            "the key replacement dialog prefills the cabinet instead of asking for it again");
+    }
+
+    [Fact]
     public async Task Handle_LegacyDuplicateConnections_NewestOneIsShown()
     {
         SystemChannelTemplate template = BuildTemplate("ozon", "Ozon");

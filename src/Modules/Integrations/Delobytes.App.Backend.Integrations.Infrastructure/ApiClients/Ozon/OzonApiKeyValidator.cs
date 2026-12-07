@@ -42,9 +42,15 @@ public class OzonApiKeyValidator : IApiKeyValidator
                 return ApiKeyValidationResult.Success();
             }
 
-            if (response.StatusCode == HttpStatusCode.Forbidden)
+            if (response.StatusCode is HttpStatusCode.Unauthorized
+                or HttpStatusCode.Forbidden
+                or HttpStatusCode.NotFound)
             {
-                return ApiKeyValidationResult.Failure("Неверный API-ключ или Client ID Ozon.");
+                // Ozon answers all three for a pair it does not accept, and the pair is exactly what
+                // the user may have mixed up: a valid key from another cabinet looks identical here.
+                return ApiKeyValidationResult.Failure(
+                    "Ozon не принял ключ с этим Client ID. Проверьте, что ключ выпущен для этого кабинета, "
+                    + "или укажите Client ID другого кабинета.");
             }
 
             return ApiKeyValidationResult.Failure(

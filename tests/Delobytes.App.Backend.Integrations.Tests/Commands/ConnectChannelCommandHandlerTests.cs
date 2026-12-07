@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Contracts.Errors;
@@ -415,5 +415,122 @@ public class ConnectChannelCommandHandlerTests
                 It.IsAny<Dictionary<string, string>?>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_ReconnectWithoutSettings_ReusesStoredClientId()
+    {
+        SystemChannelTemplate template = BuildTemplate("ozon");
+
+        Connection existing = new Connection
+        {
+            Id = Guid.NewGuid(),
+            ChannelId = Guid.NewGuid(),
+            SystemChannelTemplateId = template.Id,
+            Name = template.DisplayName,
+            ApiKey = "expired-key-000000",
+            Status = ConnectionStatus.CredentialsRejected,
+            Settings = "{\"sellerId\":\"123456\"}",
+            CustomerName = "ООО Ромашка",
+            CustomerInn = "7701234567",
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        SetupTemplate(template);
+        SetupExisting(existing);
+        SetupValidCredentials();
+        SetupAccountInfo(new AccountInfo { CustomerName = "ООО Ромашка", Inn = "7701234567" });
+        CaptureSavedConnection();
+        CapturePublishedEvent();
+
+        await CreateHandler().Handle(BuildCommand("ozon"), CancellationToken.None);
+
+        _validator.Verify(
+            v => v.ValidateAsync(
+                "valid-api-key-1234567890",
+                null,
+                It.Is<Dictionary<string, string>?>(s => s != null && s["sellerId"] == "123456"),
+                It.IsAny<CancellationToken>()),
+            Times.Once,
+            "the key is checked against the Client ID already stored for the connection");
+
+        existing.Settings.Should().Contain(
+            "123456",
+            "a key-only request must not wipe the stored Client ID");
+    }
+
+    [Fact]
+    public async Task Handle_KeyFromAnotherSeller_IsRejected()
+    {
+        SystemChannelTemplate template = BuildTemplate("ozon");
+
+        Connection existing = new Connection
+        {
+            Id = Guid.NewGuid(),
+            ChannelId = Guid.NewGuid(),
+            SystemChannelTemplateId = template.Id,
+            Name = template.DisplayName,
+            ApiKey = "expired-key-000000",
+            Status = ConnectionStatus.CredentialsRejected,
+            Settings = "{\"sellerId\":\"123456\"}",
+            CustomerName = "ООО Ромашка",
+            CustomerInn = "7701234567",
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        SetupTemplate(template);
+        SetupExisting(existing);
+        SetupValidCredentials();
+        SetupAccountInfo(new AccountInfo { CustomerName = "ООО Лютик", Inn = "7809876543" });
+        CaptureSavedConnection();
+        CapturePublishedEvent();
+
+        Func<Task> act = () => CreateHandler().Handle(
+            BuildCommand("ozon", new Dictionary<string, string> { ["sellerId"] = "654321" }),
+            CancellationToken.None);
+
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(IntegrationsErrorCodes.ApiKeyValidationFailed);
+        exception.Message.Should().Contain("другого кабинета");
+
+        existing.Status.Should().Be(
+            ConnectionStatus.CredentialsRejected,
+            "a rejected replacement must leave the connection as it was");
+        _connectionRepo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_AnotherCabinetOfTheSameSeller_IsAccepted()
+    {
+        SystemChannelTemplate template = BuildTemplate("ozon");
+
+        Connection existing = new Connection
+        {
+            Id = Guid.NewGuid(),
+            ChannelId = Guid.NewGuid(),
+            SystemChannelTemplateId = template.Id,
+            Name = template.DisplayName,
+            ApiKey = "expired-key-000000",
+            Status = ConnectionStatus.CredentialsRejected,
+            Settings = "{\"sellerId\":\"123456\"}",
+            CustomerName = "ООО Ромашка",
+            CustomerInn = "7701234567",
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        SetupTemplate(template);
+        SetupExisting(existing);
+        SetupValidCredentials();
+        SetupAccountInfo(new AccountInfo { CustomerName = "ООО Ромашка", Inn = "7701234567" });
+        CaptureSavedConnection();
+        CapturePublishedEvent();
+
+        await CreateHandler().Handle(
+            BuildCommand("ozon", new Dictionary<string, string> { ["sellerId"] = "654321" }),
+            CancellationToken.None);
+
+        existing.Settings.Should().Contain(
+            "654321",
+            "one legal entity may hold several cabinets, so a matching INN is enough to rebind");
     }
 }

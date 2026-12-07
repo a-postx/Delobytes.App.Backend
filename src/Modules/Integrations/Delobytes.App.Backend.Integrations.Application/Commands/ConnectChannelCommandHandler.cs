@@ -85,10 +85,16 @@ public class ConnectChannelCommandHandler : IRequestHandler<ConnectChannelComman
 
         IApiKeyValidator validator = _validatorFactory.Create(template.Code);
 
+        // The non-secret half of the credential is already stored (the Ozon Client ID), so replacing
+        // an expired key must not force the user to retype it: the request may carry only the key.
+        Dictionary<string, string>? effectiveSettings = ConnectionSettings.Merge(
+            existing?.Settings,
+            request.Settings);
+
         ApiKeyValidationResult validationResult = await validator.ValidateAsync(
             request.ApiKey,
             request.ApiSecret,
-            request.Settings,
+            effectiveSettings,
             cancellationToken);
 
         if (!validationResult.IsValid)
@@ -102,8 +108,19 @@ public class ConnectChannelCommandHandler : IRequestHandler<ConnectChannelComman
             null,
             request.ApiKey,
             request.ApiSecret,
-            request.Settings,
+            effectiveSettings,
             cancellationToken);
+
+        // Validating key plus stored Client ID already proves the pair belongs together; this guard
+        // covers the other error — a key from a different seller pasted into the replacement dialog,
+        // which would otherwise rebind the channel and its history to another account.
+        if (IsAnotherAccount(existing, accountInfo))
+        {
+            throw new AppException(
+                IntegrationsErrorCodes.ApiKeyValidationFailed,
+                $"Ключ выпущен для другого кабинета Ozon (ИНН {accountInfo!.Inn}). "
+                + "Укажите Client ID этого кабинета, чтобы подключить другой кабинет, или создайте отдельное подключение.");
+        }
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
         bool isNew = existing is null;
@@ -121,8 +138,8 @@ public class ConnectChannelCommandHandler : IRequestHandler<ConnectChannelComman
 
         connection.ApiKey = request.ApiKey;
         connection.ApiSecret = request.ApiSecret;
-        connection.Settings = request.Settings != null
-            ? JsonSerializer.Serialize(request.Settings)
+        connection.Settings = effectiveSettings != null
+            ? JsonSerializer.Serialize(effectiveSettings)
             : null;
         connection.CustomerName = accountInfo?.CustomerName;
         connection.CustomerLegalName = accountInfo?.LegalName;
@@ -158,5 +175,21 @@ public class ConnectChannelCommandHandler : IRequestHandler<ConnectChannelComman
             ChannelId = connection.ChannelId,
             State = CatalogCardState.Provisioning,
         };
+    }
+
+    /// <summary>
+    /// Tells whether the validated key belongs to a different seller than the stored one.
+    /// </summary>
+    /// <remarks>
+    /// INN, not the legal name: the name is free text and the channel may report it differently from
+    /// call to call. A seller with several cabinets under one legal entity is indistinguishable here,
+    /// which is why the message still offers to enter the Client ID explicitly.
+    /// </remarks>
+    private static bool IsAnotherAccount(Connection? existing, AccountInfo? accountInfo)
+    {
+        return existing != null
+            && !string.IsNullOrWhiteSpace(existing.CustomerInn)
+            && !string.IsNullOrWhiteSpace(accountInfo?.Inn)
+            && !string.Equals(existing.CustomerInn.Trim(), accountInfo!.Inn!.Trim(), StringComparison.Ordinal);
     }
 }

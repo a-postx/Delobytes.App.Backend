@@ -63,7 +63,9 @@ public class GetCatalogQueryHandler : IRequestHandler<GetCatalogQuery, GetCatalo
                 CustomerName = connection?.CustomerName,
                 CustomerLegalName = connection?.CustomerLegalName,
                 CustomerInn = connection?.CustomerInn,
+                ClientId = ConnectionSettings.GetSellerId(connection?.Settings),
                 LastSyncAt = connection?.LastSyncAt,
+
             });
         }
 

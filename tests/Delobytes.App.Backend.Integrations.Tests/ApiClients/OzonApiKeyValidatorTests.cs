@@ -71,11 +71,14 @@ public class OzonApiKeyValidatorTests
         result.ErrorMessage.Should().BeNull();
     }
 
-    [Fact]
-    public async Task ValidateAsync_Returns403_ReturnsFailure()
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.NotFound)]
+    public async Task ValidateAsync_PairRejected_ReturnsFailureNamingTheCabinet(HttpStatusCode statusCode)
     {
         MockHttpMessageHandler mockHttp = new MockHttpMessageHandler();
-        mockHttp.When(HttpMethod.Post, TestUrl).Respond(HttpStatusCode.Forbidden);
+        mockHttp.When(HttpMethod.Post, TestUrl).Respond(statusCode);
 
         OzonApiKeyValidator validator = BuildValidator(mockHttp);
 
@@ -83,7 +86,9 @@ public class OzonApiKeyValidatorTests
             "bad-key", null, ValidSettings(), CancellationToken.None);
 
         result.IsValid.Should().BeFalse();
-        result.ErrorMessage.Should().Contain("Неверный API-ключ или Client ID Ozon");
+        result.ErrorMessage.Should().Contain(
+            "Client ID",
+            "Ozon answers 401/403/404 both for a bad key and for a key from another cabinet");
     }
 
     [Fact]

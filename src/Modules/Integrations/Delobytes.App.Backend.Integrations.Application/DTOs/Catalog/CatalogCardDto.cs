@@ -32,5 +32,11 @@ public class CatalogCardDto
 
     public string? CustomerInn { get; set; }
 
+    /// <summary>
+    /// Non-secret account identifier stored for the connection (the Ozon Client ID). The UI prefills
+    /// it when the key is replaced, so only the key has to be re-entered.
+    /// </summary>
+    public string? ClientId { get; set; }
+
     public DateTimeOffset? LastSyncAt { get; set; }
 }
