@@ -376,6 +376,8 @@ public class ProductsImportBatchAggregatorTests
             .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
 
+        connection.ConsecutiveCredentialRejections = 1;
+
         ProductsImportBatchAggregator aggregator = CreateAggregator();
 
         await aggregator.ProcessAsync(BuildEvent(jobRun.Id, isLastBatch: true), messageId, CancellationToken.None);
@@ -399,6 +401,9 @@ public class ProductsImportBatchAggregatorTests
             "a successful run must advance the watermark");
 
         connection.LastSyncAt.Should().NotBeNull();
+        connection.ConsecutiveCredentialRejections.Should().Be(
+            0,
+            "the batches arrived, so the key was accepted and an earlier rejection is spent");
 
         _eventPublisher.Verify(
             p => p.PublishAsync(It.IsAny<ProductsImportCompletedEvent>(), It.IsAny<CancellationToken>()),

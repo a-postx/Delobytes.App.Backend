@@ -48,6 +48,9 @@ public class ConnectionConfiguration : IEntityTypeConfiguration<Connection>
 
         builder.Property(c => c.LastSyncAt);
 
+        builder.Property(c => c.ConsecutiveCredentialRejections)
+            .HasDefaultValue(0);
+
         builder.Property(c => c.CreatedAt)
             .IsRequired();
 

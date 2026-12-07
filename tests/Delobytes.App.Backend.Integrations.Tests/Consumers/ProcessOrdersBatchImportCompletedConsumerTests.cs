@@ -379,6 +379,7 @@ public partial class ProcessOrdersBatchImportCompletedConsumerTests
 
         SetupDefaults(jobRun);
         Connection connection = SetupConnection(jobRun);
+        connection.ConsecutiveCredentialRejections = 1;
 
         _jobRunRepo
             .Setup(r => r.GetBatchResultTotalsAsync(jobRun.Id, It.IsAny<CancellationToken>()))
@@ -405,6 +406,9 @@ public partial class ProcessOrdersBatchImportCompletedConsumerTests
         savedCheckpoint.LastJobRunId.Should().Be(jobRun.Id);
 
         connection.LastSyncAt.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromSeconds(5));
+        connection.ConsecutiveCredentialRejections.Should().Be(
+            0,
+            "the channel answered, so an earlier rejection is not a streak any more");
     }
 
     [Fact]

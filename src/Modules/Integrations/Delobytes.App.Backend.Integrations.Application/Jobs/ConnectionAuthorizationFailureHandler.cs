@@ -7,13 +7,25 @@ using Microsoft.Extensions.Logging;
 namespace Delobytes.App.Backend.Integrations.Application.Jobs;
 
 /// <summary>
-/// Reacts to a credential rejection by a channel. A terminal rejection (expired or invalid key)
-/// moves the connection to <see cref="ConnectionStatus.CredentialsRejected"/>, which makes the scheduler skip its
-/// schedules and stops the hourly retry loop, and alerts the tenant. A partial rejection (a missing
-/// method role) leaves the connection running, because its other job types may still work.
+/// Reacts to a credential rejection by a channel. A confirmed terminal rejection (an expired key
+/// reported twice in a row, or one report of a revoked key) moves the connection to
+/// <see cref="ConnectionStatus.CredentialsRejected"/>, which makes the scheduler skip its schedules
+/// and stops the hourly retry loop, and alerts the tenant. A partial rejection (a missing method
+/// role) leaves the connection running, because its other job types may still work.
 /// </summary>
 public sealed class ConnectionAuthorizationFailureHandler
 {
+    /// <summary>
+    /// How many rejections in a row an expired key needs before the connection is stopped.
+    /// </summary>
+    /// <remarks>
+    /// A channel can report an expiry that is not one — Ozon has answered "Api-key has expired" on
+    /// keys that kept working — so the first answer only fails the run and the next scheduled one
+    /// gives the channel a chance to behave. A revoked or deactivated key is conclusive on its own:
+    /// it does not come back without a new key.
+    /// </remarks>
+    private const int ExpiredRejectionsBeforeStop = 2;
+
     private readonly IConnectionRepository _connections;
     private readonly IIntegrationAlertNotifier _alerts;
     private readonly TimeProvider _timeProvider;
@@ -39,9 +51,9 @@ public sealed class ConnectionAuthorizationFailureHandler
     }
 
     /// <summary>
-    /// Stops the connection when the rejection is terminal. Idempotent: a connection that is already
-    /// not active is left untouched, so several job types observing the same rejection produce one
-    /// transition and one alert.
+    /// Records the rejection and stops the connection once it is confirmed. Idempotent: a connection
+    /// that is already not active is left untouched, so several job types observing the same
+    /// rejection produce one transition and one alert.
     /// </summary>
     /// <param name="connection">Connection whose credentials were rejected.</param>
     /// <param name="exception">Rejection as reported by the channel client.</param>
@@ -63,8 +75,30 @@ public sealed class ConnectionAuthorizationFailureHandler
             return;
         }
 
-        connection.Status = ConnectionStatus.CredentialsRejected;
+        int rejections = connection.ConsecutiveCredentialRejections + 1;
+        bool confirmed = exception.Failure != ChannelAuthorizationFailure.Expired
+            || rejections >= ExpiredRejectionsBeforeStop;
+
+        connection.ConsecutiveCredentialRejections = rejections;
         connection.UpdatedAt = _timeProvider.GetUtcNow();
+
+        if (!confirmed)
+        {
+            await _connections.SaveChangesAsync(cancellationToken);
+
+            _logger.LogWarning(
+                "Connection {ConnectionId}: channel rejected the key as expired ({StatusCode}) while running {JobType}; "
+                + "retrying on the next schedule before stopping ({Rejections}/{Threshold}).",
+                connection.Id,
+                exception.StatusCode,
+                jobType,
+                rejections,
+                ExpiredRejectionsBeforeStop);
+
+            return;
+        }
+
+        connection.Status = ConnectionStatus.CredentialsRejected;
 
         await _connections.SaveChangesAsync(cancellationToken);
 

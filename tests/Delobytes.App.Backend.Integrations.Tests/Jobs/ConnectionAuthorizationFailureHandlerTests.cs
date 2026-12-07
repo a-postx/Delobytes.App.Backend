@@ -15,9 +15,9 @@ using Xunit;
 namespace Delobytes.App.Backend.Integrations.Tests.Jobs;
 
 /// <summary>
-/// Covers the decision to stop a connection after the channel rejected its credentials: a terminal
-/// rejection moves the connection to Failed and alerts the tenant exactly once, while a partial one
-/// leaves the connection running.
+/// Covers the decision to stop a connection after the channel rejected its credentials: an expired
+/// key is retried once and stops the connection only when the next answer repeats it, a revoked key
+/// stops it at once, and a partial rejection leaves it running.
 /// </summary>
 public class ConnectionAuthorizationFailureHandlerTests
 {
@@ -42,23 +42,62 @@ public class ConnectionAuthorizationFailureHandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ExpiredKey_StopsConnectionAndAlerts()
+    public async Task HandleAsync_FirstExpiredRejection_FailsTheRunAndKeepsConnectionRunning()
     {
         Connection connection = BuildConnection();
-        ChannelAuthorizationException exception = new(
-            ChannelAuthorizationFailure.Expired,
-            403,
-            "Api-key has expired",
-            "Ozon отклонил API-ключ: срок действия истёк.");
+        ChannelAuthorizationException exception = ExpiredKey();
 
         await CreateHandler().HandleAsync(connection, exception, "OzonOrdersImportFbo", CancellationToken.None);
 
+        connection.Status.Should().Be(
+            ConnectionStatus.Active,
+            "one expiry answer may be the channel's own fault, so the next schedule gets a chance");
+        connection.ConsecutiveCredentialRejections.Should().Be(1);
+        connection.UpdatedAt.Should().Be(_timeProvider.GetUtcNow());
+        _connections.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _alerts.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task HandleAsync_SecondExpiredRejectionInARow_StopsConnectionAndAlerts()
+    {
+        Connection connection = BuildConnection();
+        connection.ConsecutiveCredentialRejections = 1;
+        ChannelAuthorizationException exception = ExpiredKey();
+
+        await CreateHandler().HandleAsync(connection, exception, "OzonOrdersImportFbs", CancellationToken.None);
+
         connection.Status.Should().Be(ConnectionStatus.CredentialsRejected);
+        connection.ConsecutiveCredentialRejections.Should().Be(2);
         connection.UpdatedAt.Should().Be(_timeProvider.GetUtcNow());
         _connections.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         _alerts.Verify(a => a.NotifyConnectionStoppedAsync(
             connection,
             ChannelAuthorizationFailure.Expired,
+            "OzonOrdersImportFbs",
+            exception.Message,
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task HandleAsync_RevokedKey_StopsConnectionOnTheFirstRejection()
+    {
+        Connection connection = BuildConnection();
+        ChannelAuthorizationException exception = new(
+            ChannelAuthorizationFailure.Invalid,
+            403,
+            "Api-Key is deactivated",
+            "Ozon отклонил API-ключ: ключ недействителен.");
+
+        await CreateHandler().HandleAsync(connection, exception, "OzonOrdersImportFbo", CancellationToken.None);
+
+        connection.Status.Should().Be(
+            ConnectionStatus.CredentialsRejected,
+            "a revoked key does not come back on its own, so there is nothing to wait for");
+        _connections.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _alerts.Verify(a => a.NotifyConnectionStoppedAsync(
+            connection,
+            ChannelAuthorizationFailure.Invalid,
             "OzonOrdersImportFbo",
             exception.Message,
             It.IsAny<CancellationToken>()), Times.Once);
@@ -77,6 +116,9 @@ public class ConnectionAuthorizationFailureHandlerTests
         await CreateHandler().HandleAsync(connection, exception, "OzonOrdersImportFbo", CancellationToken.None);
 
         connection.Status.Should().Be(ConnectionStatus.Active);
+        connection.ConsecutiveCredentialRejections.Should().Be(
+            0,
+            "a role that only some methods need is not an answer about the key itself");
         _connections.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         _alerts.Verify(a => a.NotifyConnectionStoppedAsync(
             It.IsAny<Connection>(),
@@ -111,6 +153,15 @@ public class ConnectionAuthorizationFailureHandlerTests
             _alerts.Object,
             _timeProvider,
             Mock.Of<ILogger<ConnectionAuthorizationFailureHandler>>());
+    }
+
+    private static ChannelAuthorizationException ExpiredKey()
+    {
+        return new(
+            ChannelAuthorizationFailure.Expired,
+            403,
+            "Api-key has expired",
+            "Ozon отклонил API-ключ: срок действия истёк.");
     }
 
     private static Connection BuildConnection()

@@ -284,6 +284,38 @@ public class ConnectChannelCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_RejectedConnection_ForgetsTheOldKeyRejections()
+    {
+        SystemChannelTemplate template = BuildTemplate();
+        Guid existingChannelId = Guid.NewGuid();
+
+        Connection existing = new Connection
+        {
+            Id = Guid.NewGuid(),
+            ChannelId = existingChannelId,
+            SystemChannelTemplateId = template.Id,
+            Name = template.DisplayName,
+            ApiKey = "expired-key-000000",
+            Status = ConnectionStatus.CredentialsRejected,
+            ConsecutiveCredentialRejections = 2,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        SetupTemplate(template);
+        SetupExisting(existing);
+        SetupValidCredentials();
+        SetupAccountInfo(null);
+        CapturePublishedEvent();
+
+        await CreateHandler().Handle(BuildCommand(), CancellationToken.None);
+
+        existing.Status.Should().Be(ConnectionStatus.Provisioning);
+        existing.ConsecutiveCredentialRejections.Should().Be(
+            0,
+            "answers about the replaced key say nothing about the new one");
+    }
+
+    [Fact]
     public async Task Handle_FailedConnection_IsReusedAndReProvisioned()
     {
         SystemChannelTemplate template = BuildTemplate();

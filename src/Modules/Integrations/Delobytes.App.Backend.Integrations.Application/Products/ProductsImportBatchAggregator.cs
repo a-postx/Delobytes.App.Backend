@@ -134,6 +134,11 @@ public class ProductsImportBatchAggregator
         if (connection != null)
         {
             connection.LastSyncAt = _timeProvider.GetUtcNow();
+
+            // Batches only reach the aggregator through requests the channel accepted, so the stored
+            // key is proven to work and a rejection counted earlier must not count towards a stop.
+            connection.ConsecutiveCredentialRejections = 0;
+
             await _connectionRepository.SaveChangesAsync(cancellationToken);
         }
 

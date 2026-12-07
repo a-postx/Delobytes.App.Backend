@@ -57,7 +57,9 @@ internal static class OzonRejectionClassifier
     }
 
     /// <summary>
-    /// Builds the explanation the run and the alert show to the user.
+    /// Builds the explanation the run and the alert show to the user. Deliberately silent about
+    /// whether the connection was stopped: an expired-key answer fails the run first and only a
+    /// repeated one stops the connection, and the message travels to both.
     /// </summary>
     /// <param name="failure">Rejection kind.</param>
     /// <param name="providerMessage">Verbatim Ozon message, when reported.</param>
@@ -67,9 +69,9 @@ internal static class OzonRejectionClassifier
         string explanation = failure switch
         {
             ChannelAuthorizationFailure.Expired =>
-                "Ozon отклонил API-ключ: срок действия истёк. Импорт остановлен — выпустите новый ключ в кабинете Ozon и обновите подключение.",
+                "Ozon отклонил API-ключ: срок действия истёк. Выпустите новый ключ в кабинете Ozon и обновите подключение.",
             ChannelAuthorizationFailure.Invalid =>
-                "Ozon отклонил API-ключ: ключ недействителен (отозван или не совпадает с Client-Id). Импорт остановлен — выпустите новый ключ и обновите подключение.",
+                "Ozon отклонил API-ключ: ключ недействителен (отозван или не совпадает с Client-Id). Выпустите новый ключ и обновите подключение.",
             ChannelAuthorizationFailure.RoleMissing =>
                 "Ozon отклонил запрос: у API-ключа нет прав (роли) на этот метод.",
             ChannelAuthorizationFailure.IpRestricted =>

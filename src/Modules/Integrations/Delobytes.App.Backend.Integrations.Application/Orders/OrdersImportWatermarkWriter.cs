@@ -89,6 +89,11 @@ public sealed class OrdersImportWatermarkWriter
         if (connection != null)
         {
             connection.LastSyncAt = _timeProvider.GetUtcNow();
+
+            // Reaching the watermark means the channel answered with these credentials, so any
+            // rejection counted before them is no longer a streak.
+            connection.ConsecutiveCredentialRejections = 0;
+
             await _connectionRepository.SaveChangesAsync(cancellationToken);
         }
 

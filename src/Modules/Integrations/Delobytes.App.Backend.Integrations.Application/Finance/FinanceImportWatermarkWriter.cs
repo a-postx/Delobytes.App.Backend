@@ -12,6 +12,7 @@ namespace Delobytes.App.Backend.Integrations.Application.Finance;
 public sealed class FinanceImportWatermarkWriter
 {
     private readonly ISyncCheckpointRepository _syncCheckpointRepository;
+    private readonly IConnectionRepository _connectionRepository;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<FinanceImportWatermarkWriter> _logger;
 
@@ -19,14 +20,17 @@ public sealed class FinanceImportWatermarkWriter
     /// Initializes a new instance of the <see cref="FinanceImportWatermarkWriter"/> class.
     /// </summary>
     /// <param name="syncCheckpointRepository">Watermark repository.</param>
+    /// <param name="connectionRepository">Connection repository.</param>
     /// <param name="timeProvider">Clock source.</param>
     /// <param name="logger">Logger instance.</param>
     public FinanceImportWatermarkWriter(
         ISyncCheckpointRepository syncCheckpointRepository,
+        IConnectionRepository connectionRepository,
         TimeProvider timeProvider,
         ILogger<FinanceImportWatermarkWriter> logger)
     {
         _syncCheckpointRepository = syncCheckpointRepository;
+        _connectionRepository = connectionRepository;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -56,6 +60,17 @@ public sealed class FinanceImportWatermarkWriter
                 LastJobRunId = jobRun.Id,
             },
             cancellationToken);
+
+        // The window was read with these credentials, so the channel accepted them: a rejection
+        // counted before this write must not count towards stopping the connection.
+        Connection? connection = await _connectionRepository.FindByIdAsync(
+            jobRun.ConnectionId, cancellationToken);
+
+        if (connection is { ConsecutiveCredentialRejections: > 0 })
+        {
+            connection.ConsecutiveCredentialRejections = 0;
+            await _connectionRepository.SaveChangesAsync(cancellationToken);
+        }
 
         _logger.LogInformation(
             "Advanced finance watermark to {WindowEnd} for connection {ConnectionId}, job type {JobType}, JobRunId={JobRunId}.",

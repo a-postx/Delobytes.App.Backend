@@ -128,6 +128,10 @@ public class ConnectChannelCommandHandler : IRequestHandler<ConnectChannelComman
         connection.CustomerLegalName = accountInfo?.LegalName;
         connection.CustomerInn = accountInfo?.Inn;
         connection.Status = ConnectionStatus.Provisioning;
+
+        // A replaced key starts a new streak: answers about the old credential say nothing about
+        // this one, and carrying them over would stop a fresh key on its first transient answer.
+        connection.ConsecutiveCredentialRejections = 0;
         connection.UpdatedAt = now;
 
         if (isNew)

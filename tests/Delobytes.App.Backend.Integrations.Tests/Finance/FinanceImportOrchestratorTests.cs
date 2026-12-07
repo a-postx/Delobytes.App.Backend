@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Integrations.Application.Finance;
+using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Application.Models;
 using Delobytes.App.Backend.Integrations.Application.Options;
@@ -15,6 +16,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using Moq;
 using Xunit;
 
 namespace Delobytes.App.Backend.Integrations.Tests.Finance;
@@ -301,8 +303,17 @@ public class FinanceImportOrchestratorTests
                 JobRuns, finalizer, Clock, NullLogger<ImportRunCompletion>.Instance);
 
             CheckpointStore = new FinanceImportCheckpointStore(Checkpoints, Clock);
+
+            Connections
+                .Setup(c => c.FindByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Connection);
+
+            Connections
+                .Setup(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(1);
+
             WatermarkWriter = new FinanceImportWatermarkWriter(
-                Watermarks, Clock, NullLogger<FinanceImportWatermarkWriter>.Instance);
+                Watermarks, Connections.Object, Clock, NullLogger<FinanceImportWatermarkWriter>.Instance);
 
             Orchestrator = new FinanceImportOrchestrator(
                 JobRuns,
@@ -342,6 +353,8 @@ public class FinanceImportOrchestratorTests
         public RecordingJobRunExecutionScope Scope { get; } = new RecordingJobRunExecutionScope();
 
         public FinanceImportCheckpointStore CheckpointStore { get; }
+
+        public Mock<IConnectionRepository> Connections { get; } = new();
 
         public FinanceImportWatermarkWriter WatermarkWriter { get; }
 
