@@ -54,7 +54,7 @@ public class JobTypeExtensionsTests
     public void TryFromString_RejectsUnknownTokens(string? token)
     {
         JobTypeExtensions.TryFromString(token, out JobType jobType).Should().BeFalse();
-        jobType.Should().Be(default(JobType));
+        jobType.Should().Be(default);
     }
 
     [Theory]

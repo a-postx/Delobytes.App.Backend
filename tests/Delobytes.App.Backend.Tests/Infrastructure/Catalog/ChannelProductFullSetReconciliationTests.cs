@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Application.Services;
@@ -159,7 +159,7 @@ public class ChannelProductFullSetReconciliationTests
         // default(DateTimeOffset) is what an event with no boundary deserialises to. Read literally
         // it is "the beginning of time", which would deactivate every link of the channel.
         int deactivated = await service.ReconciliateAsync(
-            BuildMessage(default(DateTimeOffset)),
+            BuildMessage(default),
             CancellationToken.None);
 
         deactivated.Should().Be(0);

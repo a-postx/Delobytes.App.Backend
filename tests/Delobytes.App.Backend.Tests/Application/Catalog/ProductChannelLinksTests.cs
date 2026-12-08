@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -233,7 +233,7 @@ public class ProductChannelLinksTests
         return new Product
         {
             Id = Guid.NewGuid(),
-            Sku = "SKU-" + Guid.NewGuid().ToString("N").Substring(0, 8),
+            Sku = "SKU-" + Guid.NewGuid().ToString("N")[..8],
             Name = name ?? "Test product",
             CreatedAt = DateTimeOffset.UtcNow,
         };

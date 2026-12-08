@@ -20,7 +20,6 @@ namespace Delobytes.App.Backend.Integrations.Tests.Infrastructure;
 /// </summary>
 public class JobCheckpointRepositoryTests
 {
-
     private static async Task<JobRun> SeedJobRunAsync(IntegrationsDbContext ctx, Guid connectionId)
     {
         JobRun jobRun = new JobRun

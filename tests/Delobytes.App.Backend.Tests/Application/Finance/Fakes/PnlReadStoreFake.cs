@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
@@ -84,7 +85,7 @@ internal sealed class PnlReadStoreFake : IPnlReadStore
     public async IAsyncEnumerable<PnlLineRow> StreamForSummaryAsync(
         string currency,
         PnlLineFilter filter,
-        CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         LastFilter = filter;
         StreamCount++;

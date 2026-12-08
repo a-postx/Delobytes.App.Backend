@@ -39,4 +39,3 @@ public class WildberriesApiMethodRegistryTests
         WildberriesApiMethodRegistry.IsKnown("unknown/method").Should().BeFalse();
     }
 }
-

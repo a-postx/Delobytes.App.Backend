@@ -341,7 +341,7 @@ public class GetComponentsQueryHandlerTests
         return new Component
         {
             Id = Guid.NewGuid(),
-            Name = "Test component " + Guid.NewGuid().ToString("N").Substring(0, 8),
+            Name = "Test component " + Guid.NewGuid().ToString("N")[..8],
             Unit = Unit.Piece,
             Category = ComponentCategory.Material,
             IsActive = true,

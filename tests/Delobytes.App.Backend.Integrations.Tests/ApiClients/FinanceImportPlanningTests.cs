@@ -97,4 +97,3 @@ public class FinanceImportPlanningTests
         FinanceBatchSplitter.Split(Array.Empty<int>(), 1000).Should().BeEmpty();
     }
 }
-

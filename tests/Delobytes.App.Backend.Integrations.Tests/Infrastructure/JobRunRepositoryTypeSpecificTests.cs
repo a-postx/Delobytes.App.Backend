@@ -20,7 +20,6 @@ namespace Delobytes.App.Backend.Integrations.Tests.Infrastructure;
 /// </summary>
 public class JobRunRepositoryTypeSpecificTests
 {
-
     [Fact]
     public async Task CreateProductsImportJobAsync_PersistsRow_LinkedToJobRun()
     {

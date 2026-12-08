@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
 
-namespace Delobytes.App.Backend.Tests.Controllers;
+namespace Delobytes.App.Backend.Tests.Application.Controllers;
 
 /// <summary>
 /// Tests for the local email/password login endpoint.

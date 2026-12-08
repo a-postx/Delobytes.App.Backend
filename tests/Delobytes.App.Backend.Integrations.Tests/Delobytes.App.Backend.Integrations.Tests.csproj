@@ -36,6 +36,7 @@
     <ProjectReference Include="..\..\src\Modules\Integrations\Delobytes.App.Backend.Integrations.Contracts\Delobytes.App.Backend.Integrations.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Modules\Integrations\Delobytes.App.Backend.Integrations.Infrastructure\Delobytes.App.Backend.Integrations.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Modules\Catalog\Delobytes.App.Backend.Catalog.Domain\Delobytes.App.Backend.Catalog.Domain.csproj" />
+    <ProjectReference Include="..\Delobytes.Testing\Delobytes.Testing.csproj" />
   </ItemGroup>
 
 </Project>

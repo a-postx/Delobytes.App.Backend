@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -8,7 +8,7 @@ using Delobytes.App.Backend.Notifications.Application.Interfaces;
 using Delobytes.App.Backend.Notifications.Application.Options;
 using Delobytes.App.Backend.Notifications.Application.Templates;
 using Delobytes.App.Backend.Notifications.Infrastructure.Messaging;
-using Delobytes.App.Backend.Tests.TestSupport;
+using Delobytes.Testing;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -43,7 +43,7 @@ public class SmtpBzEmailSenderTests
         };
     }
 
-private static SmtpBzEmailSender CreateSender(StubHttpMessageHandler handler)
+    private static SmtpBzEmailSender CreateSender(StubHttpMessageHandler handler)
     {
         return new SmtpBzEmailSender(
             new HttpClient(handler) { BaseAddress = new Uri("https://api.smtp.bz/v1/") },

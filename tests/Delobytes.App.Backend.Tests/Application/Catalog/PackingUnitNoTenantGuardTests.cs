@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Security;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
@@ -38,7 +38,7 @@ public class PackingUnitNoTenantGuardTests
         return new Product
         {
             Id = Guid.NewGuid(),
-            Sku = "SKU-" + Guid.NewGuid().ToString("N").Substring(0, 8),
+            Sku = "SKU-" + Guid.NewGuid().ToString("N")[..8],
             Name = "Товар",
             CreatedAt = DateTimeOffset.UtcNow,
         };

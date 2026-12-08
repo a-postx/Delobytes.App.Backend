@@ -57,10 +57,8 @@ public class OrdersFetcherResolverTests
     {
         (OrdersFetcherResolver resolver, _, IOrdersFetchers fbo, IOrdersFetchers fbs) = BuildResolver();
 
-        IOrdersFetchers resolvedFbo = ((OrdersFetchersResolution.Supported)
-            resolver.Resolve("ozon", JobType.OzonOrdersImportFbo)).Fetchers;
-        IOrdersFetchers resolvedFbs = ((OrdersFetchersResolution.Supported)
-            resolver.Resolve("ozon", JobType.OzonOrdersImportFbs)).Fetchers;
+        IOrdersFetchers resolvedFbo = ((OrdersFetchersResolution.Supported)resolver.Resolve("ozon", JobType.OzonOrdersImportFbo)).Fetchers;
+        IOrdersFetchers resolvedFbs = ((OrdersFetchersResolution.Supported)resolver.Resolve("ozon", JobType.OzonOrdersImportFbs)).Fetchers;
 
         resolvedFbo.Should().NotBeSameAs(resolvedFbs,
             "sharing one set would let the FBS job read the FBO endpoint and its statuses");

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
 
-namespace Delobytes.App.Backend.Tests.Controllers;
+namespace Delobytes.App.Backend.Tests.Application.Controllers;
 
 /// <summary>
 /// Controller-level coverage of the email confirmation and password reset endpoints:

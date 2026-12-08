@@ -15,6 +15,8 @@ using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 using Delobytes.App.Backend.Tests.Application.Catalog.Numbering;
+using Delobytes.Testing.Catalog;
+using Delobytes.Testing.Numbering;
 using FluentAssertions;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -30,13 +32,8 @@ namespace Delobytes.App.Backend.Tests.Infrastructure;
 /// free, and from the newly issued product code otherwise. A code that is itself already someone's
 /// SKU is skipped, and five such collisions fail that card alone.
 /// </summary>
-public class ProductBatchImporterSkuAllocationTests
+public class ProductBatchImporterSkuAllocationTests : ProductBatchImporterTestBase
 {
-    private readonly Guid _tenantId = Guid.NewGuid();
-    private readonly Guid _channelId = Guid.NewGuid();
-    private readonly Guid _connectionId = Guid.NewGuid();
-    private readonly Guid _jobRunId = Guid.NewGuid();
-
     [Fact]
     public async Task ImportAsync_VendorCodeTakenAsSku_CreatesProductWithCodeAsSku()
     {
@@ -150,7 +147,7 @@ public class ProductBatchImporterSkuAllocationTests
         };
 
         // Act
-        await importer.ImportAsync(BuildMessage(failingCard, succeedingCard), CancellationToken.None);
+        await importer.ImportAsync(BuildBatchMessage(failingCard, succeedingCard), CancellationToken.None);
 
         // Assert
         List<Product> products = await consumerContext.Products
@@ -216,56 +213,5 @@ public class ProductBatchImporterSkuAllocationTests
         }
 
         await context.SaveChangesAsync();
-    }
-
-    private ProductBatchImportRequestedEvent BuildMessage(params ChannelProductCard[] cards)
-    {
-        return new ProductBatchImportRequestedEvent
-        {
-            JobRunId = _jobRunId,
-            ConnectionId = _connectionId,
-            ChannelId = _channelId,
-            Cards = cards.ToList(),
-            IsLastBatch = false,
-        };
-    }
-
-    private CatalogDbContext BuildContext(string databaseName)
-    {
-        DbContextOptions<CatalogDbContext> options = new DbContextOptionsBuilder<CatalogDbContext>()
-            .UseInMemoryDatabase(databaseName)
-            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
-            .Options;
-
-        Mock<ITenantContext> tenantContextMock = new Mock<ITenantContext>();
-        tenantContextMock.Setup(tc => tc.TenantId).Returns(_tenantId);
-
-        return new CatalogDbContext(options, tenantContextMock.Object);
-    }
-
-    private static ProductBatchImporter BuildImporter(
-        CatalogDbContext context,
-        IPublishEndpoint publishEndpoint,
-        FakeNumberAllocator allocator)
-    {
-        Mock<IProductPhotoService> photoServiceMock = new Mock<IProductPhotoService>();
-        photoServiceMock
-            .Setup(s => s.ImportCanonicalPhotosAsync(
-                It.IsAny<Product>(),
-                It.IsAny<IReadOnlyList<MarketplacePhotoSource>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProductPhotoImportResult());
-        photoServiceMock
-            .Setup(s => s.SyncChannelPhotosAsync(
-                It.IsAny<ChannelProduct>(),
-                It.IsAny<IReadOnlyList<MarketplacePhotoSource>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProductPhotoImportResult());
-
-        return ProductImportComposition.Build(
-            new ProductImportStore(context),
-            photoServiceMock.Object,
-            publishEndpoint,
-            numberAllocator: allocator);
     }
 }

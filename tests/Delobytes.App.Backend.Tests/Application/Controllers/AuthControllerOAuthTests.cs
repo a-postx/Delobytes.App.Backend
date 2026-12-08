@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
 
-namespace Delobytes.App.Backend.Tests.Controllers;
+namespace Delobytes.App.Backend.Tests.Application.Controllers;
 
 /// <summary>
 /// Tests for AuthController OAuth callback endpoints.

@@ -1,4 +1,4 @@
-using Delobytes.App.Backend.Catalog.Domain.Entities;
+﻿using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Repositories;
@@ -358,7 +358,7 @@ public class BomLineRepositoryTests
         return new Component
         {
             Id = id,
-            Name = "Компонент " + id.ToString("N").Substring(0, 8),
+            Name = "Компонент " + id.ToString("N")[..8],
             Unit = Unit.Piece,
             Category = ComponentCategory.Material,
             IsActive = true,

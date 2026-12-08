@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Delobytes.App.Backend.Finance.Application.Queries;
 using FluentAssertions;
 using FluentValidation.Results;

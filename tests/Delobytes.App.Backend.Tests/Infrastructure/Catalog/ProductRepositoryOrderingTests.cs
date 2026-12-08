@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -34,8 +34,10 @@ public class ProductRepositoryOrderingTests
 
         // Создан раньше всех и не менялся — по «Изменено» он самый старый.
         Product untouched = Product("SKU-untouched", "Untouched", new DateTimeOffset(2024, 1, 10, 12, 0, 0, TimeSpan.Zero));
+
         // Создан позже остальных, но ни разу не редактировался: в колонке «Изменено» — дата создания.
         Product lateUntouched = Product("SKU-late", "Late untouched", new DateTimeOffset(2024, 5, 20, 8, 0, 0, TimeSpan.Zero));
+
         // Правка старше создания второго товара — проверяет именно сортировку по UpdatedAt.
         Product edited = Product(
             "SKU-edited",

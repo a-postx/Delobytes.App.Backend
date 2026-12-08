@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Delobytes.App.Backend.Contracts.Notifications;
 using Delobytes.App.Backend.Notifications.Application.Templates;
 using FluentAssertions;

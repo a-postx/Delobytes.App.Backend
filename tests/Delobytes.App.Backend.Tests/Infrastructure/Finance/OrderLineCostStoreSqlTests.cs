@@ -44,7 +44,7 @@ public class OrderLineCostStoreSqlTests
         OrderLineCostStore store = new OrderLineCostStore(context, CreateTenantContext());
 
         string sql = store.BuildNewerThanStoredQuery(Cost()).ToQueryString();
-        string predicate = sql.Substring(sql.IndexOf("WHERE", StringComparison.Ordinal));
+        string predicate = sql[sql.IndexOf("WHERE", StringComparison.Ordinal)..];
 
         predicate.Should().NotContain("xmin");
     }

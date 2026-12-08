@@ -448,18 +448,16 @@ public class ConnectionSchedulesBackfillTests
     /// </summary>
     private sealed class TestTenantContext : ITenantContext, ITenantContextSetter
     {
-        private Guid? _tenantId;
-
-        public Guid? TenantId => _tenantId;
+        public Guid? TenantId { get; private set; }
 
         public void SetTenantId(Guid? tenantId)
         {
-            _tenantId = tenantId;
+            TenantId = tenantId;
         }
 
         public void Clear()
         {
-            _tenantId = null;
+            TenantId = null;
         }
     }
 }

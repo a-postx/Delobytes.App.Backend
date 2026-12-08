@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -10,11 +10,8 @@ using Delobytes.App.Backend.Catalog.Application.Products;
 using Delobytes.App.Backend.Catalog.Application.Services;
 using Delobytes.App.Backend.Catalog.Contracts.Events;
 using Delobytes.App.Backend.Catalog.Domain;
-using Delobytes.App.Backend.Catalog.Domain;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
-using ChannelProductPhotoRow = Delobytes.App.Backend.Catalog.Domain.Entities.ChannelProductPhoto;
-using CardPhoto = Delobytes.App.Backend.Integrations.Contracts.Models.ChannelProductPhoto;
 using Delobytes.App.Backend.Catalog.Infrastructure.Messaging;
 using Delobytes.App.Backend.Catalog.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
@@ -23,6 +20,7 @@ using Delobytes.App.Backend.Contracts.Storage;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 using Delobytes.App.Backend.Tests.Application.Catalog.Numbering;
+using Delobytes.Testing.Catalog;
 using FluentAssertions;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -30,6 +28,8 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
+using CardPhoto = Delobytes.App.Backend.Integrations.Contracts.Models.ChannelProductPhoto;
+using ChannelProductPhotoRow = Delobytes.App.Backend.Catalog.Domain.Entities.ChannelProductPhoto;
 
 namespace Delobytes.App.Backend.Tests.Infrastructure;
 
@@ -37,13 +37,8 @@ namespace Delobytes.App.Backend.Tests.Infrastructure;
 /// Integration tests for ProductBatchImporter.
 /// Tests idempotent batch processing, product matching, barcode synchronization, and tenant isolation.
 /// </summary>
-public class ProductBatchImporterTests
+public class ProductBatchImporterTests : ProductBatchImporterTestBase
 {
-    private readonly Guid _tenantId = Guid.NewGuid();
-    private readonly Guid _channelId = Guid.NewGuid();
-    private readonly Guid _connectionId = Guid.NewGuid();
-    private readonly Guid _syncJobId = Guid.NewGuid();
-
     [Fact]
     public async Task ProcessAsync_CreatesNewProduct_WhenNoMatchExists()
     {
@@ -84,7 +79,7 @@ public class ProductBatchImporterTests
         publishEndpointMock.Verify(
             p => p.Publish(
                 It.Is<ProductBatchImportCompletedEvent>(e =>
-                    e.JobRunId == _syncJobId &&
+                    e.JobRunId == _jobRunId &&
                     e.RecordsProcessed == 1 &&
                     e.RecordsCreated == 1 &&
                     e.RecordsUpdated == 0 &&
@@ -173,8 +168,8 @@ public class ProductBatchImporterTests
         // Arrange: the product already owns a canonical unit; the card reports its own packing,
         // which must be stored next to it rather than overwriting the catalogue's value.
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
         Product existingProduct = new Product
         {
@@ -216,7 +211,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddAsync(existingProduct);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
@@ -277,8 +272,8 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
         Product existingProduct = new Product
         {
@@ -308,7 +303,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddAsync(existingProduct);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
@@ -414,16 +409,16 @@ public class ProductBatchImporterTests
         // The verdict compares the reloaded column with the incoming snapshot, so a round trip that
         // altered the string would report every card as updated on each run.
         string databaseName = Guid.NewGuid().ToString();
-        await CreateChannelAsync(BuildCatalogDbContext(_tenantId, databaseName), _tenantId);
+        await CreateChannelAsync(BuildContext(databaseName));
 
         ChannelProductCard card = BuildCardWithSnapshot("{\"brand\":\"ТМ\",\"photos\":[]}");
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         ProductBatchImporter importer = BuildImporter(consumerContext, new Mock<IPublishEndpoint>().Object);
 
         await importer.ImportAsync(BuildMessage(card), CancellationToken.None);
 
-        CatalogDbContext assertContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext assertContext = BuildContext(databaseName);
 
         ChannelProduct stored = await assertContext.ChannelProducts
             .IgnoreQueryFilters()
@@ -485,8 +480,8 @@ public class ProductBatchImporterTests
         // new product whose SKU is its freshly issued code.
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
         Product existingProduct = new Product
         {
@@ -501,7 +496,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddAsync(existingProduct);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
@@ -549,8 +544,8 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
         Product existingProduct = new Product
         {
@@ -576,7 +571,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddAsync(existingProduct);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
@@ -630,8 +625,8 @@ public class ProductBatchImporterTests
         // The card is created under its own code instead, and the batch still completes.
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
         Product product1 = new Product
         {
@@ -656,7 +651,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddRangeAsync(product1, product2);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
@@ -705,8 +700,8 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
         Product existingProduct = new Product
         {
@@ -744,7 +739,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddAsync(existingProduct);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
@@ -771,6 +766,7 @@ public class ProductBatchImporterTests
             .FirstOrDefaultAsync(p => p.Id == existingProduct.Id);
 
         product.Should().NotBeNull();
+
         // An update leaves the canonical set alone.
         product!.Barcodes.Select(b => b.Value).Should().Equal("1111111111111");
 
@@ -788,9 +784,9 @@ public class ProductBatchImporterTests
     {
         // Arrange: a redelivered batch must be idempotent on both barcode sets.
         string databaseName = Guid.NewGuid().ToString();
-        await CreateChannelAsync(BuildCatalogDbContext(_tenantId, databaseName), _tenantId);
+        await CreateChannelAsync(BuildContext(databaseName));
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         ProductBatchImporter importer = BuildImporter(consumerContext, new Mock<IPublishEndpoint>().Object);
 
         ChannelProductCard card = new ChannelProductCard
@@ -826,14 +822,14 @@ public class ProductBatchImporterTests
         string database1Name = Guid.NewGuid().ToString();
         string database2Name = Guid.NewGuid().ToString();
 
-        CatalogDbContext setupContext1 = BuildCatalogDbContext(tenant1Id, database1Name);
-        CatalogDbContext setupContext2 = BuildCatalogDbContext(tenant2Id, database2Name);
+        CatalogDbContext setupContext1 = BuildContext(database1Name);
+        CatalogDbContext setupContext2 = BuildContext(database2Name);
 
-        await CreateChannelAsync(setupContext1, tenant1Id);
-        await CreateChannelAsync(setupContext2, tenant2Id);
+        await CreateChannelAsync(setupContext1);
+        await CreateChannelAsync(setupContext2);
 
-        CatalogDbContext consumerContext1 = BuildCatalogDbContext(tenant1Id, database1Name);
-        CatalogDbContext consumerContext2 = BuildCatalogDbContext(tenant2Id, database2Name);
+        CatalogDbContext consumerContext1 = BuildContext(database1Name);
+        CatalogDbContext consumerContext2 = BuildContext(database2Name);
 
         Mock<IPublishEndpoint> publishEndpointMock1 = new Mock<IPublishEndpoint>();
         Mock<IPublishEndpoint> publishEndpointMock2 = new Mock<IPublishEndpoint>();
@@ -873,7 +869,7 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
@@ -908,8 +904,8 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
         Product existingProduct = new Product
         {
@@ -937,7 +933,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddAsync(existingProduct);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
@@ -995,10 +991,10 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         Mock<IProductPhotoService> photoServiceMock = BuildPhotoServiceMock();
@@ -1019,7 +1015,7 @@ public class ProductBatchImporterTests
             {
                 // A separate context stands in for another connection: if the product is visible
                 // here, the transaction that created it has already been committed.
-                using CatalogDbContext observerContext = BuildCatalogDbContext(_tenantId, databaseName);
+                using CatalogDbContext observerContext = BuildContext(databaseName);
                 productWasVisibleWhenPhotosWereImported = observerContext.Products
                     .IgnoreQueryFilters()
                     .Any(p => p.Id == product.Id);
@@ -1079,10 +1075,10 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         Mock<IProductPhotoService> photoServiceMock = BuildPhotoServiceMock();
@@ -1151,10 +1147,10 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         Mock<IProductPhotoService> photoServiceMock = BuildPhotoServiceMock();
@@ -1169,7 +1165,7 @@ public class ProductBatchImporterTests
             .Callback<Product, IReadOnlyList<MarketplacePhotoSource>, CancellationToken>((_, _, _) =>
             {
                 // A committed product is visible to a second context; an uncommitted one is not.
-                using CatalogDbContext probeContext = BuildCatalogDbContext(_tenantId, databaseName);
+                using CatalogDbContext probeContext = BuildContext(databaseName);
 
                 committedBeforePhotoImport = probeContext.Products
                     .IgnoreQueryFilters()
@@ -1221,10 +1217,10 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         Mock<IProductPhotoService> photoServiceMock = BuildPhotoServiceMock();
@@ -1263,8 +1259,8 @@ public class ProductBatchImporterTests
         string databaseName = Guid.NewGuid().ToString();
         Guid otherChannelId = Guid.NewGuid();
 
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
         Product product = new Product
         {
@@ -1310,7 +1306,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddAsync(product);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         Mock<IObjectStorage> storageMock = new Mock<IObjectStorage>();
@@ -1337,7 +1333,7 @@ public class ProductBatchImporterTests
         await importer.ImportAsync(message, CancellationToken.None);
 
         // Assert
-        CatalogDbContext assertContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext assertContext = BuildContext(databaseName);
 
         ProductPhoto canonicalPhoto = (await assertContext.ProductPhotos
             .IgnoreQueryFilters()
@@ -1374,8 +1370,8 @@ public class ProductBatchImporterTests
         string databaseName = Guid.NewGuid().ToString();
         Guid otherChannelId = Guid.NewGuid();
 
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
         Product product = new Product
         {
@@ -1418,7 +1414,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddAsync(product);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
 
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         Mock<IProductPhotoService> photoServiceMock = BuildPhotoServiceMock();
@@ -1468,8 +1464,8 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
         Product existingProduct = new Product
         {
@@ -1494,7 +1490,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddAsync(existingProduct);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
 
@@ -1534,10 +1530,10 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
 
@@ -1572,8 +1568,8 @@ public class ProductBatchImporterTests
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
         Guid otherChannelId = Guid.NewGuid();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
         await setupContext.Channels.AddAsync(BuildChannel(otherChannelId, "Ozon"));
         await setupContext.SaveChangesAsync();
 
@@ -1601,7 +1597,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddAsync(existingProduct);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
 
@@ -1643,8 +1639,8 @@ public class ProductBatchImporterTests
         Guid firstChannelId = Guid.NewGuid();
         Guid secondChannelId = Guid.NewGuid();
 
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
         await setupContext.Channels.AddAsync(BuildChannel(firstChannelId, "Ozon"));
         await setupContext.Channels.AddAsync(BuildChannel(secondChannelId, "Yandex Kit"));
 
@@ -1657,7 +1653,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddRangeAsync(firstProduct, secondProduct);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
 
@@ -1692,10 +1688,10 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
 
@@ -1750,12 +1746,12 @@ public class ProductBatchImporterTests
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
         Guid secondChannelId = Guid.NewGuid();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
         await setupContext.Channels.AddAsync(BuildChannel(secondChannelId, "Ozon"));
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
 
@@ -1800,10 +1796,10 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
 
@@ -1840,7 +1836,7 @@ public class ProductBatchImporterTests
         await importer.ImportAsync(BuildMessage(updatingCard), CancellationToken.None);
 
         // Assert
-        CatalogDbContext assertContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext assertContext = BuildContext(databaseName);
         ChannelProduct updated = (await assertContext.ChannelProducts
             .IgnoreQueryFilters()
             .ToListAsync()).Should().ContainSingle().Subject;
@@ -1856,8 +1852,8 @@ public class ProductBatchImporterTests
     {
         // Arrange: the product already has a card on this channel, under another external id.
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
         Product existingProduct = BuildSeededProduct("P-000914", "INTERNAL", "Already linked");
         ChannelProduct existingLink = BuildSeededLink(existingProduct.Id, _channelId, "old-external-id", "ART-X");
@@ -1866,7 +1862,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddAsync(existingProduct);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
 
@@ -1902,8 +1898,8 @@ public class ProductBatchImporterTests
     {
         // Arrange: each barcode belongs to a different product, so the card points at two.
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
         Product firstProduct = BuildSeededProduct("P-000915", "SKU-A", "First");
         firstProduct.Barcodes.Add(BuildSeededBarcode(firstProduct.Id, "1111111111111"));
@@ -1914,7 +1910,7 @@ public class ProductBatchImporterTests
         await setupContext.Products.AddRangeAsync(firstProduct, secondProduct);
         await setupContext.SaveChangesAsync();
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
 
@@ -1948,10 +1944,10 @@ public class ProductBatchImporterTests
     {
         // Arrange: a card that reports zeros reports nothing usable at all.
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
 
@@ -1996,7 +1992,7 @@ public class ProductBatchImporterTests
         await importer.ImportAsync(BuildMessage(cardWithDimensions), CancellationToken.None);
 
         // Assert
-        CatalogDbContext assertContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext assertContext = BuildContext(databaseName);
         Product product = (await assertContext.Products
             .IgnoreQueryFilters()
             .Include(p => p.PackingUnits)
@@ -2012,10 +2008,10 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
 
@@ -2053,7 +2049,7 @@ public class ProductBatchImporterTests
         await importer.ImportAsync(BuildMessage(secondCard), CancellationToken.None);
 
         // Assert
-        CatalogDbContext assertContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext assertContext = BuildContext(databaseName);
         Product product = (await assertContext.Products
             .IgnoreQueryFilters()
             .Include(p => p.PackingUnits)
@@ -2077,10 +2073,10 @@ public class ProductBatchImporterTests
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
-        CatalogDbContext setupContext = BuildCatalogDbContext(_tenantId, databaseName);
-        await CreateChannelAsync(setupContext, _tenantId);
+        CatalogDbContext setupContext = BuildContext(databaseName);
+        await CreateChannelAsync(setupContext);
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
 
@@ -2118,7 +2114,7 @@ public class ProductBatchImporterTests
         await importer.ImportAsync(BuildMessage(incompleteCard), CancellationToken.None);
 
         // Assert: a partial report must not be zero-filled over the earlier complete one.
-        CatalogDbContext assertContext = BuildCatalogDbContext(_tenantId, databaseName);
+        CatalogDbContext assertContext = BuildContext(databaseName);
         Product product = (await assertContext.Products
             .IgnoreQueryFilters()
             .Include(p => p.PackingUnits)
@@ -2192,71 +2188,6 @@ public class ProductBatchImporterTests
             TimeProvider.System);
     }
 
-    private CatalogDbContext BuildCatalogDbContext(Guid tenantId, string databaseName)
-    {
-        DbContextOptions<CatalogDbContext> options = new DbContextOptionsBuilder<CatalogDbContext>()
-            .UseInMemoryDatabase(databaseName: databaseName)
-            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
-            .Options;
-
-        Mock<ITenantContext> tenantContextMock = new Mock<ITenantContext>();
-        tenantContextMock.Setup(tc => tc.TenantId).Returns(tenantId);
-
-        CatalogDbContext context = new CatalogDbContext(options, tenantContextMock.Object);
-        return context;
-    }
-
-    private async Task CreateChannelAsync(CatalogDbContext context, Guid tenantId)
-    {
-        Channel channel = BuildChannel();
-        await context.Channels.AddAsync(channel);
-
-        // НЕ задаём TenantId явно - SaveChanges сделает это автоматически
-        // context.Entry(channel).Property("TenantId").CurrentValue = tenantId;
-
-        await context.SaveChangesAsync();
-    }
-
-    private Channel BuildChannel()
-    {
-        return BuildChannel(_channelId, "Wildberries");
-    }
-
-    private static Channel BuildChannel(Guid channelId, string name)
-    {
-        return new Channel
-        {
-            Id = channelId,
-            Name = name,
-            CreatedAt = DateTimeOffset.UtcNow
-        };
-    }
-
-    private ProductBatchImportRequestedEvent BuildMessage(ChannelProductCard card)
-    {
-        return BuildMessage(card, _channelId);
-    }
-
-    private ProductBatchImportRequestedEvent BuildMessage(ChannelProductCard card, bool isLastBatch)
-    {
-        return BuildMessage(card, _channelId, isLastBatch);
-    }
-
-    private ProductBatchImportRequestedEvent BuildMessage(
-        ChannelProductCard card,
-        Guid channelId,
-        bool isLastBatch = false)
-    {
-        return new ProductBatchImportRequestedEvent
-        {
-            JobRunId = _syncJobId,
-            ConnectionId = _connectionId,
-            ChannelId = channelId,
-            Cards = new List<ChannelProductCard> { card },
-            IsLastBatch = isLastBatch
-        };
-    }
-
     private static ChannelProductCard BuildCard()
     {
         return new ChannelProductCard
@@ -2318,47 +2249,13 @@ public class ProductBatchImporterTests
     private async Task<(ProductBatchImporter Importer, CatalogDbContext Context, Mock<IPublishEndpoint> PublishEndpoint, string DatabaseName)> CreateScenarioAsync(Guid tenantId)
     {
         string databaseName = Guid.NewGuid().ToString();
-        await CreateChannelAsync(BuildCatalogDbContext(tenantId, databaseName), tenantId);
+        await CreateChannelAsync(BuildContext(databaseName));
 
-        CatalogDbContext consumerContext = BuildCatalogDbContext(tenantId, databaseName);
+        CatalogDbContext consumerContext = BuildContext(databaseName);
         Mock<IPublishEndpoint> publishEndpointMock = new Mock<IPublishEndpoint>();
         ProductBatchImporter importer = BuildImporter(consumerContext, publishEndpointMock.Object);
 
         return (importer, consumerContext, publishEndpointMock, databaseName);
-    }
-    private ProductBatchImporter BuildImporter(CatalogDbContext context, IPublishEndpoint publishEndpoint)
-    {
-        return BuildImporter(context, publishEndpoint, BuildPhotoServiceMock());
-    }
-
-    private ProductBatchImporter BuildImporter(
-        CatalogDbContext context,
-        IPublishEndpoint publishEndpoint,
-        Mock<IProductPhotoService> photoService)
-    {
-        return ProductImportComposition.Build(
-            new ProductImportStore(context),
-            photoService.Object,
-            publishEndpoint);
-    }
-
-    private static Mock<IProductPhotoService> BuildPhotoServiceMock()
-    {
-        Mock<IProductPhotoService> photoServiceMock = new Mock<IProductPhotoService>();
-        photoServiceMock
-            .Setup(s => s.ImportCanonicalPhotosAsync(
-                It.IsAny<Product>(),
-                It.IsAny<IReadOnlyList<MarketplacePhotoSource>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProductPhotoImportResult());
-        photoServiceMock
-            .Setup(s => s.SyncChannelPhotosAsync(
-                It.IsAny<ChannelProduct>(),
-                It.IsAny<IReadOnlyList<MarketplacePhotoSource>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProductPhotoImportResult());
-
-        return photoServiceMock;
     }
 
     private static ChannelProductCard BuildCardWithSnapshot(string channelSpecificData)

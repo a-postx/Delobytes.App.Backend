@@ -82,6 +82,7 @@ public class ProductsImportOrchestratorPagingTests
         Harness harness = await RunAsync(pageSize: 400, batchSize: 200, pages: new[]
         {
             Page(Cards(1, 400), cursor: Cursor("c1")),
+
             // Distinct identifiers, as a real second page has: the orchestrator now drops a card it
             // has already published, so reusing page one's range here would empty this page and turn
             // it into the "no cards but a cursor" case this test is not about.

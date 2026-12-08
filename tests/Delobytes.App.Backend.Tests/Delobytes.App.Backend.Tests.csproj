@@ -48,6 +48,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Delobytes.App.Backend\Delobytes.App.Backend.csproj" />
+    <ProjectReference Include="..\Delobytes.Testing\Delobytes.Testing.csproj" />
   </ItemGroup>
 
 </Project>

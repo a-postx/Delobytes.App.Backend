@@ -22,7 +22,6 @@ namespace Delobytes.App.Backend.Integrations.Tests.Infrastructure;
 /// </summary>
 public class JobScheduleRepositoryTests
 {
-
     private static JobSchedule BuildSchedule(
         Guid connectionId,
         DateTimeOffset? nextRunAt,

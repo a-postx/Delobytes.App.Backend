@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <PackageReference Include="Moq" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Delobytes.App.Backend.Contracts\Delobytes.App.Backend.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Catalog\Delobytes.App.Backend.Catalog.Application\Delobytes.App.Backend.Catalog.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Catalog\Delobytes.App.Backend.Catalog.Domain\Delobytes.App.Backend.Catalog.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Catalog\Delobytes.App.Backend.Catalog.Infrastructure\Delobytes.App.Backend.Catalog.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Finance\Delobytes.App.Backend.Finance.Application\Delobytes.App.Backend.Finance.Application.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Integrations\Delobytes.App.Backend.Integrations.Contracts\Delobytes.App.Backend.Integrations.Contracts.csproj" />
+    <ProjectReference Include="..\..\src\Modules\Sales\Delobytes.App.Backend.Sales.Application\Delobytes.App.Backend.Sales.Application.csproj" />
+  </ItemGroup>
+
+</Project>

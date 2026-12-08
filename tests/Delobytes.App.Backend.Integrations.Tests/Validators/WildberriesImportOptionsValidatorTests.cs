@@ -58,7 +58,7 @@ public class WildberriesImportOptionsValidatorTests
         ValidateOptionsResult result = _validator.Validate(null, options);
 
         result.Failed.Should().BeTrue();
-        string failure = Assert.Single(result.Failures);
+        string failure = Assert.Single(result.Failures!);
         failure.Should().Contain(nameof(WildberriesImportOptions.BackfillRunBudgetSeconds));
         failure.Should().Contain(nameof(WildberriesImportOptions.MaxInProcessWaitSeconds));
     }

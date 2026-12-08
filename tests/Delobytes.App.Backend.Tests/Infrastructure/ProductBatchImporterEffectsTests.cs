@@ -12,6 +12,7 @@ using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 using Delobytes.App.Backend.Tests.Application.Catalog.Numbering;
+using Delobytes.Testing.Catalog;
 using FluentAssertions;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -28,14 +29,8 @@ namespace Delobytes.App.Backend.Tests.Infrastructure;
 /// link is not announced to Sales. A batch that fails to commit must not report a batch result,
 /// because MassTransit retries it and the retry publishes its own.
 /// </summary>
-public class ProductBatchImporterEffectsTests
+public class ProductBatchImporterEffectsTests : ProductBatchImporterTestBase
 {
-    private readonly Guid _tenantId = Guid.NewGuid();
-    private readonly Guid _channelId = Guid.NewGuid();
-    private readonly Guid _connectionId = Guid.NewGuid();
-    private readonly Guid _jobRunId = Guid.NewGuid();
-    private readonly string _databaseName = Guid.NewGuid().ToString();
-
     [Fact]
     public async Task FailedCard_ProducesNeitherPhotosNorALinkEvent()
     {
@@ -109,14 +104,6 @@ public class ProductBatchImporterEffectsTests
             Times.Never);
     }
 
-    private ProductBatchImporter BuildImporter(
-        IProductImportStore store,
-        IProductPhotoService photoService,
-        IPublishEndpoint publishEndpoint)
-    {
-        return ProductImportComposition.Build(store, photoService, publishEndpoint);
-    }
-
     private static ChannelProductCard BuildCard(string externalProductId, string offerId, string barcode)
     {
         return new ChannelProductCard
@@ -137,63 +124,5 @@ public class ProductBatchImporterEffectsTests
                 },
             },
         };
-    }
-
-    private ProductBatchImportRequestedEvent BuildMessage(ChannelProductCard card)
-    {
-        return new ProductBatchImportRequestedEvent
-        {
-            JobRunId = _jobRunId,
-            ConnectionId = _connectionId,
-            ChannelId = _channelId,
-            Cards = new List<ChannelProductCard> { card },
-            IsLastBatch = false,
-        };
-    }
-
-    private static Mock<IProductPhotoService> BuildPhotoServiceMock()
-    {
-        Mock<IProductPhotoService> photoServiceMock = new Mock<IProductPhotoService>();
-
-        photoServiceMock
-            .Setup(service => service.ImportCanonicalPhotosAsync(
-                It.IsAny<Product>(),
-                It.IsAny<IReadOnlyList<MarketplacePhotoSource>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProductPhotoImportResult());
-
-        photoServiceMock
-            .Setup(service => service.SyncChannelPhotosAsync(
-                It.IsAny<ChannelProduct>(),
-                It.IsAny<IReadOnlyList<MarketplacePhotoSource>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProductPhotoImportResult());
-
-        return photoServiceMock;
-    }
-
-    private async Task CreateChannelAsync(CatalogDbContext context)
-    {
-        await context.Channels.AddAsync(new Channel
-        {
-            Id = _channelId,
-            Name = "Wildberries",
-            CreatedAt = DateTimeOffset.UtcNow,
-        });
-
-        await context.SaveChangesAsync();
-    }
-
-    private CatalogDbContext BuildContext()
-    {
-        DbContextOptions<CatalogDbContext> options = new DbContextOptionsBuilder<CatalogDbContext>()
-            .UseInMemoryDatabase(_databaseName)
-            .ConfigureWarnings(warnings => warnings.Ignore(InMemoryEventId.TransactionIgnoredWarning))
-            .Options;
-
-        Mock<ITenantContext> tenantContextMock = new Mock<ITenantContext>();
-        tenantContextMock.Setup(context => context.TenantId).Returns(_tenantId);
-
-        return new CatalogDbContext(options, tenantContextMock.Object);
     }
 }

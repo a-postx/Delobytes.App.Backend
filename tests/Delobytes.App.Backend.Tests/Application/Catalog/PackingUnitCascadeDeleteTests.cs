@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -40,8 +40,8 @@ public class PackingUnitCascadeDeleteTests
         return new Product
         {
             Id = Guid.NewGuid(),
-            Code = "C-" + Guid.NewGuid().ToString("N").Substring(0, 8),
-            Sku = "SKU-" + Guid.NewGuid().ToString("N").Substring(0, 8),
+            Code = "C-" + Guid.NewGuid().ToString("N")[..8],
+            Sku = "SKU-" + Guid.NewGuid().ToString("N")[..8],
             Name = "Товар"
         };
     }

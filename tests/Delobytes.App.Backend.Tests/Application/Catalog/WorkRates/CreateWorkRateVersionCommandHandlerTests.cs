@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -11,7 +11,7 @@ using FluentAssertions;
 using Moq;
 using Xunit;
 
-namespace Delobytes.App.Backend.Tests.Application.Catalog;
+namespace Delobytes.App.Backend.Tests.Application.Catalog.WorkRates;
 
 public class CreateWorkRateVersionCommandHandlerTests
 {

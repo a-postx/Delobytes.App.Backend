@@ -190,4 +190,3 @@ public class ChannelProductLinkedConsumerTests
         return new SalesDbContext(options, tenantContextMock.Object);
     }
 }
-

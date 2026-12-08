@@ -12,6 +12,7 @@ using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
 using Delobytes.App.Backend.Integrations.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Integrations.Infrastructure.SalesChannels;
+using Delobytes.Testing;
 using FluentAssertions;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -348,9 +349,3 @@ public class ConnectionCreatedEventConsumerTests
                 "the configured orders cron must not drag the daily finance schedule back to hourly");
     }
 }
-
-internal sealed class StubTenantContext : ITenantContext
-{
-    public Guid? TenantId { get; set; }
-}
-

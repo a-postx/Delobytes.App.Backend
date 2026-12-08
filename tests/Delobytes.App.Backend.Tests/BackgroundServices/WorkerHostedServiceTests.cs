@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -16,6 +16,7 @@ using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
 using Delobytes.App.Backend.Integrations.Infrastructure.SalesChannels;
 using Delobytes.App.Backend.Services;
+using Delobytes.Testing;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -94,7 +95,7 @@ public partial class WorkerHostedServiceTests
         List<Guid> firstPage = Enumerable.Range(0, pageSize)
             .Select(_ => Guid.NewGuid())
             .ToList();
-        Guid lastOnFirstPage = firstPage[firstPage.Count - 1];
+        Guid lastOnFirstPage = firstPage[^1];
         Guid secondPageTenantId = Guid.NewGuid();
 
         _tenantDirectoryMock
@@ -393,7 +394,7 @@ public partial class WorkerHostedServiceTests
 
         await worker.StartAsync(CancellationToken.None);
 
-        await WaitUntilAsync(
+        await Wait.UntilAsync(
             () => _jobRunRepositoryMock.Invocations.Any(i => i.Method.Name == nameof(IJobRunRepository.GetPendingJobsAsync)),
             TimeSpan.FromSeconds(20));
 
@@ -481,18 +482,30 @@ public partial class WorkerHostedServiceTests
         await (Task)result!;
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+    [Fact]
+    public async Task Tick_DeferredPending_IsDispatchedOnlyWhenRepositoryReportsItDue()
     {
-        DateTimeOffset deadline = DateTimeOffset.UtcNow.Add(timeout);
-
-        while (DateTimeOffset.UtcNow < deadline)
-        {
-            if (condition())
+        JobRun pending = BuildJobRun(JobType.WbOrdersImport);
+        pending.NotBefore = DateTimeOffset.UtcNow.AddHours(3);
+        DateTimeOffset observedNow = default;
+        _jobRunRepositoryMock.Setup(r => r.GetPendingJobsAsync(_tenantId, It.IsAny<int>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .Returns((Guid tenantId, int limit, DateTimeOffset now, CancellationToken token) =>
             {
-                return;
-            }
+                observedNow = now;
+                return Task.FromResult(pending.NotBefore <= now ? new List<JobRun> { pending } : new List<JobRun>());
+            });
+        WorkerHostedService worker = BuildWorker();
+        DateTimeOffset before = DateTimeOffset.UtcNow;
 
-            await Task.Delay(50);
-        }
+        await RunSingleTickAsync(worker);
+
+        observedNow.Should().BeOnOrAfter(before);
+        observedNow.Should().BeOnOrBefore(DateTimeOffset.UtcNow);
+        _eventPublisherMock.Verify(p => p.PublishAsync(It.IsAny<OrdersImportRequestedEvent>(), It.IsAny<CancellationToken>()), Times.Never);
+        pending.NotBefore = observedNow;
+
+        await RunSingleTickAsync(worker);
+
+        _eventPublisherMock.Verify(p => p.PublishAsync(It.Is<OrdersImportRequestedEvent>(e => e.JobRunId == pending.Id), It.IsAny<CancellationToken>()), Times.Once);
     }
 }

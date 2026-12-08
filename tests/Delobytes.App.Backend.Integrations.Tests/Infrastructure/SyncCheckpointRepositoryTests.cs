@@ -20,7 +20,6 @@ namespace Delobytes.App.Backend.Integrations.Tests.Infrastructure;
 /// </summary>
 public class SyncCheckpointRepositoryTests
 {
-
     [Fact]
     public async Task UpsertAsync_InsertsNewCheckpoint_WhenNoneExistsForConnectionAndJobType()
     {

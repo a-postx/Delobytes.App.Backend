@@ -7,6 +7,7 @@ using Delobytes.App.Backend.Contracts.Notifications;
 using Delobytes.App.Backend.Notifications.Domain;
 using Delobytes.App.Backend.Notifications.Infrastructure.Outbox;
 using Delobytes.App.Backend.Notifications.Infrastructure.Persistence;
+using Delobytes.Testing;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
@@ -23,11 +24,6 @@ namespace Delobytes.App.Backend.Tests.Notifications;
 public class EmailOutboxTests
 {
     private static readonly DateTimeOffset Now = new DateTimeOffset(2026, 12, 4, 12, 0, 0, TimeSpan.Zero);
-
-    private sealed class FixedTimeProvider : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => Now;
-    }
 
     /// <summary>
     /// The in-memory provider cannot store <see cref="JsonDocument"/> natively (only Npgsql maps it
@@ -88,7 +84,7 @@ public class EmailOutboxTests
     public async Task EnqueueAsync_PersistsPendingRow()
     {
         using NotificationsDbContext context = CreateContext();
-        EmailOutbox outbox = new EmailOutbox(context, new FixedTimeProvider());
+        EmailOutbox outbox = new EmailOutbox(context, new FixedTimeProvider(Now));
 
         await outbox.EnqueueAsync(Request(EmailPurpose.PasswordReset, "dedupe-1"), CancellationToken.None);
 
@@ -105,7 +101,7 @@ public class EmailOutboxTests
     public async Task EnqueueAsync_DuplicateDedupeKey_IsSwallowed()
     {
         using NotificationsDbContext context = new DuplicateKeyContext(CreateOptions());
-        EmailOutbox outbox = new EmailOutbox(context, new FixedTimeProvider());
+        EmailOutbox outbox = new EmailOutbox(context, new FixedTimeProvider(Now));
 
         Func<Task> enqueue = () => outbox.EnqueueAsync(
             Request(EmailPurpose.EmailConfirmation, "dedupe-duplicate"),

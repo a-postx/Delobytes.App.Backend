@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -927,8 +927,8 @@ public class ProductLifecycleTests
         Product product = new Product
         {
             Id = Guid.NewGuid(),
-            Code = "C-" + Guid.NewGuid().ToString("N").Substring(0, 8),
-            Sku = "SKU-" + Guid.NewGuid().ToString("N").Substring(0, 8),
+            Code = "C-" + Guid.NewGuid().ToString("N")[..8],
+            Sku = "SKU-" + Guid.NewGuid().ToString("N")[..8],
             Name = name ?? "Test product",
             CreatedAt = DateTimeOffset.UtcNow.AddDays(-10),
         };
@@ -979,7 +979,7 @@ public class ProductLifecycleTests
                 ProductId = product.Id,
                 ChannelId = channelId,
                 Channel = channel,
-                ExternalProductId = "EXT-" + Guid.NewGuid().ToString("N").Substring(0, 8),
+                ExternalProductId = "EXT-" + Guid.NewGuid().ToString("N")[..8],
 
                 // The card is listed in the channel regardless of the product's catalogue status.
                 IsActive = true,
@@ -1084,7 +1084,7 @@ public class ProductLifecycleTests
         return new Order
         {
             Id = Guid.NewGuid(),
-            ExternalOrderId = "ORD-" + Guid.NewGuid().ToString("N").Substring(0, 8),
+            ExternalOrderId = "ORD-" + Guid.NewGuid().ToString("N")[..8],
             ChannelId = Guid.NewGuid(),
             OrderDate = DateTimeOffset.UtcNow.AddDays(-1),
             Status = OrderStatus.Created,
@@ -1098,7 +1098,7 @@ public class ProductLifecycleTests
                 new OrderLine
                 {
                     Id = Guid.NewGuid(),
-                    LineKey = "line-" + Guid.NewGuid().ToString("N").Substring(0, 8),
+                    LineKey = "line-" + Guid.NewGuid().ToString("N")[..8],
                     ExternalProductId = channelProductId.ToString("N"),
                     Quantity = 1,
                     UnitPrice = 1000m,

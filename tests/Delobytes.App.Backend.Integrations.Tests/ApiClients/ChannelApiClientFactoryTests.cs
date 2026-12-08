@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
@@ -31,7 +31,7 @@ public class ChannelApiClientFactoryTests
             Id = Guid.NewGuid(),
             Code = code,
             DisplayName = code,
-            ApiBaseUrl = apiBaseUrl,
+            ApiBaseUrl = apiBaseUrl!,
             ApiVersion = "v1",
             IsActive = true,
             CreatedAt = DateTimeOffset.UtcNow,

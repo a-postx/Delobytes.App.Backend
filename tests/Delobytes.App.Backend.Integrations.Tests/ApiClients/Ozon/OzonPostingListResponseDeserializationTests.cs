@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Ozon.Dtos;
 using FluentAssertions;
 using Xunit;
@@ -13,8 +13,6 @@ namespace Delobytes.App.Backend.Integrations.Tests.ApiClients.Ozon;
 /// </summary>
 public class OzonPostingListResponseDeserializationTests
 {
-    private static readonly JsonSerializerOptions Options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
-
     /// <summary>
     /// The captured response that failed in production, with <c>financial_data</c> filled: numeric
     /// <c>payout</c>, <c>price</c>, <c>old_price</c>, <c>commission.*</c> and <c>customer_price.amount</c>
@@ -127,6 +125,8 @@ public class OzonPostingListResponseDeserializationTests
     }
     """;
 
+    private static readonly JsonSerializerOptions Options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
     [Fact]
     public void Deserialize_NumericFinancialDataWithStringProductAmount_ReadsEveryAmount()
     {
@@ -167,7 +167,7 @@ public class OzonPostingListResponseDeserializationTests
         OzonPosting posting = page!.Postings![0];
         posting.FinancialData.Should().BeNull();
         posting.Products![0].Price!.Amount.Should().Be(900m);
-        posting.Products[0].Price.Currency.Should().Be("RUB");
+        posting.Products![0].Price!.Currency.Should().Be("RUB");
     }
 
     [Fact]

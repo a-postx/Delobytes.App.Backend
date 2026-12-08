@@ -146,5 +146,4 @@ public class DeleteProductWorkRateCommandHandlerTests
 
         _repositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
-
 }

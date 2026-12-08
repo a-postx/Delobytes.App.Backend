@@ -78,10 +78,7 @@ internal sealed class FakeNumberingSequenceStore : INumberingSequenceStore
                 .Select(segment => segment.NumberingSequence)
                 .FirstOrDefault(candidate => candidate is not null && candidate.Id == sequenceId);
 
-            if (sequence is not null)
-            {
-                sequence.NextNumber = persisted;
-            }
+            sequence?.NextNumber = persisted;
         }
 
         return Task.CompletedTask;

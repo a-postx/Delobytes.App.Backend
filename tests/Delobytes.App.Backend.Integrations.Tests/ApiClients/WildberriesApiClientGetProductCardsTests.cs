@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -1086,21 +1086,21 @@ public class WildberriesApiClientGetProductCardsTests
         characteristics.EnumerateArray()
             .Single(item => item.GetProperty("id").GetInt32() == 90673)
             .GetProperty("value").EnumerateArray()
-            .Select(v => v.GetString()).Should().Equal("0.6");
+            .Select(v => v.GetString()!).Should().Equal("0.6");
         characteristics.EnumerateArray()
             .Single(item => item.GetProperty("id").GetInt32() == 90630)
             .GetProperty("value").EnumerateArray()
-            .Select(v => v.GetString()).Should().Equal("20");
+            .Select(v => v.GetString()!).Should().Equal("20");
         characteristics.EnumerateArray()
             .Single(item => item.GetProperty("id").GetInt32() == 89008)
             .GetProperty("value").EnumerateArray()
-            .Select(v => v.GetString()).Should().Equal("450");
+            .Select(v => v.GetString()!).Should().Equal("450");
 
         // Already-array values keep every element.
         characteristics.EnumerateArray()
             .Single(item => item.GetProperty("id").GetInt32() == 14177449)
             .GetProperty("value").EnumerateArray()
-            .Select(v => v.GetString()).Should().Equal("желтый", "черный");
+            .Select(v => v.GetString()!).Should().Equal("желтый", "черный");
     }
 
     [Fact]
@@ -1147,7 +1147,7 @@ public class WildberriesApiClientGetProductCardsTests
             return characteristics.EnumerateArray()
                 .Single(item => item.GetProperty("id").GetInt32() == id)
                 .GetProperty("value").EnumerateArray()
-                .Select(v => v.GetString())
+                .Select(v => v.GetString()!)
                 .ToList();
         }
 

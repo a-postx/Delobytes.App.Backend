@@ -13,6 +13,8 @@ using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 using Delobytes.App.Backend.Tests.Application.Catalog.Numbering;
+using Delobytes.Testing.Catalog;
+using Delobytes.Testing.Numbering;
 using FluentAssertions;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
@@ -27,13 +29,8 @@ namespace Delobytes.App.Backend.Tests.Infrastructure;
 /// A product created by the import receives its immutable code from the numbering scheme, and a
 /// card that only refreshes an existing link consumes no number at all.
 /// </summary>
-public class ProductBatchImporterCodeTests
+public class ProductBatchImporterCodeTests : ProductBatchImporterTestBase
 {
-    private readonly Guid _tenantId = Guid.NewGuid();
-    private readonly Guid _channelId = Guid.NewGuid();
-    private readonly Guid _connectionId = Guid.NewGuid();
-    private readonly Guid _jobRunId = Guid.NewGuid();
-
     [Fact]
     public async Task ImportAsync_NewCard_AssignsCodeFromTheNumberingScheme()
     {
@@ -158,58 +155,5 @@ public class ProductBatchImporterCodeTests
 
         await context.Products.AddAsync(product);
         await context.SaveChangesAsync();
-    }
-
-    private ProductBatchImportRequestedEvent BuildMessage(ChannelProductCard card)
-    {
-        return new ProductBatchImportRequestedEvent
-        {
-            JobRunId = _jobRunId,
-            ConnectionId = _connectionId,
-            ChannelId = _channelId,
-            Cards = new List<ChannelProductCard> { card },
-            IsLastBatch = false,
-        };
-    }
-
-    private CatalogDbContext BuildContext(string databaseName)
-    {
-        DbContextOptions<CatalogDbContext> options = new DbContextOptionsBuilder<CatalogDbContext>()
-            .UseInMemoryDatabase(databaseName)
-            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
-            .Options;
-
-        Mock<ITenantContext> tenantContextMock = new Mock<ITenantContext>();
-        tenantContextMock.Setup(tc => tc.TenantId).Returns(_tenantId);
-
-        return new CatalogDbContext(options, tenantContextMock.Object);
-    }
-
-    private static ProductBatchImporter BuildImporter(
-        CatalogDbContext context,
-        IPublishEndpoint publishEndpoint,
-        FakeNumberingSchemeProvider schemeProvider,
-        FakeNumberAllocator allocator)
-    {
-        Mock<IProductPhotoService> photoServiceMock = new Mock<IProductPhotoService>();
-        photoServiceMock
-            .Setup(s => s.ImportCanonicalPhotosAsync(
-                It.IsAny<Product>(),
-                It.IsAny<IReadOnlyList<MarketplacePhotoSource>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProductPhotoImportResult());
-        photoServiceMock
-            .Setup(s => s.SyncChannelPhotosAsync(
-                It.IsAny<ChannelProduct>(),
-                It.IsAny<IReadOnlyList<MarketplacePhotoSource>>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ProductPhotoImportResult());
-
-        return ProductImportComposition.Build(
-            new ProductImportStore(context),
-            photoServiceMock.Object,
-            publishEndpoint,
-            schemeProvider,
-            allocator);
     }
 }

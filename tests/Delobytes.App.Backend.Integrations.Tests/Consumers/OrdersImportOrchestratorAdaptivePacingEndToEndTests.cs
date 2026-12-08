@@ -35,8 +35,9 @@ namespace Delobytes.App.Backend.Integrations.Tests.Consumers;
 /// </summary>
 public class OrdersImportOrchestratorAdaptivePacingEndToEndTests
 {
-    private static readonly TimeSpan ObservedChangeTimeOfDay = TimeSpan.FromHours(12);
     private const string ApiKey = "wb-e2e-test-key";
+
+    private static readonly TimeSpan ObservedChangeTimeOfDay = TimeSpan.FromHours(12);
 
     private readonly FakeTimeProvider _timeProvider = new FakeTimeProvider(DateTimeOffset.UtcNow);
 
@@ -330,6 +331,7 @@ public class OrdersImportOrchestratorAdaptivePacingEndToEndTests
             ApiKeyFingerprint.Compute(ApiKey), WildberriesApiMethodRegistry.SupplierOrders, CancellationToken.None);
         throttle.Should().NotBeNull();
         _timeProvider.Advance(TimeSpan.FromSeconds(1));
+
         // The limiter uses wall time; move its persisted slot instead of sleeping in the test.
         throttle!.NextRequestAllowedAt = DateTimeOffset.MinValue;
         await throttleRepository.UpsertAsync(throttle, CancellationToken.None);

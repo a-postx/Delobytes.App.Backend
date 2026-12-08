@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -12,7 +12,7 @@ using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Storage;
-using Delobytes.App.Backend.Tests.TestSupport;
+using Delobytes.Testing;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -683,7 +683,7 @@ public class ProductPhotoServiceTests
         Mock<IObjectStorage> storage = new Mock<IObjectStorage>();
 
         // Just over the 10 MiB limit, with an otherwise valid WebP header.
-        byte[] tooLarge = BuildWebP(10 * 1024 * 1024 + 1);
+        byte[] tooLarge = BuildWebP((10 * 1024 * 1024) + 1);
 
         ProductPhotoService service = BuildService(storage, tooLarge);
 

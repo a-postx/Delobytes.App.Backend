@@ -1,4 +1,4 @@
-using Delobytes.App.Backend.Identity.Application.Commands;
+﻿using Delobytes.App.Backend.Identity.Application.Commands;
 using FluentAssertions;
 using FluentValidation.Results;
 using Xunit;

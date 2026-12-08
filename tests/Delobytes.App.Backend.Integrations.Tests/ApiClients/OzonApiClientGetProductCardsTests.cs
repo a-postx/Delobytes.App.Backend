@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -658,7 +658,7 @@ public class OzonApiClientGetProductCardsTests
         return response.Data!.Cards.Single();
     }
 
-    private async Task<ChannelProductCard?> GetSingleCardAsync(string payload)
+    private async Task<ChannelProductCard> GetSingleCardAsync(string payload)
     {
         (OzonApiClient client, MockHttpMessageHandler mockHttp) = BuildClient(_connection);
         mockHttp
@@ -671,7 +671,7 @@ public class OzonApiClientGetProductCardsTests
         response.IsSuccess.Should().BeTrue();
         response.Data!.Cards.Should().HaveCountLessOrEqualTo(1);
 
-        return response.Data.Cards.SingleOrDefault();
+        return response.Data!.Cards.Single();
     }
 
     private (OzonApiClient Client, MockHttpMessageHandler MockHttp) BuildClient(

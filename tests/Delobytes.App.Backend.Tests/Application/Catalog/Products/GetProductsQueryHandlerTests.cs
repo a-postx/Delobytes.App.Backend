@@ -1,4 +1,4 @@
-// GetProductsQueryHandlerTests.cs
+﻿// GetProductsQueryHandlerTests.cs
 
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
@@ -371,7 +371,7 @@ public class GetProductsQueryHandlerTests
         return new Product
         {
             Id = Guid.NewGuid(),
-            Sku = "SKU-" + Guid.NewGuid().ToString("N").Substring(0, 8),
+            Sku = "SKU-" + Guid.NewGuid().ToString("N")[..8],
             Name = "Test product",
             CreatedAt = DateTimeOffset.UtcNow,
         };

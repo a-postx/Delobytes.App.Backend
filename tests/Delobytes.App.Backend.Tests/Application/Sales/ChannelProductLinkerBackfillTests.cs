@@ -11,7 +11,7 @@ using Delobytes.App.Backend.Sales.Contracts.Events;
 using Delobytes.App.Backend.Sales.Domain.Entities;
 using Delobytes.App.Backend.Sales.Infrastructure.Persistence;
 using Delobytes.App.Backend.Sales.Infrastructure.Persistence.Repositories;
-using Delobytes.App.Backend.Tests.TestSupport;
+using Delobytes.Testing;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -117,4 +117,3 @@ public class ChannelProductLinkerBackfillTests
         published.Lines[0].IsNew.Should().BeFalse();
     }
 }
-

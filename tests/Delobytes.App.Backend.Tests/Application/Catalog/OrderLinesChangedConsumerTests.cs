@@ -12,7 +12,7 @@ using Delobytes.App.Backend.Catalog.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Sales.Contracts.Events;
-using Delobytes.App.Backend.Tests.TestSupport;
+using Delobytes.Testing;
 using FluentAssertions;
 using MassTransit;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -42,7 +42,7 @@ public class OrderLinesChangedConsumerTests
         OrderLineCostsResolvedEvent? published = await ConsumeAsync(
             calculator,
             Links(channelLinks: new[] { (channelProductId, productId) }),
-            line(channelProductId: channelProductId, quantity: 1));
+            BuildLine(channelProductId: channelProductId, quantity: 1));
 
         published!.Results.Should().ContainSingle();
         published!.Results[0].Status.Should().Be(OrderLineCostStatus.Resolved);
@@ -63,8 +63,8 @@ public class OrderLinesChangedConsumerTests
         await ConsumeAsync(
             calculator,
             repository,
-            line(channelProductId: channelProductId, quantity: 1),
-            line(channelProductId: channelProductId, quantity: 1));
+            BuildLine(channelProductId: channelProductId, quantity: 1),
+            BuildLine(channelProductId: channelProductId, quantity: 1));
 
         repository.BatchLookups.Should().Be(1);
         repository.NaturalKeyLookups.Should().Be(0);
@@ -80,7 +80,7 @@ public class OrderLinesChangedConsumerTests
         OrderLineCostsResolvedEvent? published = await ConsumeAsync(
             calculator,
             repository,
-            line(channelProductId: Guid.NewGuid(), quantity: 1));
+            BuildLine(channelProductId: Guid.NewGuid(), quantity: 1));
 
         published!.Results[0].Status.Should().Be(OrderLineCostStatus.Resolved);
         published!.Results[0].ProductId.Should().Be(ProductId);
@@ -97,7 +97,7 @@ public class OrderLinesChangedConsumerTests
         OrderLineCostsResolvedEvent? published = await ConsumeAsync(
             calculator,
             repository,
-            line(channelProductId: null, quantity: 1));
+            BuildLine(channelProductId: null, quantity: 1));
 
         published!.Results[0].Status.Should().Be(OrderLineCostStatus.Resolved);
         published!.Results[0].ProductId.Should().Be(ProductId);
@@ -111,7 +111,7 @@ public class OrderLinesChangedConsumerTests
         OrderLineCostsResolvedEvent? published = await ConsumeAsync(
             calculator,
             Links(),
-            line(channelProductId: null, quantity: 1));
+            BuildLine(channelProductId: null, quantity: 1));
 
         published!.Results[0].Status.Should().Be(OrderLineCostStatus.ProductNotLinked);
         published!.Results[0].ProductId.Should().BeNull();
@@ -130,7 +130,7 @@ public class OrderLinesChangedConsumerTests
         OrderLineCostsResolvedEvent? published = await ConsumeAsync(
             calculator,
             repository,
-            line(channelProductId: null, quantity: 1));
+            BuildLine(channelProductId: null, quantity: 1));
 
         published!.Results[0].Status.Should().Be(OrderLineCostStatus.Resolved);
     }
@@ -147,7 +147,7 @@ public class OrderLinesChangedConsumerTests
             Links(channelLinks: new[] { (channelProductId, ProductId) }),
             new[]
             {
-                line(
+                BuildLine(
                     channelProductId: channelProductId,
                     quantity: 1,
                     orderDate: new DateTimeOffset(2026, 8, 1, 22, 30, 0, TimeSpan.Zero)),
@@ -168,8 +168,8 @@ public class OrderLinesChangedConsumerTests
         OrderLineCostsResolvedEvent? published = await ConsumeAsync(
             calculator,
             Links(channelLinks: new[] { (channelProductId, productId) }),
-            line(channelProductId: channelProductId, quantity: 1),
-            line(channelProductId: channelProductId, quantity: 3));
+            BuildLine(channelProductId: channelProductId, quantity: 1),
+            BuildLine(channelProductId: channelProductId, quantity: 3));
 
         calculator.Calls.Should().Be(1);
         published!.Results.Should().HaveCount(2);
@@ -189,7 +189,7 @@ public class OrderLinesChangedConsumerTests
         OrderLineCostsResolvedEvent? published = await ConsumeAsync(
             calculator,
             Links(channelLinks: new[] { (channelProductId, ProductId) }),
-            line(channelProductId: channelProductId, quantity: 1));
+            BuildLine(channelProductId: channelProductId, quantity: 1));
 
         published!.Results[0].IsComplete.Should().BeFalse();
         published!.Results[0].WarningTypes.Should().Contain(nameof(CostWarningType.MissingBom));
@@ -200,7 +200,7 @@ public class OrderLinesChangedConsumerTests
     {
         RecordingCostCalculator calculator = new RecordingCostCalculator(unitTotal: 10m);
 
-        ChangedOrderLine unchanged = line(channelProductId: Guid.NewGuid(), quantity: 1);
+        ChangedOrderLine unchanged = BuildLine(channelProductId: Guid.NewGuid(), quantity: 1);
         unchanged = unchanged with { CostRelevantChange = false };
 
         OrderLineCostsResolvedEvent? published = await ConsumeAsync(
@@ -254,7 +254,7 @@ public class OrderLinesChangedConsumerTests
         return publisher.Events.OfType<OrderLineCostsResolvedEvent>().SingleOrDefault();
     }
 
-    private static ChangedOrderLine line(Guid? channelProductId, int quantity, DateTimeOffset? orderDate = null)
+    private static ChangedOrderLine BuildLine(Guid? channelProductId, int quantity, DateTimeOffset? orderDate = null)
     {
         return new ChangedOrderLine
         {
@@ -384,5 +384,3 @@ public class OrderLinesChangedConsumerTests
         }
     }
 }
-
-

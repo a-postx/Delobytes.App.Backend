@@ -1010,7 +1010,7 @@ public class OrdersBatchImporterTests
     private sealed class FailingSalesDbContext : SalesDbContext
     {
         private readonly int _failOnCall;
-        private int _saveCalls;
+        public int SaveCalls { get; private set; }
 
         public FailingSalesDbContext(
             DbContextOptions<SalesDbContext> options,
@@ -1021,13 +1021,11 @@ public class OrdersBatchImporterTests
             _failOnCall = failOnCall;
         }
 
-        public int SaveCalls => _saveCalls;
-
         public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
-            _saveCalls++;
+            SaveCalls++;
 
-            if (_saveCalls == _failOnCall)
+            if (SaveCalls == _failOnCall)
             {
                 throw new InvalidOperationException("Simulated persistence failure for a single order.");
             }
@@ -1077,4 +1075,3 @@ public class OrdersBatchImporterTests
         }
     }
 }
-

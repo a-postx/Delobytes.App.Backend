@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Identity.Application.Models;
 using Delobytes.App.Backend.Identity.Infrastructure.Services;
-using Delobytes.App.Backend.Tests.TestSupport;
+using Delobytes.Testing;
 using FluentAssertions;
 using Xunit;
 

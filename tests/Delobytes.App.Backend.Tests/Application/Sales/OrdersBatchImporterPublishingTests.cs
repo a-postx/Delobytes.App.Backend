@@ -12,6 +12,7 @@ using Delobytes.App.Backend.Sales.Application.Options;
 using Delobytes.App.Backend.Sales.Application.Orders;
 using Delobytes.App.Backend.Sales.Contracts.Events;
 using Delobytes.App.Backend.Sales.Domain.Entities;
+using Delobytes.Testing;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -193,18 +194,6 @@ public class OrdersBatchImporterPublishingTests
         };
     }
 
-    private sealed class RecordingSalesEventPublisher : Delobytes.App.Backend.Sales.Application.Interfaces.IEventPublisher
-    {
-        public List<object> Events { get; } = new List<object>();
-
-        public Task PublishAsync<TEvent>(TEvent @event, CancellationToken cancellationToken)
-            where TEvent : class
-        {
-            Events.Add(@event);
-            return Task.CompletedTask;
-        }
-    }
-
     private sealed class FakeOrdersImportStore : IOrdersImportStore
     {
         public Order? ExistingOrder { get; set; }
@@ -273,4 +262,3 @@ public class OrdersBatchImporterPublishingTests
         }
     }
 }
-

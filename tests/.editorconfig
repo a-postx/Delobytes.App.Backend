@@ -1,0 +1,8 @@
+[*.cs]
+# Test code favours long multi-line calls and fluent assertions over StyleCop's
+# one-argument-per-line layout; enforcing SA1118 here would only force churn.
+dotnet_diagnostic.SA1118.severity = none
+# A shared test fixture exposes its identifiers to derived suites as protected fields.
+dotnet_diagnostic.SA1401.severity = none
+# Test projects do not emit XML documentation files.
+dotnet_diagnostic.SA0001.severity = none

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -331,6 +331,5 @@ public class UpsertProductBomCommandHandlerTests
         ExceptionAssertions<AppException> exception = await action.Should().ThrowAsync<AppException>();
 
         exception.Which.Code.Should().Be(CatalogErrorCodes.ProductCostBasisConflict);
-
     }
 }

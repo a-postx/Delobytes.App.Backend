@@ -6,7 +6,7 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 
-namespace Delobytes.App.Backend.Tests.Controllers;
+namespace Delobytes.App.Backend.Tests.Application.Controllers;
 
 /// <summary>
 /// Tests for the current-user endpoint. Claim parsing itself is covered by

@@ -1,4 +1,4 @@
-using Delobytes.App.Backend.Contracts.Interfaces;
+﻿using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Identity.Api.Controllers;
 using Delobytes.App.Backend.Identity.Application.Commands;
 using MediatR;
@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Moq;
 using Xunit;
 
-namespace Delobytes.App.Backend.Tests.Controllers;
+namespace Delobytes.App.Backend.Tests.Application.Controllers;
 
 public class TenantControllerTests
 {

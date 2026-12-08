@@ -105,7 +105,6 @@ public class DeleteBomLineCommandHandlerTests
         // A removal that has already taken effect must not be moved: doing so would rewrite a period
         // whose cost has already been reported on.
         line.ValidTo.Should().Be(TenantToday.AddDays(-3));
-
     }
 
     [Fact]

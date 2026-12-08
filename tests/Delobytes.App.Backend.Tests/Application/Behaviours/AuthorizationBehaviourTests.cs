@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Delobytes.App.Backend.Application.Behaviours;
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Errors;
@@ -16,7 +16,7 @@ public class AuthorizationBehaviourTests
     private readonly Mock<IHttpContextAccessor> _httpContextAccessorMock;
     private readonly Mock<IUserContext> _userContextMock;
     private readonly Mock<ITenantContext> _tenantContextMock;
-    private DefaultHttpContext _httpContext;
+    private readonly DefaultHttpContext _httpContext;
 
     public AuthorizationBehaviourTests()
     {

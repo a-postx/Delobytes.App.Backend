@@ -11,7 +11,7 @@ using Delobytes.App.Backend.Sales.Application.Models;
 using Delobytes.App.Backend.Sales.Application.Options;
 using Delobytes.App.Backend.Sales.Application.Queries.Orders;
 using Delobytes.App.Backend.Sales.Contracts.Events;
-using Delobytes.App.Backend.Tests.TestSupport;
+using Delobytes.Testing;
 using FluentAssertions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -159,4 +159,3 @@ public class RepublishOrderLinesCommandHandlerTests
         }
     }
 }
-

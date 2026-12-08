@@ -1,4 +1,4 @@
-using Delobytes.App.Backend.Constants;
+﻿using Delobytes.App.Backend.Constants;
 using Delobytes.App.Backend.Middleware;
 using Delobytes.AspNetCore.Logging;
 using FluentAssertions;

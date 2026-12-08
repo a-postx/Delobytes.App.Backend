@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -333,7 +333,7 @@ public class GetProductQueryHandlerTests
         return new Product
         {
             Id = Guid.NewGuid(),
-            Sku = "SKU-" + Guid.NewGuid().ToString("N").Substring(0, 8),
+            Sku = "SKU-" + Guid.NewGuid().ToString("N")[..8],
             Name = "Test product",
             CreatedAt = DateTimeOffset.UtcNow,
         };

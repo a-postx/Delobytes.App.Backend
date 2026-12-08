@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -13,6 +13,7 @@ using Delobytes.App.Backend.Integrations.Domain.Enums;
 using Delobytes.App.Backend.Integrations.Infrastructure.Persistence;
 using Delobytes.App.Backend.Integrations.Infrastructure.Persistence.Repositories;
 using Delobytes.App.Backend.Services;
+using Delobytes.Testing;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -373,7 +374,7 @@ public class WatchdogHostedServiceTests : IDisposable
 
         // Two failed passes: the exception from the first must have been swallowed by the loop
         // rather than terminating the BackgroundService.
-        await WaitUntilAsync(
+        await Wait.UntilAsync(
             () => Volatile.Read(ref invocationCount) > 1,
             TimeSpan.FromSeconds(30));
 
@@ -503,20 +504,5 @@ public class WatchdogHostedServiceTests : IDisposable
 
         object? result = tickMethod!.Invoke(watchdog, new object[] { CancellationToken.None });
         await (Task)result!;
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
-    {
-        DateTimeOffset deadline = DateTimeOffset.UtcNow.Add(timeout);
-
-        while (DateTimeOffset.UtcNow < deadline)
-        {
-            if (condition())
-            {
-                return;
-            }
-
-            await Task.Delay(50);
-        }
     }
 }

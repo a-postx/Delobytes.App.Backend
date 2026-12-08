@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Api.Controllers;
@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 using Moq;
 using Xunit;
 
-namespace Delobytes.App.Backend.Tests.Controllers;
+namespace Delobytes.App.Backend.Tests.Application.Controllers;
 
 /// <summary>
 /// Tests for the PUT api/catalogs/products/{id} endpoint.
@@ -104,4 +104,3 @@ public class ProductsControllerUpdateTests
         result.Should().BeOfType<NoContentResult>();
     }
 }
-

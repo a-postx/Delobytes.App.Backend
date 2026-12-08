@@ -7,15 +7,15 @@ using Delobytes.App.Backend.Finance.Application.Projection;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 using Delobytes.App.Backend.Finance.Domain.Enums;
 using Delobytes.App.Backend.Finance.Infrastructure.Messaging.Consumers;
-using ContractCostStatus = Delobytes.App.Backend.Catalog.Contracts.Events.OrderLineCostStatus;
-using DomainCostStatus = Delobytes.App.Backend.Finance.Domain.Enums.OrderLineCostStatus;
 using Delobytes.App.Backend.Tests.Application.Finance.Fakes;
-using Delobytes.App.Backend.Tests.TestSupport;
+using Delobytes.Testing;
 using FluentAssertions;
 using MassTransit;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
+using ContractCostStatus = Delobytes.App.Backend.Catalog.Contracts.Events.OrderLineCostStatus;
+using DomainCostStatus = Delobytes.App.Backend.Finance.Domain.Enums.OrderLineCostStatus;
 
 namespace Delobytes.App.Backend.Tests.Application.Finance;
 
@@ -274,7 +274,3 @@ public class OrderLineCostsResolvedConsumerTests
         };
     }
 }
-
-
-
-

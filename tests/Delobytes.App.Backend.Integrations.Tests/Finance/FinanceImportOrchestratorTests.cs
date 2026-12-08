@@ -346,7 +346,7 @@ public class FinanceImportOrchestratorTests
 
         public ScriptedFinanceSource Source { get; } = new ScriptedFinanceSource();
 
-        public ScriptedChannelApiClientFactory Factory => _factory ??= new ScriptedChannelApiClientFactory(Source);
+        public ScriptedChannelApiClientFactory Factory => FactoryBacking ??= new ScriptedChannelApiClientFactory(Source);
 
         public RecordingEventPublisher Publisher { get; } = new RecordingEventPublisher();
 
@@ -364,7 +364,7 @@ public class FinanceImportOrchestratorTests
 
         public FinanceImportOrchestrator Orchestrator { get; }
 
-        private ScriptedChannelApiClientFactory? _factory;
+        private ScriptedChannelApiClientFactory? FactoryBacking { get; set; }
 
         public async Task<FinanceImportCheckpointPayload> ReadStateAsync()
         {

@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using Delobytes.App.Backend.Identity.Application.Queries;
 using FluentAssertions;

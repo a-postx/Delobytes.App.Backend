@@ -1,4 +1,4 @@
-using Delobytes.App.Backend.Contracts.Interfaces;
+﻿using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Finance.Application.ReadModels;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 using Delobytes.App.Backend.Finance.Domain.Enums;
@@ -120,7 +120,7 @@ public class PnlReadStoreSqlTests
 
         ordering.Should().BeGreaterThan(0);
 
-        string orderBy = sql.Substring(ordering);
+        string orderBy = sql[ordering..];
 
         orderBy.Should().Contain("COALESCE(");
         orderBy.Should().Contain("DESC");
@@ -140,7 +140,7 @@ public class PnlReadStoreSqlTests
             .Take(10)
             .ToQueryString();
 
-        string orderBy = sql.Substring(sql.IndexOf("ORDER BY", StringComparison.Ordinal));
+        string orderBy = sql[sql.IndexOf("ORDER BY", StringComparison.Ordinal)..];
 
         orderBy.Should().Contain("CASE");
         orderBy.Should().Contain("\"NetRevenueAmount\"");
@@ -231,6 +231,7 @@ public class PnlReadStoreSqlTests
         sql.Should().Contain("\"ChannelId\" = @");
         sql.Should().Contain("\"ProductId\" = @");
         sql.Should().Contain("\"ChannelProductId\" = @");
+
         // The period date is the sale date when the line sold and the financial period otherwise, so
         // the predicate is a COALESCE over both columns rather than a comparison on one of them.
         sql.Should().Contain("COALESCE(");

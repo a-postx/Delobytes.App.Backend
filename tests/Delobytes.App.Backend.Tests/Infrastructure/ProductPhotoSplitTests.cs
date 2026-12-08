@@ -20,6 +20,8 @@ using Delobytes.App.Backend.Contracts.Storage;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 using Delobytes.App.Backend.Tests.Application.Catalog.Numbering;
+using Delobytes.Testing.Catalog;
+using Delobytes.Testing.Numbering;
 using FluentAssertions;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;

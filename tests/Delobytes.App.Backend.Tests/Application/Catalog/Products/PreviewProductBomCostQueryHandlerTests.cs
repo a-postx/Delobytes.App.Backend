@@ -1,4 +1,4 @@
-// PreviewProductBomCostQueryHandlerTests.cs
+﻿// PreviewProductBomCostQueryHandlerTests.cs
 
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
@@ -523,7 +523,7 @@ public class PreviewProductBomCostQueryHandlerTests
 
         calculatorLines.Should().NotBeNull();
         calculatorLines!.Select(line => line.ComponentId).Should().Equal(firstId, secondId, thirdId);
-        calculatorLines.Select(line => line.Quantity).Should().Equal(1m, 2m, 3m);
+        calculatorLines!.Select(line => line.Quantity).Should().Equal(1m, 2m, 3m);
     }
 
     [Fact]
