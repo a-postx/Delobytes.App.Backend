@@ -1,10 +1,10 @@
 using Delobytes.App.Backend.Catalog.Application.Commands.Products;
-using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Contracts.Events;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
+using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Sales.Contracts.Events;
 using Microsoft.Extensions.Logging;

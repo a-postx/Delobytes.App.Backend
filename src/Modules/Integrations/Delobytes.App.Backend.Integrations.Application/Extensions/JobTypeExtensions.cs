@@ -129,4 +129,3 @@ public static class JobTypeExtensions
         return jobType == JobType.ProductsImport || jobType == JobType.OzonProductsImport;
     }
 }
-

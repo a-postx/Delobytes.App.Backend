@@ -338,4 +338,3 @@ public class SchedulerHostedService : BackgroundService
         return new DateTimeOffset(nextUtc, TimeSpan.Zero);
     }
 }
-

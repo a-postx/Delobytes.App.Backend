@@ -147,5 +147,3 @@ public sealed class OzonChannelModule : ChannelModule
             .Value.ToTuning(jobType);
     }
 }
-
-

@@ -71,9 +71,7 @@ internal static class WildberriesRateLimitHeaders
         // A response header is the documented location; the content collection is consulted as a
         // fallback because a proxy in front of the API may reclassify the header, and losing the
         // 429 advice there would silently downgrade pacing to the fallback interval.
-        string? value = null;
-
-        if (!TryGetFirstValue(response.Headers, headerName, out value) && response.Content != null)
+        if (!TryGetFirstValue(response.Headers, headerName, out string? value) && response.Content != null)
         {
             TryGetFirstValue(response.Content.Headers, headerName, out value);
         }

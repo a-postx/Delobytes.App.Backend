@@ -217,8 +217,7 @@ internal static class OzonOrderMapper
 
         foreach (OzonPostingProduct product in products)
         {
-            int occurrenceCount;
-            occurrencesBySku[product.Sku] = occurrencesBySku.TryGetValue(product.Sku, out occurrenceCount)
+            occurrencesBySku[product.Sku] = occurrencesBySku.TryGetValue(product.Sku, out int occurrenceCount)
                 ? occurrenceCount + 1
                 : 1;
         }
@@ -324,8 +323,7 @@ internal static class OzonOrderMapper
             return $"{postingNumber}:{sku.ToString(CultureInfo.InvariantCulture)}";
         }
 
-        int previousOrdinal;
-        int ordinal = ordinalBySku.TryGetValue(sku, out previousOrdinal) ? previousOrdinal + 1 : 1;
+        int ordinal = ordinalBySku.TryGetValue(sku, out int previousOrdinal) ? previousOrdinal + 1 : 1;
         ordinalBySku[sku] = ordinal;
 
         return $"{postingNumber}:{sku.ToString(CultureInfo.InvariantCulture)}:{ordinal.ToString(CultureInfo.InvariantCulture)}";
@@ -369,8 +367,7 @@ internal static class OzonOrderMapper
 
             int rank;
 
-            int knownRank;
-            if (posting.Status != null && StatusRank.TryGetValue(posting.Status, out knownRank))
+            if (posting.Status != null && StatusRank.TryGetValue(posting.Status, out int knownRank))
             {
                 rank = knownRank;
             }

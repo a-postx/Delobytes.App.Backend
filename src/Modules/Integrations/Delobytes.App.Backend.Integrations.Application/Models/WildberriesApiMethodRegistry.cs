@@ -50,4 +50,3 @@ public static class WildberriesApiMethodRegistry
         return KnownMethods.Contains(method);
     }
 }
-

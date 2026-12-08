@@ -143,4 +143,3 @@ internal static class MassTransitExtensions
         });
     }
 }
-

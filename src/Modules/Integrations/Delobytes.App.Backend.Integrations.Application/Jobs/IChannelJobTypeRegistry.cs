@@ -42,4 +42,3 @@ public interface IChannelJobTypeRegistry
     /// </summary>
     public string? GetRateLimitMethod(string? channelCode, JobType jobType);
 }
-

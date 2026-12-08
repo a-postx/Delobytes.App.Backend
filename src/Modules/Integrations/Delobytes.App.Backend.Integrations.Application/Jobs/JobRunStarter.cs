@@ -1,8 +1,8 @@
+using Delobytes.App.Backend.Contracts.Identity;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
 using Microsoft.Extensions.Logging;
-using Delobytes.App.Backend.Contracts.Identity;
 
 namespace Delobytes.App.Backend.Integrations.Application.Jobs;
 
@@ -91,4 +91,3 @@ public sealed class JobRunStarter
         return jobRun;
     }
 }
-

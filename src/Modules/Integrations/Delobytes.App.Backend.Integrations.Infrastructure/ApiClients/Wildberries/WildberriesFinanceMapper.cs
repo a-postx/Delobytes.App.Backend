@@ -118,9 +118,7 @@ internal static class WildberriesFinanceMapper
                 // checked against forPay; the composite below stays for rows that do not report
                 // enough to split, because booking the sale at the buyer's payment alone understates
                 // revenue and hides the commission inside an income adjustment.
-                SaleSplit split = default;
-
-                if (retail != 0m && TryMapSellerPriceSplit(row, retail, reversal, out split))
+                if (retail != 0m && TryMapSellerPriceSplit(row, retail, reversal, out SaleSplit split))
                 {
                     Emit(
                         entries,

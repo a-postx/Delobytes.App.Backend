@@ -9,15 +9,15 @@ public interface ITokenValidityCache
     /// <summary>
     /// Tries to get the cached revocation instant for a user.
     /// </summary>
-    bool TryGet(Guid userId, out DateTimeOffset? tokensValidAfter);
+    public bool TryGet(Guid userId, out DateTimeOffset? tokensValidAfter);
 
     /// <summary>
     /// Stores the revocation instant for a user for the cache lifetime.
     /// </summary>
-    void Set(Guid userId, DateTimeOffset? tokensValidAfter);
+    public void Set(Guid userId, DateTimeOffset? tokensValidAfter);
 
     /// <summary>
     /// Drops the cached value, forcing the next lookup to read the database.
     /// </summary>
-    void Invalidate(Guid userId);
+    public void Invalidate(Guid userId);
 }

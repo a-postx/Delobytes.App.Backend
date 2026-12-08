@@ -182,4 +182,3 @@ public class WildberriesRateLimitOptions
         public required int SpeedUpAfterSuccesses { get; init; }
     }
 }
-

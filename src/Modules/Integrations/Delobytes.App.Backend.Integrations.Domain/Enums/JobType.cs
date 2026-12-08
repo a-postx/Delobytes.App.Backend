@@ -34,4 +34,3 @@ public enum JobType
     /// </summary>
     OzonFinanceAccrualsImport = 8
 }
-

@@ -1,16 +1,15 @@
+using Delobytes.App.Backend.Contracts.Identity;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 using Delobytes.App.Backend.Sales.Application.Interfaces;
 using Delobytes.App.Backend.Sales.Application.Models;
 using Delobytes.App.Backend.Sales.Application.Options;
-
-using Delobytes.App.Backend.Sales.Domain.Entities;
 using Delobytes.App.Backend.Sales.Contracts.Events;
+using Delobytes.App.Backend.Sales.Domain.Entities;
 using Delobytes.App.Backend.Sales.Domain.Enums;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Delobytes.App.Backend.Contracts.Identity;
 
 namespace Delobytes.App.Backend.Sales.Application.Orders;
 
@@ -113,7 +112,6 @@ public class OrdersBatchImporter
                         skipped++;
                         break;
                 }
-
             }
             catch (Exception ex)
             {
@@ -165,7 +163,6 @@ public class OrdersBatchImporter
         ChannelOrderSnapshot snapshot,
         Dictionary<string, Guid> channelProductIdsByExternalProductId,
         CancellationToken cancellationToken)
-
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
 
@@ -511,5 +508,3 @@ public class OrdersBatchImporter
         Skipped,
     }
 }
-
-

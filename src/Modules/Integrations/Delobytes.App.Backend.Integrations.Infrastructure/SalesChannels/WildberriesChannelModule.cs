@@ -148,5 +148,3 @@ public sealed class WildberriesChannelModule : ChannelModule
             .Value.ToTuning(JobType.WbOrdersImport);
     }
 }
-
-

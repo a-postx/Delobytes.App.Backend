@@ -66,4 +66,3 @@ public static class ServiceCollectionExtensions
         configurator.AddConsumers(Assembly.GetExecutingAssembly());
     }
 }
-

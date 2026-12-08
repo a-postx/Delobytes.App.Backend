@@ -213,5 +213,4 @@ public class GetOrdersChartQueryHandler : IRequestHandler<GetOrdersChartQuery, G
             throw new ValidationException(failures);
         }
     }
-
 }

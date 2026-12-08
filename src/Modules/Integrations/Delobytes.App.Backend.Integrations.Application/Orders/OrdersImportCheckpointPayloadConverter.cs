@@ -58,11 +58,9 @@ public sealed class OrdersImportCheckpointPayloadConverter : JsonConverter<Order
 
     private static OrdersImportCheckpointPhase ReadPhase(JsonElement root)
     {
-        int phaseValue;
-
         if (TryGetProperty(root, PhaseProperty, out JsonElement phaseElement)
             && phaseElement.ValueKind == JsonValueKind.Number
-            && phaseElement.TryGetInt32(out phaseValue))
+            && phaseElement.TryGetInt32(out int phaseValue))
         {
             return (OrdersImportCheckpointPhase)phaseValue;
         }
@@ -82,11 +80,9 @@ public sealed class OrdersImportCheckpointPayloadConverter : JsonConverter<Order
 
     private static int ReadInt32(JsonElement root, string propertyName)
     {
-        int value;
-
         if (TryGetProperty(root, propertyName, out JsonElement element)
             && element.ValueKind == JsonValueKind.Number
-            && element.TryGetInt32(out value))
+            && element.TryGetInt32(out int value))
         {
             return value;
         }

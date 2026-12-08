@@ -48,4 +48,3 @@ public interface IChannelProductRefRepository
     /// <summary>Persists every pending change.</summary>
     public Task SaveChangesAsync(CancellationToken cancellationToken);
 }
-

@@ -50,4 +50,3 @@ public enum ChannelEndpointType
     /// </summary>
     Finance = 8
 }
-
