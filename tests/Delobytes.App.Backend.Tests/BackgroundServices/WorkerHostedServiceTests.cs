@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.BackgroundServices;
@@ -90,7 +89,7 @@ public partial class WorkerHostedServiceTests
     [Fact]
     public async Task Tick_WhenPageIsFull_RequestsNextPageWithLastReturnedIdAsCursor()
     {
-        int pageSize = GetTenantPageSize();
+        const int pageSize = 3;
 
         List<Guid> firstPage = Enumerable.Range(0, pageSize)
             .Select(_ => Guid.NewGuid())
@@ -105,12 +104,12 @@ public partial class WorkerHostedServiceTests
             .Setup(r => r.GetActiveTenantIdsAsync(lastOnFirstPage, It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Guid> { secondPageTenantId });
 
-        WorkerHostedService worker = BuildWorker();
+        WorkerHostedService worker = BuildWorker(tenantPageSize: pageSize);
 
         await RunSingleTickAsync(worker);
 
         _tenantDirectoryMock.Verify(
-            r => r.GetActiveTenantIdsAsync(lastOnFirstPage, It.IsAny<int>(), It.IsAny<CancellationToken>()),
+            r => r.GetActiveTenantIdsAsync(lastOnFirstPage, pageSize, It.IsAny<CancellationToken>()),
             Times.Once);
         _jobRunRepositoryMock.Verify(
             r => r.GetPendingJobsAsync(secondPageTenantId, It.IsAny<int>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
@@ -407,17 +406,7 @@ public partial class WorkerHostedServiceTests
 
     // ── Helpers ─────────────────────────────────────────────────────────────────────
 
-    private static int GetTenantPageSize()
-    {
-        FieldInfo? field = typeof(WorkerHostedService)
-            .GetField("TenantPageSize", BindingFlags.Static | BindingFlags.NonPublic);
-
-        field.Should().NotBeNull("WorkerHostedService is expected to expose a private TenantPageSize constant");
-
-        return (int)field!.GetRawConstantValue()!;
-    }
-
-    private WorkerHostedService BuildWorker(int tickIntervalSeconds = 3600)
+    private WorkerHostedService BuildWorker(int tickIntervalSeconds = 3600, int tenantPageSize = 200)
     {
         ServiceCollection services = new ServiceCollection();
         services.AddSingleton(_tenantDirectoryMock.Object);
@@ -439,7 +428,7 @@ public partial class WorkerHostedServiceTests
 
         return new WorkerHostedService(
             provider.GetRequiredService<IServiceScopeFactory>(),
-            Microsoft.Extensions.Options.Options.Create(new BackgroundJobsOptions { WorkerTickIntervalSeconds = tickIntervalSeconds }),
+            Microsoft.Extensions.Options.Options.Create(new BackgroundJobsOptions { WorkerTickIntervalSeconds = tickIntervalSeconds, TenantPageSize = tenantPageSize }),
             NullLogger<WorkerHostedService>.Instance,
             TimeProvider.System,
             new ChannelJobTypeRegistry(new ChannelModule[] { new WildberriesChannelModule(), new OzonChannelModule() }));
@@ -473,13 +462,7 @@ public partial class WorkerHostedServiceTests
     /// </summary>
     private static async Task RunSingleTickAsync(WorkerHostedService worker)
     {
-        MethodInfo? tickMethod = typeof(WorkerHostedService)
-            .GetMethod("TickAsync", BindingFlags.Instance | BindingFlags.NonPublic);
-
-        tickMethod.Should().NotBeNull("WorkerHostedService is expected to expose a private TickAsync");
-
-        object? result = tickMethod!.Invoke(worker, new object[] { CancellationToken.None });
-        await (Task)result!;
+        await worker.TickAsync(CancellationToken.None);
     }
 
     [Fact]

@@ -18,6 +18,12 @@ public class BackgroundJobsOptions
     public int WorkerTickIntervalSeconds { get; set; } = 30;
 
     /// <summary>
+    /// Number of tenant identifiers WorkerHostedService reads per page. Paging keeps the
+    /// identity lookup bounded when the tenant count grows.
+    /// </summary>
+    public int TenantPageSize { get; set; } = 200;
+
+    /// <summary>
     /// Cron expression (NCrontab, 5 fields) used to seed the initial orders and products import
     /// schedules for a connection that doesn't have one yet. Default: every hour.
     /// </summary>

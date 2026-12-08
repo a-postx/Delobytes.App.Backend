@@ -12,4 +12,7 @@ public class ProductPhotoRetentionOptions
 
     /// <summary>How often the PhotoGC runs, in hours.</summary>
     public int IntervalHours { get; set; } = 24;
+
+    /// <summary>Number of tenant identifiers the PhotoGC reads per page.</summary>
+    public int TenantPageSize { get; set; } = 200;
 }

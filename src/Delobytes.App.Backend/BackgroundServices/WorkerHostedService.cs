@@ -20,8 +20,6 @@ namespace Delobytes.App.Backend.BackgroundServices;
 /// </summary>
 public class WorkerHostedService : BackgroundService
 {
-    private const int TenantPageSize = 200;
-
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly BackgroundJobsOptions _options;
     private readonly ILogger<WorkerHostedService> _logger;
@@ -64,7 +62,7 @@ public class WorkerHostedService : BackgroundService
         }
     }
 
-    private async Task TickAsync(CancellationToken cancellationToken)
+    internal async Task TickAsync(CancellationToken cancellationToken)
     {
         Guid? cursor = null;
 
@@ -88,7 +86,7 @@ public class WorkerHostedService : BackgroundService
                 }
             }
 
-            if (tenantIds.Count < TenantPageSize)
+            if (tenantIds.Count < _options.TenantPageSize)
             {
                 break;
             }
@@ -104,7 +102,7 @@ public class WorkerHostedService : BackgroundService
 
         ITenantDirectory tenantDirectory = lookupScope.ServiceProvider.GetRequiredService<ITenantDirectory>();
 
-        return await tenantDirectory.GetActiveTenantIdsAsync(cursor, TenantPageSize, cancellationToken);
+        return await tenantDirectory.GetActiveTenantIdsAsync(cursor, _options.TenantPageSize, cancellationToken);
     }
 
     private async Task ProcessTenantAsync(Guid tenantId, CancellationToken cancellationToken)

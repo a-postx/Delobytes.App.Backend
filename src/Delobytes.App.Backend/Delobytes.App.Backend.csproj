@@ -19,6 +19,10 @@
     <DockerDefaultTargetOS>Linux</DockerDefaultTargetOS>
   </PropertyGroup>
 
+  <ItemGroup Label="Tests">
+    <InternalsVisibleTo Include="Delobytes.App.Backend.Tests" />
+  </ItemGroup>
+
   <ItemGroup>
     <AdditionalFiles Include="stylecop.json" />
   </ItemGroup>

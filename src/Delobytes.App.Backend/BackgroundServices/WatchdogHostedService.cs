@@ -58,7 +58,7 @@ public class WatchdogHostedService : BackgroundService
 
     // PeriodicTimer rejects a non-positive period, and a misconfigured interval must not take
     // the whole host down at startup: fall back to the documented default instead.
-    private TimeSpan GetInterval()
+    internal TimeSpan GetInterval()
     {
         if (_options.IntervalMinutes <= 0)
         {
@@ -88,7 +88,7 @@ public class WatchdogHostedService : BackgroundService
         return _options.PendingTimeoutMinutes;
     }
 
-    private async Task TickAsync(CancellationToken cancellationToken)
+    internal async Task TickAsync(CancellationToken cancellationToken)
     {
         List<StuckJobCandidate> stuckJobs = await CollectStuckJobsAsync(cancellationToken);
 

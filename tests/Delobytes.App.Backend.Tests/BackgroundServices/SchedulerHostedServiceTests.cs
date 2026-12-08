@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.BackgroundServices;
@@ -693,13 +692,7 @@ public partial class SchedulerHostedServiceTests
     /// </summary>
     private static async Task RunSingleTickAsync(SchedulerHostedService scheduler)
     {
-        MethodInfo? tickMethod = typeof(SchedulerHostedService)
-            .GetMethod("TickAsync", BindingFlags.Instance | BindingFlags.NonPublic);
-
-        tickMethod.Should().NotBeNull("SchedulerHostedService is expected to expose a private TickAsync");
-
-        object? result = tickMethod!.Invoke(scheduler, new object[] { CancellationToken.None });
-        await (Task)result!;
+        await scheduler.TickAsync(CancellationToken.None);
     }
 
     [Theory]

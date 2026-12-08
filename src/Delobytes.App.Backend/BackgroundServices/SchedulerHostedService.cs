@@ -62,7 +62,7 @@ public class SchedulerHostedService : BackgroundService
         }
     }
 
-    private async Task TickAsync(CancellationToken cancellationToken)
+    internal async Task TickAsync(CancellationToken cancellationToken)
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
         List<JobSchedule> dueSchedules;

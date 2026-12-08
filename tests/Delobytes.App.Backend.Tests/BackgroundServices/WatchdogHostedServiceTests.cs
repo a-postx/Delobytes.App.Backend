@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.BackgroundServices;
@@ -393,20 +392,15 @@ public class WatchdogHostedServiceTests : IDisposable
         // PeriodicTimer throws on a non-positive period, which would take the host down at
         // startup. The fallback is part of the contract, so it is exercised directly: waiting
         // for the real five-minute period is impossible.
-        MethodInfo? getIntervalMethod = typeof(WatchdogHostedService)
-            .GetMethod("GetInterval", BindingFlags.Instance | BindingFlags.NonPublic);
-
-        getIntervalMethod.Should().NotBeNull("WatchdogHostedService is expected to expose a private GetInterval");
-
         WatchdogHostedService zeroInterval = BuildWatchdog(new JobRunRepository(_context), intervalMinutes: 0);
         WatchdogHostedService negativeInterval = BuildWatchdog(new JobRunRepository(_context), intervalMinutes: -1);
         WatchdogHostedService fractionalInterval = BuildWatchdog(new JobRunRepository(_context), intervalMinutes: 0.5);
 
-        ((TimeSpan)getIntervalMethod!.Invoke(zeroInterval, Array.Empty<object>())!)
+        zeroInterval.GetInterval()
             .Should().Be(TimeSpan.FromMinutes(5));
-        ((TimeSpan)getIntervalMethod.Invoke(negativeInterval, Array.Empty<object>())!)
+        negativeInterval.GetInterval()
             .Should().Be(TimeSpan.FromMinutes(5));
-        ((TimeSpan)getIntervalMethod.Invoke(fractionalInterval, Array.Empty<object>())!)
+        fractionalInterval.GetInterval()
             .Should().Be(TimeSpan.FromSeconds(30), "fractional minutes exist so tests can tick quickly");
     }
 
@@ -497,12 +491,6 @@ public class WatchdogHostedServiceTests : IDisposable
     /// </summary>
     private static async Task RunSingleTickAsync(WatchdogHostedService watchdog)
     {
-        MethodInfo? tickMethod = typeof(WatchdogHostedService)
-            .GetMethod("TickAsync", BindingFlags.Instance | BindingFlags.NonPublic);
-
-        tickMethod.Should().NotBeNull("WatchdogHostedService is expected to expose a private TickAsync");
-
-        object? result = tickMethod!.Invoke(watchdog, new object[] { CancellationToken.None });
-        await (Task)result!;
+        await watchdog.TickAsync(CancellationToken.None);
     }
 }

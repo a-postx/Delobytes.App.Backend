@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Application.Options;
@@ -33,6 +32,8 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
 {
     private static readonly Guid TenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid OtherTenantId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+    private const int TenantPageSize = 3;
 
     private readonly string _databaseName;
     private readonly MessageTenantContext _tenantContext;
@@ -71,7 +72,7 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
 
         _collector = new ProductPhotoGarbageCollector(
             _provider.GetRequiredService<IServiceScopeFactory>(),
-            Microsoft.Extensions.Options.Options.Create(new ProductPhotoRetentionOptions { RetentionDays = 30, IntervalHours = 24 }),
+            Microsoft.Extensions.Options.Options.Create(new ProductPhotoRetentionOptions { RetentionDays = 30, IntervalHours = 24, TenantPageSize = TenantPageSize }),
             NullLogger<ProductPhotoGarbageCollector>.Instance,
             TimeProvider.System);
     }
@@ -206,7 +207,7 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
     public async Task Cleanup_WhenTenantPageIsFull_WalksTheNextPageAndCleansIt()
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        int pageSize = GetTenantPageSize();
+        int pageSize = TenantPageSize;
 
         List<Guid> firstPage = Enumerable.Range(0, pageSize - 1)
             .Select(_ => Guid.NewGuid())
@@ -488,13 +489,4 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
             .ToListAsync();
     }
 
-    private static int GetTenantPageSize()
-    {
-        FieldInfo? field = typeof(ProductPhotoGarbageCollector)
-            .GetField("TenantPageSize", BindingFlags.Static | BindingFlags.NonPublic);
-
-        field.Should().NotBeNull("ProductPhotoGarbageCollector is expected to expose a private TenantPageSize constant");
-
-        return (int)field!.GetRawConstantValue()!;
-    }
 }

@@ -22,8 +22,6 @@ public class ProductPhotoGarbageCollector : BackgroundService
 {
     private const int DefaultRetentionDays = 30;
     private const int DefaultIntervalHours = 24;
-    private const int TenantPageSize = 200;
-
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ProductPhotoRetentionOptions _options;
     private readonly ILogger<ProductPhotoGarbageCollector> _logger;
@@ -118,7 +116,7 @@ public class ProductPhotoGarbageCollector : BackgroundService
                 }
             }
 
-            if (tenantIds.Count < TenantPageSize)
+            if (tenantIds.Count < _options.TenantPageSize)
             {
                 break;
             }
@@ -136,7 +134,7 @@ public class ProductPhotoGarbageCollector : BackgroundService
 
         ITenantDirectory tenantDirectory = lookupScope.ServiceProvider.GetRequiredService<ITenantDirectory>();
 
-        return await tenantDirectory.GetActiveTenantIdsAsync(cursor, TenantPageSize, cancellationToken);
+        return await tenantDirectory.GetActiveTenantIdsAsync(cursor, _options.TenantPageSize, cancellationToken);
     }
 
     private async Task<(int DeletedPhotos, int DeletedBlobs)> CleanupTenantAsync(
