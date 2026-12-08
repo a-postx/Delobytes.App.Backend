@@ -1961,8 +1961,8 @@ public partial class OrdersImportOrchestratorTests
     [Fact]
     public async Task ProcessAsync_CappedResponseCoveringWholeWindow_StopsWithoutNarrowing()
     {
-                    // The cap was hit, but every row it kept is past the window end, so the window itself is
-            // fully served and there is nothing left to read above it.
+        // The cap was hit, but every row it kept is past the window end, so the window itself is
+        // fully served and there is nothing left to read above it.
         (JobRun jobRun, List<OrdersRequest> issuedRequests) = await RunWithScriptedSourceAsync(
             (call, request) => new OrdersPage
             {
@@ -2002,8 +2002,8 @@ public partial class OrdersImportOrchestratorTests
     [Fact]
     public async Task ProcessAsync_RemainingRegionAtMinimumWindow_FailsTheRun()
     {
-                    // Coverage stops ten minutes short of the window end, which is below the narrowest
-            // window the endpoint can be asked for, so the remainder cannot be bisected at all.
+        // Coverage stops ten minutes short of the window end, which is below the narrowest
+        // window the endpoint can be asked for, so the remainder cannot be bisected at all.
         (JobRun jobRun, List<OrdersRequest> issuedRequests) = await RunWithScriptedSourceAsync(
             (call, request) => new OrdersPage
             {

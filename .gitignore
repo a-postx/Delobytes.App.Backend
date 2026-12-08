@@ -4,7 +4,8 @@ obj/
 *.user
 *.suo
 .vs/
-.vscode/
+.vscode/*
+!.vscode/settings.json
 TestResults/
 
 ## NuGet

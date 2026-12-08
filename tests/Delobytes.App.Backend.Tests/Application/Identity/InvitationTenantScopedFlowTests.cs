@@ -1,4 +1,4 @@
-﻿using System.Security;
+using System.Security;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Interfaces;

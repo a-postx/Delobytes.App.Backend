@@ -1,0 +1,30 @@
+#!/bin/sh
+#
+# Normalises the formatting of the staged C# files before the commit is created, so the
+# `dotnet format whitespace --verify-no-changes` gate in CI stays green no matter which
+# editor or assistant wrote the code. .editorconfig is the only source of truth here;
+# this hook merely applies it (charset, line endings, final newline, whitespace).
+#
+# Enable once per clone:
+#   git config core.hooksPath .githooks
+
+solution="Delobytes.App.Backend.sln"
+
+if ! command -v dotnet >/dev/null 2>&1; then
+    echo "pre-commit: dotnet SDK not found, skipping the format pass" >&2
+    exit 0
+fi
+
+staged=$(git diff --cached --name-only --diff-filter=ACM -- '*.cs')
+if [ -z "$staged" ]; then
+    exit 0
+fi
+
+echo "pre-commit: formatting staged C# files"
+
+if ! printf '%s\n' "$staged" | tr '\n' '\0' | xargs -0 dotnet format whitespace "$solution" --include; then
+    echo "pre-commit: dotnet format failed, fix the errors above or commit with --no-verify" >&2
+    exit 1
+fi
+
+printf '%s\n' "$staged" | tr '\n' '\0' | xargs -0 git add --

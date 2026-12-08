@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using Delobytes.App.Backend.Contracts.Notifications;
 
 namespace Delobytes.App.Backend.Notifications.Domain;

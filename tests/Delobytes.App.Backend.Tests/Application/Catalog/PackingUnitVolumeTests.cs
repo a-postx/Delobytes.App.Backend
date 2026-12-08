@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using FluentAssertions;
 using Xunit;

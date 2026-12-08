@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Delobytes.App.Backend.Finance.Domain.Calculation;
 using Delobytes.App.Backend.Finance.Domain.Entities;

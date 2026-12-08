@@ -1,4 +1,4 @@
-﻿// PreviewProductBomCostQueryHandlerTests.cs
+// PreviewProductBomCostQueryHandlerTests.cs
 
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
