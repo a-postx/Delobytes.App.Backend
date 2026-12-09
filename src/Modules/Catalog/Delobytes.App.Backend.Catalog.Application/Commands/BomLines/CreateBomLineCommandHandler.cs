@@ -47,6 +47,13 @@ public class CreateBomLineCommandHandler : IRequestHandler<CreateBomLineCommand,
 
         Component? component = await _componentRepository.GetByIdAsync(request.ComponentId, cancellationToken) ?? throw new AppException(CatalogErrorCodes.BomComponentNotFound);
 
+        // An archived component must be restored before it re-enters a composition: otherwise the
+        // catalog shows it as deleted while products keep consuming it.
+        if (!component.IsActive)
+        {
+            throw new AppException(CatalogErrorCodes.BomComponentArchived);
+        }
+
         // Checked against the version's own start date, because the line may be future-dated and
         // must not open a composition on a date the single figure already covers. Runs before any
         // mutation so a rejected request cannot change the composition.

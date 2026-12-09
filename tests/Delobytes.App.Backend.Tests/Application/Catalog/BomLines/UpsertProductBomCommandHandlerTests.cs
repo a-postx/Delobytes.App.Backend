@@ -48,6 +48,7 @@ public class UpsertProductBomCommandHandlerTests
                 {
                     Id = id,
                     Name = "Component",
+                    IsActive = true,
                 });
 
         _handler = new UpsertProductBomCommandHandler(
@@ -87,6 +88,46 @@ public class UpsertProductBomCommandHandlerTests
             await action.Should().ThrowAsync<AppException>();
 
         exception.Which.Code.Should().Be(ErrorCodes.Common.ValidationFailed);
+
+        _bomLineRepositoryMock.Verify(
+            repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ArchivedComponent_ThrowsDomainError()
+    {
+        Guid componentId = Guid.NewGuid();
+
+        _componentRepositoryMock
+            .Setup(repository => repository.GetByIdAsync(componentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Component { Id = componentId, Name = "Архивный", IsActive = false });
+
+        UpsertProductBomCommand command = new UpsertProductBomCommand
+        {
+            ProductId = Guid.NewGuid(),
+            Lines = new List<UpsertProductBomItem>
+            {
+                new UpsertProductBomItem
+                {
+                    ComponentId = componentId,
+                    Quantity = 1m,
+                },
+            },
+        };
+
+        Func<Task> action = () => _handler.Handle(command, CancellationToken.None);
+
+        ExceptionAssertions<AppException> exception =
+            await action.Should().ThrowAsync<AppException>();
+
+        // Validated before any mutation: a bulk replace must not slip an archived component back
+        // into the composition, and must not close the existing versions on the way to refusal.
+        exception.Which.Code.Should().Be(CatalogErrorCodes.BomComponentArchived);
+
+        _bomLineRepositoryMock.Verify(
+            repository => repository.Add(It.IsAny<BomLine>()),
+            Times.Never);
 
         _bomLineRepositoryMock.Verify(
             repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),

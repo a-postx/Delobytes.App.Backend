@@ -19,6 +19,7 @@ public static class CatalogErrorCodes
     public static readonly ErrorCode BomLineNotFound = new ErrorCode("catalog.bom_line.not_found", 404, "Строка BOM не найдена.");
     public static readonly ErrorCode BomLineInvalidQuantity = new ErrorCode("catalog.bom_line.invalid_quantity", 422, "Количество компонента должно быть больше нуля.");
     public static readonly ErrorCode BomComponentNotFound = new ErrorCode("catalog.bom_line.component_not_found", 404, "Компонент не найден.");
+    public static readonly ErrorCode BomComponentArchived = new ErrorCode("catalog.bom_line.component_archived", 409, "Компонент находится в архиве. Восстановите его, чтобы добавить в состав товара.");
     public static readonly ErrorCode BomLineValidFromConflict = new ErrorCode("catalog.bom_line.valid_from_conflict", 409, "Дата начала действия должна быть позже даты начала действующей версии строки BOM.");
     public static readonly ErrorCode ProductBarcodeConflict = new ErrorCode("catalog.product_barcode.value_conflict", 409, "Этот штрихкод уже привязан к другому товару.");
     public static readonly ErrorCode ProductWorkRateValidFromConflict = new ErrorCode("catalog.product_work_rate.valid_from_conflict", 409, "Версия нормы с такой датой начала уже существует.");
@@ -34,5 +35,6 @@ public static class CatalogErrorCodes
     public static readonly ErrorCode SupplierNotFound = new ErrorCode("catalog.supplier.not_found", 404, "Поставщик не найден.");
     public static readonly ErrorCode ComponentNotFound = new ErrorCode("catalog.component.not_found", 404, "Компонент не найден.");
     public static readonly ErrorCode ComponentUnitImmutable = new ErrorCode("catalog.component.unit_immutable", 409, "Единицу измерения нельзя изменить: от неё зависят сохранённые цены компонента и количества в составе товаров.");
+    public static readonly ErrorCode ComponentInUse = new ErrorCode("catalog.component.in_use", 409, "Компонент входит в состав товаров. Уберите его из состава и повторите удаление.");
     public static readonly ErrorCode ChannelNotFound = new ErrorCode("catalog.channel.not_found", 404, "Канал продаж не найден.");
 }

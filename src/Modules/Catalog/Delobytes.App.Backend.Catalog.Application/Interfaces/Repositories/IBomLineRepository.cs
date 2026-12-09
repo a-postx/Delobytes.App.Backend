@@ -29,6 +29,13 @@ public interface IBomLineRepository
 
     public Task<IReadOnlyList<Guid>> GetProductIdsByComponentIdAsync(Guid componentId, CancellationToken ct);
 
+    /// <summary>
+    /// Returns the products whose composition still includes the component, that is the open
+    /// versions (<c>ValidTo</c> is null). Archived components stay in the composition, so this is
+    /// what decides whether a component may leave the catalog at all.
+    /// </summary>
+    public Task<IReadOnlyList<ComponentUsage>> GetOpenUsageByComponentIdAsync(Guid componentId, CancellationToken ct);
+
     public void Add(BomLine line);
 
     public Task<int> SaveChangesAsync(CancellationToken ct);

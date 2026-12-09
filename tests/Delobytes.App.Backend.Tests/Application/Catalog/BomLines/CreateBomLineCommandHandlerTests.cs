@@ -92,6 +92,43 @@ public class CreateBomLineCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ArchivedComponent_ThrowsDomainError()
+    {
+        Guid componentId = Guid.NewGuid();
+
+        _componentRepositoryMock
+            .Setup(repository => repository.GetByIdAsync(
+                componentId,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Component { Id = componentId, Name = "Архивный", IsActive = false });
+
+        CreateBomLineCommand command = new CreateBomLineCommand
+        {
+            ProductId = Guid.NewGuid(),
+            ComponentId = componentId,
+            Quantity = 1m,
+            ValidFrom = new DateOnly(2026, 1, 1),
+        };
+
+        Func<Task> action = () => _handler.Handle(command, CancellationToken.None);
+
+        ExceptionAssertions<AppException> exception =
+            await action.Should().ThrowAsync<AppException>();
+
+        // A deleted component must be restored first: otherwise the catalog would show it as gone
+        // while the product silently keeps consuming it.
+        exception.Which.Code.Should().Be(CatalogErrorCodes.BomComponentArchived);
+
+        _bomLineRepositoryMock.Verify(
+            repository => repository.Add(It.IsAny<BomLine>()),
+            Times.Never);
+
+        _bomLineRepositoryMock.Verify(
+            repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
     public async Task Handle_ExistingOpenLine_ClosesItAtTheNewValidFromAndAddsVersion()
     {
         Guid productId = Guid.NewGuid();
@@ -111,6 +148,7 @@ public class CreateBomLineCommandHandlerTests
         {
             Id = componentId,
             Name = "Material",
+            IsActive = true,
         };
 
         BomLine? addedLine = null;
@@ -180,7 +218,7 @@ public class CreateBomLineCommandHandlerTests
             .Setup(repository => repository.GetByIdAsync(
                 componentId,
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Component { Id = componentId, Name = "Material" });
+            .ReturnsAsync(new Component { Id = componentId, Name = "Material", IsActive = true });
 
         _bomLineRepositoryMock
             .Setup(repository => repository.GetOpenByProductIdAsync(
@@ -223,7 +261,7 @@ public class CreateBomLineCommandHandlerTests
             .Setup(repository => repository.GetByIdAsync(
                 componentId,
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Component { Id = componentId, Name = "Material" });
+            .ReturnsAsync(new Component { Id = componentId, Name = "Material", IsActive = true });
 
         _bomLineRepositoryMock
             .Setup(repository => repository.GetOpenByProductIdAsync(
@@ -264,7 +302,7 @@ public class CreateBomLineCommandHandlerTests
 
         _componentRepositoryMock
             .Setup(repository => repository.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Component { Id = Guid.NewGuid(), Name = "Ткань" });
+            .ReturnsAsync(new Component { Id = Guid.NewGuid(), Name = "Ткань", IsActive = true });
 
         _directCostRepositoryMock
             .Setup(repository => repository.GetEffectiveAtAsync(

@@ -64,9 +64,19 @@ public class UpsertProductBomCommandHandler : IRequestHandler<UpsertProductBomCo
 
         foreach (UpsertProductBomItem item in request.Lines)
         {
-            if (await _componentRepository.GetByIdAsync(item.ComponentId, cancellationToken) == null)
+            Component? component = await _componentRepository.GetByIdAsync(item.ComponentId, cancellationToken);
+
+            if (component == null)
             {
                 throw new AppException(CatalogErrorCodes.BomComponentNotFound);
+            }
+
+            // Mirrors CreateBomLineCommandHandler: a composition may only be built from components
+            // that are present in the catalog, so an archived one cannot be slipped back in through
+            // a bulk replace.
+            if (!component.IsActive)
+            {
+                throw new AppException(CatalogErrorCodes.BomComponentArchived);
             }
         }
 

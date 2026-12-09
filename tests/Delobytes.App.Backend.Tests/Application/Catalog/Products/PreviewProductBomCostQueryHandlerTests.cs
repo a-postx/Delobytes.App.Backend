@@ -313,6 +313,52 @@ public class PreviewProductBomCostQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ArchivedComponentInDraft_ThrowsComponentArchived()
+    {
+        // Arrange
+        Guid productId = Guid.NewGuid();
+        DateOnly asOf = new DateOnly(2026, 3, 15);
+
+        Component archived = BuildComponent("Архивный", ComponentCategory.Material);
+        archived.IsActive = false;
+
+        SetupProduct(productId);
+
+        _componentRepositoryMock
+            .Setup(repository => repository.GetByIdsAsync(It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Component> { archived });
+
+        PreviewProductBomCostQuery query = new PreviewProductBomCostQuery
+        {
+            ProductId = productId,
+            AsOf = asOf,
+            Lines = new List<PreviewProductBomCostLine>
+            {
+                new PreviewProductBomCostLine { ComponentId = archived.Id, Quantity = 1m },
+            },
+        };
+
+        // Act
+        Func<Task> act = async () => await _handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        ExceptionAssertions<AppException> exception =
+            await act.Should().ThrowAsync<AppException>();
+
+        // The draft is refused exactly like the save would refuse it, so the preview never prices a
+        // composition the user is not allowed to store.
+        exception.Which.Code.Should().Be(CatalogErrorCodes.BomComponentArchived);
+
+        _costCalculatorMock.Verify(
+            calculator => calculator.CalculateForLinesAsync(
+                It.IsAny<Guid>(),
+                It.IsAny<DateOnly>(),
+                It.IsAny<IReadOnlyList<CostCalculationLine>>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
     public async Task Handle_EmptyDraft_ReturnsMissingBomWarningInsteadOfFailing()
     {
         // Arrange

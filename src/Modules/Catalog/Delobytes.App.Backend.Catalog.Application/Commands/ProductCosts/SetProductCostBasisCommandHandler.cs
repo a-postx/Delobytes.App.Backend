@@ -139,11 +139,40 @@ public class SetProductCostBasisCommandHandler
         // would move the product to "no cost at all", which the calculator reports as an incomplete
         // zero. Failing after the mutation would leave the entity graph half-changed for whichever
         // save path ran next.
-        bool willHaveComposition = openComposition.Count > 0 || request.Lines is { Count: > 0 };
+        return await SwitchToComponentsAsync(
+            product.Id,
+            openComposition,
+            openFigure,
+            request.Lines,
+            today,
+            now,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Withdraws the figure and, when a composition is supplied, replaces the open one. Every input is
+    /// validated before the first mutation, so a rejected request leaves the product with the basis it
+    /// had rather than with none.
+    /// </summary>
+    private async Task<SetProductCostBasisResponse> SwitchToComponentsAsync(
+        Guid productId,
+        IReadOnlyList<BomLine> openComposition,
+        ProductDirectCost? openFigure,
+        List<SetProductCostBasisItem>? lines,
+        DateOnly today,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        bool willHaveComposition = openComposition.Count > 0 || lines is { Count: > 0 };
 
         if (!willHaveComposition)
         {
             throw new AppException(CatalogErrorCodes.ProductCostBasisBomRequired);
+        }
+
+        if (lines is { Count: > 0 })
+        {
+            await ValidateCompositionAsync(lines, cancellationToken);
         }
 
         if (openFigure != null)
@@ -152,16 +181,16 @@ public class SetProductCostBasisCommandHandler
             openFigure.UpdatedAt = now;
         }
 
-        if (request.Lines is { Count: > 0 })
+        if (lines is { Count: > 0 })
         {
-            await ReplaceCompositionAsync(product.Id, request.Lines, today, now, cancellationToken);
+            await WriteCompositionAsync(productId, lines, today, now, cancellationToken);
         }
 
         await _bomLineRepository.SaveChangesAsync(cancellationToken);
 
         return new SetProductCostBasisResponse
         {
-            ProductId = product.Id,
+            ProductId = productId,
             Basis = CostBasis.Components,
             DirectCostId = null,
             ValidFrom = today,
@@ -202,11 +231,8 @@ public class SetProductCostBasisCommandHandler
         return cost.Id;
     }
 
-    private async Task ReplaceCompositionAsync(
-        Guid productId,
+    private async Task ValidateCompositionAsync(
         List<SetProductCostBasisItem> items,
-        DateOnly today,
-        DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         if (items.Any(item => item.Quantity <= 0m))
@@ -221,12 +247,29 @@ public class SetProductCostBasisCommandHandler
 
         foreach (SetProductCostBasisItem item in items)
         {
-            if (await _componentRepository.GetByIdAsync(item.ComponentId, cancellationToken) == null)
+            Component? component = await _componentRepository.GetByIdAsync(item.ComponentId, cancellationToken);
+
+            if (component == null)
             {
                 throw new AppException(CatalogErrorCodes.BomComponentNotFound);
             }
-        }
 
+            // Switching back to the composition writes the same lines the BOM endpoints write, so it
+            // rejects an archived component for the same reason they do.
+            if (!component.IsActive)
+            {
+                throw new AppException(CatalogErrorCodes.BomComponentArchived);
+            }
+        }
+    }
+
+    private async Task WriteCompositionAsync(
+        Guid productId,
+        List<SetProductCostBasisItem> items,
+        DateOnly today,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
         // Mirrors UpsertProductBomCommandHandler. Closing twice is harmless: an already closed row
         // is not returned by GetOpenByProductIdAsync.
         IReadOnlyList<BomLine> open = await _bomLineRepository.GetOpenByProductIdAsync(productId, cancellationToken);

@@ -71,6 +71,22 @@ public class ComponentCommandHandlerTests
         return component;
     }
 
+    private DeleteComponentCommandHandler BuildDeleteHandler(IReadOnlyList<ComponentUsage>? usage = null)
+    {
+        // Configured once and only here: a second Setup inside a test body would be silently
+        // overridden, because Moq honours the last matching configuration.
+        _bomLineRepoMock
+            .Setup(r => r.GetOpenUsageByComponentIdAsync(
+                It.IsAny<Guid>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(usage ?? Array.Empty<ComponentUsage>());
+
+        return new DeleteComponentCommandHandler(
+            _repoMock.Object,
+            _priceRepoMock.Object,
+            _bomLineRepoMock.Object);
+    }
+
     // ── Create ──────────────────────────────────────────────────────
 
     [Fact]
@@ -327,8 +343,7 @@ public class ComponentCommandHandlerTests
             .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
 
-        DeleteComponentCommandHandler handler =
-            new DeleteComponentCommandHandler(_repoMock.Object, _priceRepoMock.Object);
+        DeleteComponentCommandHandler handler = BuildDeleteHandler();
 
         // Act
         // Act
@@ -365,8 +380,7 @@ public class ComponentCommandHandlerTests
             .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
 
-        DeleteComponentCommandHandler handler =
-            new DeleteComponentCommandHandler(_repoMock.Object, _priceRepoMock.Object);
+        DeleteComponentCommandHandler handler = BuildDeleteHandler();
 
         // Act
         // Act
@@ -379,6 +393,107 @@ public class ComponentCommandHandlerTests
     }
 
     [Fact]
+    public async Task DeleteComponent_AlreadyArchived_CompletesWithoutUsageCheck()
+    {
+        // Arrange
+        Component existing = BuildComponent(withActivePrice: false, isActive: false);
+
+        _repoMock
+            .Setup(r => r.GetByIdAsync(existing.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existing);
+
+        _repoMock
+            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+
+        DeleteComponentCommandHandler handler = BuildDeleteHandler(new List<ComponentUsage>
+        {
+            new ComponentUsage(Guid.NewGuid(), "Шкатулка"),
+        });
+
+        // Act
+        await handler.Handle(
+                new DeleteComponentCommand { Id = existing.Id },
+                CancellationToken.None);
+
+        // Assert
+        existing.IsActive.Should().BeFalse();
+
+        // A repeat must stay idempotent: refusing it would trap a component whose composition was
+        // left behind before it was archived.
+        _bomLineRepoMock.Verify(
+            r => r.GetOpenUsageByComponentIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteComponent_ComponentInOpenComposition_RefusesDeletion()
+    {
+        // Arrange
+        Component existing = BuildComponent();
+        ComponentPrice activePrice = existing.Prices.First();
+
+        _repoMock
+            .Setup(r => r.GetByIdAsync(existing.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existing);
+
+        DeleteComponentCommandHandler handler = BuildDeleteHandler(new List<ComponentUsage>
+        {
+            new ComponentUsage(Guid.NewGuid(), "Шкатулка"),
+            new ComponentUsage(Guid.NewGuid(), "Пенал"),
+        });
+
+        // Act
+        Func<Task> act = () => handler.Handle(
+                new DeleteComponentCommand { Id = existing.Id },
+                CancellationToken.None);
+
+        // Assert
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(CatalogErrorCodes.ComponentInUse);
+        exception.Message.Should().Contain("«Шкатулка»").And.Contain("«Пенал»");
+
+        // Refused before any mutation: the component and its price stay usable.
+        existing.IsActive.Should().BeTrue();
+        activePrice.IsActive.Should().BeTrue();
+        _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _priceRepoMock.Verify(
+            p => p.GetActiveByComponentIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteComponent_ManyProductsUseComponent_SummarisesTheList()
+    {
+        // Arrange
+        Component existing = BuildComponent();
+
+        _repoMock
+            .Setup(r => r.GetByIdAsync(existing.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existing);
+
+        List<ComponentUsage> usage = Enumerable
+            .Range(1, 7)
+            .Select(index => new ComponentUsage(Guid.NewGuid(), $"Товар {index}"))
+            .ToList();
+
+        DeleteComponentCommandHandler handler = BuildDeleteHandler(usage);
+
+        // Act
+        Func<Task> act = () => handler.Handle(
+                new DeleteComponentCommand { Id = existing.Id },
+                CancellationToken.None);
+
+        // Assert
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(CatalogErrorCodes.ComponentInUse);
+
+        // Five names are enough to recognise the products; the count keeps the message honest.
+        exception.Message.Should().Contain("«Товар 1»").And.Contain("всего 7");
+        exception.Message.Should().NotContain("«Товар 6»");
+    }
+
+    [Fact]
     public async Task DeleteComponent_NotFound_ReturnsFalse()
     {
         // Arrange
@@ -386,8 +501,7 @@ public class ComponentCommandHandlerTests
             .Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Component?)null);
 
-        DeleteComponentCommandHandler handler =
-            new DeleteComponentCommandHandler(_repoMock.Object, _priceRepoMock.Object);
+        DeleteComponentCommandHandler handler = BuildDeleteHandler();
 
         // Act
         Func<Task> act = () => handler.Handle(
@@ -399,6 +513,9 @@ public class ComponentCommandHandlerTests
         exception.Code.Should().Be(CatalogErrorCodes.ComponentNotFound);
         _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         _priceRepoMock.Verify(p => p.GetActiveByComponentIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _bomLineRepoMock.Verify(
+            r => r.GetOpenUsageByComponentIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     // ── Restore ─────────────────────────────────────────────────────

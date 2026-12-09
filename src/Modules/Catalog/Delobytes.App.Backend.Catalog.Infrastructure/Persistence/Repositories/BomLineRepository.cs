@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
+using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Repositories;
@@ -85,6 +86,27 @@ public class BomLineRepository : IBomLineRepository
             .Select(b => b.ProductId)
             .Distinct()
             .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<ComponentUsage>> GetOpenUsageByComponentIdAsync(Guid componentId, CancellationToken ct)
+    {
+        // Open versions only: a version closed on an earlier date is history and must not keep the
+        // component in the catalog, while a future-dated version is open from today and will apply,
+        // so it does. A deleted product is excluded because it can no longer be edited, and its
+        // leftover composition would otherwise make the component undeletable forever.
+        List<ComponentUsage> usage = await _context.BomLines
+            .Where(b => b.ComponentId == componentId
+                && b.ValidTo == null
+                && b.Product.Status != ProductStatus.Deleted)
+            .Select(b => new ComponentUsage(b.ProductId, b.Product.Name))
+            .ToListAsync(ct);
+
+        // Deduplicated and ordered in memory: the set is one row per open version, and the refusal
+        // message has to read the same on every provider, hence the ordinal comparer.
+        return usage
+            .Distinct()
+            .OrderBy(entry => entry.ProductName, StringComparer.Ordinal)
+            .ToList();
     }
 
     public Task<int> SaveChangesAsync(CancellationToken ct)

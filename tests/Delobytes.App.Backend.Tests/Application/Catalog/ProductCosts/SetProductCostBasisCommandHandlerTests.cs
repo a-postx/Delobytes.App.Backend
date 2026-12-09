@@ -183,7 +183,7 @@ public class SetProductCostBasisCommandHandlerTests
 
         _componentRepositoryMock
             .Setup(repository => repository.GetByIdAsync(componentId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Component { Id = componentId, Name = "Ткань" });
+            .ReturnsAsync(new Component { Id = componentId, Name = "Ткань", IsActive = true });
 
         await _handler.Handle(
             new SetProductCostBasisCommand
@@ -258,7 +258,7 @@ public class SetProductCostBasisCommandHandlerTests
 
         _componentRepositoryMock
             .Setup(repository => repository.GetByIdAsync(componentId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Component { Id = componentId, Name = "Ткань" });
+            .ReturnsAsync(new Component { Id = componentId, Name = "Ткань", IsActive = true });
 
         BomLine? captured = null;
 
@@ -289,6 +289,57 @@ public class SetProductCostBasisCommandHandlerTests
         captured.ValidFrom.Should().Be(TenantToday);
 
         // Figure → composition is a genuine switch of the cost source.
+    }
+
+    [Fact]
+    public async Task Handle_SwitchToComponentsWithArchivedComponent_ThrowsAndLeavesFigureUntouched()
+    {
+        Guid productId = Guid.NewGuid();
+        Guid componentId = Guid.NewGuid();
+
+        ProductDirectCost existing = new ProductDirectCost
+        {
+            Id = Guid.NewGuid(),
+            ProductId = productId,
+            AmountPerUnit = 500m,
+            ValidFrom = TenantToday.AddDays(-3),
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        SetupProduct(productId);
+        SetupOpenComposition();
+        SetupOpenFigure(existing);
+
+        _componentRepositoryMock
+            .Setup(repository => repository.GetByIdAsync(componentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Component { Id = componentId, Name = "Архивный", IsActive = false });
+
+        Func<Task> action = () => _handler.Handle(
+            new SetProductCostBasisCommand
+            {
+                ProductId = productId,
+                Basis = CostBasis.Components,
+                Lines = new List<SetProductCostBasisItem>
+                {
+                    new SetProductCostBasisItem { ComponentId = componentId, Quantity = 1m },
+                },
+            },
+            CancellationToken.None);
+
+        ExceptionAssertions<AppException> exception =
+            await action.Should().ThrowAsync<AppException>();
+
+        exception.Which.Code.Should().Be(CatalogErrorCodes.BomComponentArchived);
+
+        // Rejected before any mutation: the figure is still in force and no line was written, so the
+        // product keeps a usable cost basis.
+        existing.ValidTo.Should().BeNull();
+        _bomLineRepositoryMock.Verify(
+            repository => repository.Add(It.IsAny<BomLine>()),
+            Times.Never);
+        _bomLineRepositoryMock.Verify(
+            repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     private void SetupProduct(Guid productId)

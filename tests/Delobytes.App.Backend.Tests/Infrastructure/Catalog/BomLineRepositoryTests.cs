@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
@@ -312,6 +313,48 @@ public class BomLineRepositoryTests
         productIds.Should().ContainSingle().Which.Should().Be(liveProductId);
     }
 
+    [Fact]
+    public async Task GetOpenUsageByComponentIdAsync_ReturnsOnlyProductsThatStillConsumeTheComponent()
+    {
+        Guid tenantId = Guid.NewGuid();
+        Guid componentId = Guid.NewGuid();
+        Guid openProductId = Guid.NewGuid();
+        Guid closedProductId = Guid.NewGuid();
+        Guid deletedProductId = Guid.NewGuid();
+        DbContextOptions<CatalogDbContext> options = BuildOptions();
+
+        Product deletedProduct = BuildProduct(deletedProductId, "Удалённый товар");
+        deletedProduct.TryCompleteDeletion(DateTimeOffset.UtcNow);
+
+        using (CatalogDbContext context = BuildContext(options, tenantId))
+        {
+            context.Components.Add(BuildComponent(componentId));
+            context.Products.AddRange(
+                BuildProduct(openProductId, "Шкатулка"),
+                BuildProduct(closedProductId, "Пенал"),
+                deletedProduct);
+            context.BomLines.AddRange(
+                BuildLine(openProductId, componentId, new DateOnly(2026, 1, 1), 1m, DateTimeOffset.UtcNow.AddDays(-2)),
+                BuildLine(closedProductId, componentId, new DateOnly(2026, 1, 1), 1m, DateTimeOffset.UtcNow.AddDays(-2), new DateOnly(2026, 2, 1)),
+                BuildLine(deletedProductId, componentId, new DateOnly(2026, 1, 1), 1m, DateTimeOffset.UtcNow.AddDays(-2)));
+            await context.SaveChangesAsync();
+        }
+
+        using CatalogDbContext readContext = BuildContext(options, tenantId);
+        BomLineRepository repository = new BomLineRepository(readContext);
+
+        IReadOnlyList<ComponentUsage> usage = await repository.GetOpenUsageByComponentIdAsync(
+            componentId,
+            CancellationToken.None);
+
+        // A closed version is history: it keeps producing cost for past dates but must not keep the
+        // component in the catalog. A deleted product cannot be edited, so its leftover composition
+        // must not block the deletion either.
+        ComponentUsage entry = usage.Should().ContainSingle().Subject;
+        entry.ProductId.Should().Be(openProductId);
+        entry.ProductName.Should().Be("Шкатулка");
+    }
+
     private static DbContextOptions<CatalogDbContext> BuildOptions()
     {
         return new DbContextOptionsBuilder<CatalogDbContext>()
@@ -353,6 +396,18 @@ public class BomLineRepositoryTests
     // constraint, which lets a fixture with a dangling ComponentId pass here while the
     // exact same data would be rejected by the real database. Every fixture therefore
     // creates the components it references.
+    private static Product BuildProduct(Guid id, string name)
+    {
+        return new Product
+        {
+            Id = id,
+            Code = "P-" + id.ToString("N")[..8],
+            Sku = "SKU-" + id.ToString("N")[..8],
+            Name = name,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+    }
+
     private static Component BuildComponent(Guid id)
     {
         return new Component

@@ -219,6 +219,13 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
                 throw new AppException(CatalogErrorCodes.BomComponentNotFound);
             }
 
+            // The draft is refused exactly like the save would refuse it, so the preview cannot price
+            // a composition the user is not allowed to store.
+            if (!component.IsActive)
+            {
+                throw new AppException(CatalogErrorCodes.BomComponentArchived);
+            }
+
             lines.Add(new CostCalculationLine(line.ComponentId, component, line.Quantity));
         }
 
