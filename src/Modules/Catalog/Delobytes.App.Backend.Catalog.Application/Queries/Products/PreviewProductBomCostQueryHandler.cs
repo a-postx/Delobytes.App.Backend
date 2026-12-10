@@ -1,6 +1,7 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
+using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Interfaces;
@@ -29,6 +30,14 @@ public class PreviewProductBomCostQuery : IRequest<PreviewProductBomCostResponse
     /// Null means today, which is the only case where the current clock is consulted.
     /// </summary>
     public DateOnly? AsOf { get; set; }
+
+    /// <summary>
+    /// Gets or sets the basis the client is pricing the draft against. Composition is the only value
+    /// that changes behaviour: the editor holds a draft composition after the user has switched to the
+    /// component basis but before the switch is saved, and pricing it needs the figure in force to be
+    /// disregarded. Null keeps the strict rule: a draft is refused while a figure is in force.
+    /// </summary>
+    public CostBasis? Basis { get; set; }
 }
 
 /// <summary>
@@ -156,10 +165,15 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
         // The draft describes a composition that is not the basis in force, so "было/стало" would
         // price something the product does not use and invite the user to save an edit that will
         // never apply. Rejected explicitly rather than answered with a misleading comparison.
+        //
+        // The one exception is a client that states the composition basis: after the user switches
+        // the basis in the editor, the switch is still a draft, and refusing to price the composition
+        // would leave the editor showing the figure's zeroed buckets until the switch is saved. The
+        // baseline stays the figure, so "было → стало" still answers the question the user is asking.
         ProductDirectCost? directCost = await _directCostRepository
             .GetEffectiveAtAsync(request.ProductId, asOf, cancellationToken);
 
-        if (directCost != null)
+        if (directCost != null && request.Basis != CostBasis.Components)
         {
             throw new AppException(CatalogErrorCodes.ProductCostBasisPreviewUnsupported);
         }

@@ -665,6 +665,101 @@ public class PreviewProductBomCostQueryHandlerTests
             Times.Never);
     }
 
+    [Fact]
+    public async Task Handle_DirectCostInForceButCompositionBasisRequested_PricesDraftAgainstTheFigure()
+    {
+        // Arrange
+        Guid productId = Guid.NewGuid();
+        DateOnly asOf = new DateOnly(2026, 3, 15);
+
+        Component material = BuildComponent("Ткань", ComponentCategory.Material);
+
+        // The user switched the basis to the composition but has not saved the switch yet, so the
+        // figure is still what the product is billed by. The draft must still be priced: otherwise
+        // the editor would show the figure's zeroed buckets until the switch is written.
+        CostBreakdown previewBreakdown = BuildBreakdown(productId, asOf, 260m, 0m, 0m, 0m, isComplete: true);
+        CostBreakdown figureBreakdown = BuildBreakdown(productId, asOf, 0m, 0m, 0m, 0m, isComplete: true, directCost: 900m);
+
+        SetupProductAndComponents(productId, asOf, new[] { material }, previewBreakdown, figureBreakdown);
+
+        _directCostRepositoryMock
+            .Setup(repository => repository.GetEffectiveAtAsync(productId, asOf, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProductDirectCost
+            {
+                Id = Guid.NewGuid(),
+                ProductId = productId,
+                AmountPerUnit = 900m,
+                ValidFrom = new DateOnly(2026, 1, 1),
+            });
+
+        PreviewProductBomCostQuery query = new PreviewProductBomCostQuery
+        {
+            ProductId = productId,
+            AsOf = asOf,
+            Basis = CostBasis.Components,
+            Lines = new List<PreviewProductBomCostLine>
+            {
+                new PreviewProductBomCostLine { ComponentId = material.Id, Quantity = 2m },
+            },
+        };
+
+        // Act
+        PreviewProductBomCostResponse response = await _handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        response.Preview.Should().NotBeNull();
+        response.Preview!.MaterialCost.Should().Be(260m);
+        response.Preview.Basis.Should().Be(CostBasis.Components);
+
+        // The baseline stays the figure: "было 900 одной цифрой → стало 260 по составу".
+        response.Baseline!.TotalCost.Should().Be(900m);
+        response.Delta!.TotalDelta.Should().Be(-640m);
+
+        _costCalculatorMock.Verify(
+            calculator => calculator.CalculateForLinesAsync(
+                productId,
+                asOf,
+                It.IsAny<IReadOnlyList<CostCalculationLine>>(),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_DirectCostInForceAndDirectCostBasisRequested_StillRejectsPreview()
+    {
+        // Arrange
+        Guid productId = Guid.NewGuid();
+        DateOnly asOf = new DateOnly(2026, 3, 15);
+
+        SetupProduct(productId);
+
+        _directCostRepositoryMock
+            .Setup(repository => repository.GetEffectiveAtAsync(productId, asOf, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProductDirectCost
+            {
+                Id = Guid.NewGuid(),
+                ProductId = productId,
+                AmountPerUnit = 900m,
+                ValidFrom = new DateOnly(2026, 1, 1),
+            });
+
+        PreviewProductBomCostQuery query = new PreviewProductBomCostQuery
+        {
+            ProductId = productId,
+            AsOf = asOf,
+            Basis = CostBasis.DirectCost,
+            Lines = new List<PreviewProductBomCostLine>(),
+        };
+
+        // Act
+        Func<Task> action = () => _handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        ExceptionAssertions<AppException> exception = await action.Should().ThrowAsync<AppException>();
+
+        exception.Which.Code.Should().Be(CatalogErrorCodes.ProductCostBasisPreviewUnsupported);
+    }
+
     private void SetupProductAndComponents(
         Guid productId,
         DateOnly asOf,
@@ -710,7 +805,8 @@ public class PreviewProductBomCostQueryHandlerTests
         decimal logisticsCost,
         decimal packagingCost,
         decimal laborCost,
-        bool isComplete)
+        bool isComplete,
+        decimal? directCost = null)
     {
         IReadOnlyList<CostWarning> warnings = isComplete
             ? new List<CostWarning>()
@@ -719,6 +815,10 @@ public class PreviewProductBomCostQueryHandlerTests
                 new CostWarning(CostWarningType.MissingComponentPrice, "Нет цены на компонент.", Guid.NewGuid()),
             };
 
+        // In the single-figure basis the buckets stay zero and the figure is the total, exactly as
+        // ProductCostCalculator builds it.
+        decimal totalCost = directCost ?? materialCost + logisticsCost + packagingCost + laborCost;
+
         return new CostBreakdown(
             ProductId: productId,
             AsOfDate: asOf,
@@ -726,8 +826,10 @@ public class PreviewProductBomCostQueryHandlerTests
             LogisticsCost: logisticsCost,
             PackagingCost: packagingCost,
             LaborCost: laborCost,
-            TotalCost: materialCost + logisticsCost + packagingCost + laborCost,
+            TotalCost: totalCost,
             Lines: new List<CostLine>(),
-            Warnings: warnings);
+            Warnings: warnings,
+            Basis: directCost is null ? CostBasis.Components : CostBasis.DirectCost,
+            DirectCost: directCost ?? 0m);
     }
 }

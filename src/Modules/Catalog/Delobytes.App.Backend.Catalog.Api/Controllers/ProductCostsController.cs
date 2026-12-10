@@ -67,6 +67,7 @@ public class ProductCostsController : ControllerBase
                 ProductId = productId,
                 Lines = request.Lines,
                 AsOf = request.AsOf,
+                Basis = request.Basis,
             },
             cancellationToken);
 
@@ -199,4 +200,11 @@ public class PreviewProductBomCostRequest
 
     /// <summary>Gets or sets the optional date in yyyy-MM-dd format; defaults to today.</summary>
     public DateOnly? AsOf { get; set; }
+
+    /// <summary>
+    /// Gets or sets the basis the draft is priced against. Pass <c>Components</c> when the editor is
+    /// switching the product from the single figure to the composition: the switch is still unsaved,
+    /// so the figure is still in force, and without this the draft would be refused.
+    /// </summary>
+    public CostBasis? Basis { get; set; }
 }
