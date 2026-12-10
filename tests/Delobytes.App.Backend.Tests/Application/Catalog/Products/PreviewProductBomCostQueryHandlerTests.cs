@@ -30,6 +30,7 @@ public class PreviewProductBomCostQueryHandlerTests
     private readonly Mock<IProductRepository> _productRepositoryMock;
     private readonly Mock<IComponentRepository> _componentRepositoryMock;
     private readonly Mock<IProductDirectCostRepository> _directCostRepositoryMock;
+    private readonly Mock<IBomLineRepository> _bomLineRepositoryMock;
     private readonly Mock<ICostCalculator> _costCalculatorMock;
     private readonly Mock<ITenantContext> _tenantContextMock;
     private readonly Mock<ITenantTimeService> _tenantTimeServiceMock;
@@ -40,6 +41,7 @@ public class PreviewProductBomCostQueryHandlerTests
         _productRepositoryMock = new Mock<IProductRepository>();
         _componentRepositoryMock = new Mock<IComponentRepository>();
         _directCostRepositoryMock = new Mock<IProductDirectCostRepository>();
+        _bomLineRepositoryMock = new Mock<IBomLineRepository>();
         _costCalculatorMock = new Mock<ICostCalculator>();
         _tenantContextMock = TenantTimeTestDoubles.TenantContext(TenantId);
         _tenantTimeServiceMock = TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday);
@@ -48,6 +50,7 @@ public class PreviewProductBomCostQueryHandlerTests
             _productRepositoryMock.Object,
             _componentRepositoryMock.Object,
             _directCostRepositoryMock.Object,
+            _bomLineRepositoryMock.Object,
             _costCalculatorMock.Object,
             _tenantContextMock.Object,
             _tenantTimeServiceMock.Object);
@@ -666,7 +669,7 @@ public class PreviewProductBomCostQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_DirectCostInForceButCompositionBasisRequested_PricesDraftAgainstTheFigure()
+    public async Task Handle_DirectCostInForceButCompositionBasisRequested_PricesDraftAgainstTheComposition()
     {
         // Arrange
         Guid productId = Guid.NewGuid();
@@ -676,11 +679,28 @@ public class PreviewProductBomCostQueryHandlerTests
 
         // The user switched the basis to the composition but has not saved the switch yet, so the
         // figure is still what the product is billed by. The draft must still be priced: otherwise
-        // the editor would show the figure's zeroed buckets until the switch is written.
+        // the editor would refuse every keystroke until the switch is written.
         CostBreakdown previewBreakdown = BuildBreakdown(productId, asOf, 260m, 0m, 0m, 0m, isComplete: true);
-        CostBreakdown figureBreakdown = BuildBreakdown(productId, asOf, 0m, 0m, 0m, 0m, isComplete: true, directCost: 900m);
 
-        SetupProductAndComponents(productId, asOf, new[] { material }, previewBreakdown, figureBreakdown);
+        // The composition was closed on the switch date, so the baseline is labour alone: the figure
+        // must not leak into "было", otherwise the total would add the old 900 to the new lines.
+        CostBreakdown compositionBaseline = BuildBreakdown(productId, asOf, 0m, 0m, 0m, 40m, isComplete: false);
+
+        SetupProductAndComponents(productId, asOf, new[] { material }, previewBreakdown, compositionBaseline);
+
+        // The handler prices the stored composition with an empty line list, so that call returns the
+        // labour-only baseline instead of the draft breakdown.
+        _costCalculatorMock
+            .Setup(calculator => calculator.CalculateForLinesAsync(
+                productId,
+                asOf,
+                It.Is<IReadOnlyList<CostCalculationLine>>(lines => lines.Count == 0),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(compositionBaseline);
+
+        _bomLineRepositoryMock
+            .Setup(repository => repository.GetEffectiveAtAsync(productId, asOf, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<BomLine>());
 
         _directCostRepositoryMock
             .Setup(repository => repository.GetEffectiveAtAsync(productId, asOf, It.IsAny<CancellationToken>()))
@@ -711,17 +731,13 @@ public class PreviewProductBomCostQueryHandlerTests
         response.Preview!.MaterialCost.Should().Be(260m);
         response.Preview.Basis.Should().Be(CostBasis.Components);
 
-        // The baseline stays the figure: "было 900 одной цифрой → стало 260 по составу".
-        response.Baseline!.TotalCost.Should().Be(900m);
-        response.Delta!.TotalDelta.Should().Be(-640m);
+        response.Baseline!.TotalCost.Should().Be(40m);
+        response.Delta!.TotalDelta.Should().Be(220m);
 
+        // The figure is not read as the baseline at all.
         _costCalculatorMock.Verify(
-            calculator => calculator.CalculateForLinesAsync(
-                productId,
-                asOf,
-                It.IsAny<IReadOnlyList<CostCalculationLine>>(),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
+            calculator => calculator.CalculateAsync(productId, asOf, It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]

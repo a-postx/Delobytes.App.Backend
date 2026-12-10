@@ -123,6 +123,7 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
     private readonly IProductRepository _productRepository;
     private readonly IComponentRepository _componentRepository;
     private readonly IProductDirectCostRepository _directCostRepository;
+    private readonly IBomLineRepository _bomLineRepository;
     private readonly ICostCalculator _costCalculator;
     private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
@@ -131,6 +132,7 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
         IProductRepository productRepository,
         IComponentRepository componentRepository,
         IProductDirectCostRepository directCostRepository,
+        IBomLineRepository bomLineRepository,
         ICostCalculator costCalculator,
         ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
@@ -138,6 +140,7 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
         _productRepository = productRepository;
         _componentRepository = componentRepository;
         _directCostRepository = directCostRepository;
+        _bomLineRepository = bomLineRepository;
         _costCalculator = costCalculator;
         _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
@@ -200,10 +203,9 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
 
         // The baseline is priced in the same request, against the same date, so "было" and "стало"
         // always describe one consistent picture even if someone else saves the composition meanwhile.
-        CostBreakdown baselineBreakdown = await _costCalculator.CalculateAsync(
-            request.ProductId,
-            asOf,
-            cancellationToken);
+        CostBreakdown baselineBreakdown = directCost != null
+            ? await CalculateCompositionBaselineAsync(request.ProductId, asOf, cancellationToken)
+            : await _costCalculator.CalculateAsync(request.ProductId, asOf, cancellationToken);
 
         return new PreviewProductBomCostResponse
         {
@@ -211,6 +213,32 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
             Baseline = MapBaseline(baselineBreakdown),
             Delta = MapDelta(previewBreakdown, baselineBreakdown),
         };
+    }
+
+    /// <summary>
+    /// Prices the composition the product had on the date, ignoring the figure in force. Used only when
+    /// the client is switching to the component basis: taking the figure as the baseline would show
+    /// "229 + entered lines" in the total, which is a sum of two different bases.
+    /// </summary>
+    private async Task<CostBreakdown> CalculateCompositionBaselineAsync(
+        Guid productId,
+        DateOnly asOf,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<BomLine> storedLines = await _bomLineRepository
+            .GetEffectiveAtAsync(productId, asOf, cancellationToken);
+
+        List<CostCalculationLine> baselineLines = storedLines
+            .Select(line => new CostCalculationLine(line.ComponentId, line.Component, line.Quantity))
+            .ToList();
+
+        // An empty composition is the normal state right after the switch: the lines were closed on
+        // the switch date, so the baseline is labour alone, with no material amounts to add to.
+        return await _costCalculator.CalculateForLinesAsync(
+            productId,
+            asOf,
+            baselineLines,
+            cancellationToken);
     }
 
     /// <summary>
