@@ -21,10 +21,11 @@ public class BomLineRepository : IBomLineRepository
 
     public async Task<IReadOnlyList<BomLine>> GetOpenByProductIdAsync(Guid productId, CancellationToken ct)
     {
+        // The component is included for its name, unit and category; its prices are not, because the
+        // composition editor renders no price and the calculation reads effective prices separately.
         return await _context.BomLines
             .Where(b => b.ProductId == productId && b.ValidTo == null)
             .Include(b => b.Component)
-            .ThenInclude(c => c.Prices.Where(p => p.IsActive))
             .OrderBy(b => b.Component.Name)
             .ToListAsync(ct);
     }

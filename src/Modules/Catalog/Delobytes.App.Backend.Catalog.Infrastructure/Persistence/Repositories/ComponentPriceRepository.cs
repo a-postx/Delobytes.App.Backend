@@ -44,6 +44,38 @@ public class ComponentPriceRepository : IComponentPriceRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<IReadOnlyDictionary<Guid, ComponentPrice>> GetEffectiveAtAsync(
+        IReadOnlyCollection<Guid> componentIds,
+        DateOnly asOf,
+        CancellationToken ct)
+    {
+        if (componentIds.Count == 0)
+        {
+            return new Dictionary<Guid, ComponentPrice>();
+        }
+
+        // One bounded read for the whole composition. The supplier is not joined: pricing uses the
+        // unit price and the priced quantity only, and the cost calculation reads this on every
+        // keystroke of the composition editor.
+        List<Guid> ids = componentIds.Distinct().ToList();
+
+        List<ComponentPrice> candidates = await _context.ComponentPrices
+            .AsNoTracking()
+            .Where(p => ids.Contains(p.ComponentId) && p.ValidFrom <= asOf)
+            .ToListAsync(ct);
+
+        // The same tie-break as the single lookup: the newest ValidFrom wins, and CreatedAt breaks
+        // a tie between two versions that start on one day.
+        return candidates
+            .GroupBy(p => p.ComponentId)
+            .ToDictionary(
+                group => group.Key,
+                group => group
+                    .OrderByDescending(p => p.ValidFrom)
+                    .ThenByDescending(p => p.CreatedAt)
+                    .First());
+    }
+
     public void Add(ComponentPrice price)
     {
         _context.ComponentPrices.Add(price);

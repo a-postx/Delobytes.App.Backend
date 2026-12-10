@@ -151,6 +151,15 @@ public class ProductCostCalculator : ICostCalculator
 
         List<CostLine> lines = new List<CostLine>(bomLines.Count);
 
+        // One read for the whole composition instead of one per position: a composition of 25 lines
+        // priced the naive way costs 25 round trips per calculation, and the editor recalculates on
+        // every change and twice per preview.
+        IReadOnlyDictionary<Guid, ComponentPrice> pricesByComponent = await _componentPriceRepository
+            .GetEffectiveAtAsync(
+                bomLines.Select(line => line.ComponentId).Distinct().ToList(),
+                asOf,
+                ct);
+
         foreach (CostCalculationLine bomLine in bomLines)
         {
             Component component = bomLine.Component;
@@ -170,8 +179,7 @@ public class ProductCostCalculator : ICostCalculator
                     bomLine.ComponentId));
             }
 
-            ComponentPrice? componentPrice = await _componentPriceRepository
-                .GetEffectiveAtAsync(bomLine.ComponentId, asOf, ct);
+            pricesByComponent.TryGetValue(bomLine.ComponentId, out ComponentPrice? componentPrice);
 
             if (componentPrice == null)
             {

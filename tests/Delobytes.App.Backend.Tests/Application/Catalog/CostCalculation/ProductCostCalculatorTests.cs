@@ -222,13 +222,8 @@ public class ProductCostCalculatorTests
 
         // The repository contract resolves the version effective on the requested date; the current
         // price of 300 must not leak into a January calculation.
-        _componentPriceRepositoryMock
-            .Setup(repository => repository.GetEffectiveAtAsync(material.Id, asOf, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ComponentPrice { ComponentId = material.Id, PricePerUnit = 100m, ValidFrom = asOf });
-
-        _componentPriceRepositoryMock
-            .Setup(repository => repository.GetEffectiveAtAsync(material.Id, laterDate, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ComponentPrice { ComponentId = material.Id, PricePerUnit = 300m, ValidFrom = laterDate });
+        SetupPrice(asOf, new ComponentPrice { ComponentId = material.Id, PricePerUnit = 100m, ValidFrom = asOf });
+        SetupPrice(laterDate, new ComponentPrice { ComponentId = material.Id, PricePerUnit = 300m, ValidFrom = laterDate });
 
         SetupLabor(productId, asOf, dailyWage: 1000m, assemblyRatePerDay: 10);
 
@@ -439,16 +434,14 @@ public class ProductCostCalculatorTests
         SetupBom(productId, asOf, new[] { CreateBomLine(productId, candles, 12m) });
 
         // 150 pieces bought for 100: one piece costs 100 / 150, and 12 pieces cost 8.
-        _componentPriceRepositoryMock
-            .Setup(repository => repository.GetEffectiveAtAsync(candles.Id, asOf, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ComponentPrice
-            {
-                ComponentId = candles.Id,
-                PricePerUnit = 100m,
-                Quantity = 150m,
-                ValidFrom = new DateOnly(2026, 1, 1),
-                IsActive = true,
-            });
+        SetupPrice(asOf, new ComponentPrice
+        {
+            ComponentId = candles.Id,
+            PricePerUnit = 100m,
+            Quantity = 150m,
+            ValidFrom = new DateOnly(2026, 1, 1),
+            IsActive = true,
+        });
 
         SetupLabor(productId, asOf, dailyWage: 0m, assemblyRatePerDay: 1);
 
@@ -478,18 +471,30 @@ public class ProductCostCalculatorTests
             CreateBomLine(productId, healthy, 1m),
         });
 
-        _componentPriceRepositoryMock
-            .Setup(repository => repository.GetEffectiveAtAsync(broken.Id, asOf, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new ComponentPrice
+        SetupPricesAt(asOf, new Dictionary<Guid, ComponentPrice>
+        {
             {
-                ComponentId = broken.Id,
-                PricePerUnit = 100m,
-                Quantity = 0m,
-                ValidFrom = new DateOnly(2026, 1, 1),
-                IsActive = true,
-            });
-
-        SetupPrices(asOf, new Dictionary<Guid, decimal> { { healthy.Id, 10m } });
+                broken.Id,
+                new ComponentPrice
+                {
+                    ComponentId = broken.Id,
+                    PricePerUnit = 100m,
+                    Quantity = 0m,
+                    ValidFrom = new DateOnly(2026, 1, 1),
+                    IsActive = true,
+                }
+            },
+            {
+                healthy.Id,
+                new ComponentPrice
+                {
+                    ComponentId = healthy.Id,
+                    PricePerUnit = 10m,
+                    ValidFrom = new DateOnly(2026, 1, 1),
+                    IsActive = true,
+                }
+            },
+        });
         SetupLabor(productId, asOf, dailyWage: 0m, assemblyRatePerDay: 1);
 
         CostBreakdown breakdown = await _calculator.CalculateAsync(productId, asOf, CancellationToken.None);
@@ -607,20 +612,42 @@ public class ProductCostCalculatorTests
             .ReturnsAsync(lines);
     }
 
+    /// <summary>
+    /// Stubs the effective prices of a composition. The calculator resolves the whole composition
+    /// with one repository call, so the stub answers that call with every price of the date at once.
+    /// </summary>
     private void SetupPrices(DateOnly asOf, IReadOnlyDictionary<Guid, decimal> pricesByComponentId)
     {
-        foreach (KeyValuePair<Guid, decimal> pair in pricesByComponentId)
-        {
-            _componentPriceRepositoryMock
-                .Setup(repository => repository.GetEffectiveAtAsync(pair.Key, asOf, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new ComponentPrice
-                {
-                    ComponentId = pair.Key,
-                    PricePerUnit = pair.Value,
-                    ValidFrom = new DateOnly(2026, 1, 1),
-                    IsActive = true,
-                });
-        }
+        Dictionary<Guid, ComponentPrice> prices = pricesByComponentId.ToDictionary(
+            pair => pair.Key,
+            pair => new ComponentPrice
+            {
+                ComponentId = pair.Key,
+                PricePerUnit = pair.Value,
+                ValidFrom = new DateOnly(2026, 1, 1),
+                IsActive = true,
+            });
+
+        SetupPricesAt(asOf, prices);
+    }
+
+    /// <summary>
+    /// Stubs one price version for every batch read of the given date. Extra entries are harmless:
+    /// the calculator looks up only the components its composition contains.
+    /// </summary>
+    private void SetupPrice(DateOnly asOf, ComponentPrice price)
+    {
+        SetupPricesAt(asOf, new Dictionary<Guid, ComponentPrice> { { price.ComponentId, price } });
+    }
+
+    private void SetupPricesAt(DateOnly asOf, IReadOnlyDictionary<Guid, ComponentPrice> prices)
+    {
+        _componentPriceRepositoryMock
+            .Setup(repository => repository.GetEffectiveAtAsync(
+                It.IsAny<IReadOnlyCollection<Guid>>(),
+                asOf,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(prices);
     }
 
     /// <summary>
