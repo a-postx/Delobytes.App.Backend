@@ -437,8 +437,8 @@ public class PreviewProductBomCostQueryHandlerTests
         Guid productId = Guid.NewGuid();
 
         _productRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Product?)null);
+            .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
 
         PreviewProductBomCostQuery query = new PreviewProductBomCostQuery
         {
@@ -614,16 +614,9 @@ public class PreviewProductBomCostQueryHandlerTests
 
     private void SetupProduct(Guid productId)
     {
-        Product product = new Product
-        {
-            Id = productId,
-            Sku = "TEST-001",
-            Name = "Test Product",
-        };
-
         _productRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(product);
+            .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
     }
 
     [Fact]

@@ -20,21 +20,68 @@ public class ProductRepository : IProductRepository
 
     public Task<Product?> GetByIdAsync(Guid id, CancellationToken ct)
     {
-        return _context.Products
-            .Include(p => p.Barcodes)
-            .Include(p => p.PackingUnits)
-            .Include(p => p.Photos)
-            .Include(p => p.ChannelProducts).ThenInclude(cp => cp.Channel)
-            .Include(p => p.ChannelProducts).ThenInclude(cp => cp.Barcodes)
-            .Include(p => p.ChannelProducts).ThenInclude(cp => cp.Photos)
+        // Tracked on purpose: command handlers mutate the product and its collections and rely on
+        // SaveChanges to persist them. AsSplitQuery is what keeps the six collections from being
+        // multiplied into one cartesian row set: barcodes x packing units x photos x channel links
+        // is exactly the shape that made this read expensive.
+        return WithCardGraph(_context.Products.AsSplitQuery())
             .FirstOrDefaultAsync(p => p.Id == id, ct);
+    }
+
+    public Task<Product?> GetReadOnlyByIdAsync(Guid id, CancellationToken ct)
+    {
+        // The card is the widest read of the module and none of its callers writes back, so the
+        // graph stays out of the change tracker instead of being materialised only to be discarded.
+        return WithCardGraph(_context.Products.AsNoTracking().AsSplitQuery())
+            .FirstOrDefaultAsync(p => p.Id == id, ct);
+    }
+
+    public Task<bool> ExistsAsync(Guid id, CancellationToken ct)
+    {
+        return _context.Products.AnyAsync(p => p.Id == id, ct);
+    }
+
+    public Task<ProductDeletionState?> GetDeletionStateAsync(Guid id, CancellationToken ct)
+    {
+        // A projection rather than the card: the deletion status is polled while a product waits for
+        // the Sales-side orders check, and the poll only needs these three columns.
+        return _context.Products
+            .AsNoTracking()
+            .Where(p => p.Id == id)
+            .Select(p => new ProductDeletionState
+            {
+                ProductId = p.Id,
+                Status = p.Status,
+                DeletionRequestedAt = p.DeletionRequestedAt,
+                DeletedAt = p.DeletedAt,
+            })
+            .FirstOrDefaultAsync(ct);
     }
 
     public Task<Product?> GetWithChannelProductsByIdAsync(Guid id, CancellationToken ct)
     {
+        // Two collections on one query multiply their rows together; a split query reads each of
+        // them with its own statement.
         return _context.Products
             .Include(p => p.ChannelProducts)
             .Include(p => p.Photos)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(p => p.Id == id, ct);
+    }
+
+    public Task<Product?> GetWithChannelLinkDetailsAsync(Guid id, CancellationToken ct)
+    {
+        // Only what the channels tab renders: the channel of each link, the barcodes and photos the
+        // channel reported, and the packing units the link's dimensions are resolved from. The
+        // product's own gallery and canonical barcodes stay out — the tab does not show them, and
+        // joining them would double the graph for a read that is opened on demand.
+        return _context.Products
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(p => p.PackingUnits)
+            .Include(p => p.ChannelProducts).ThenInclude(cp => cp.Channel)
+            .Include(p => p.ChannelProducts).ThenInclude(cp => cp.Barcodes)
+            .Include(p => p.ChannelProducts).ThenInclude(cp => cp.Photos)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
@@ -111,6 +158,21 @@ public class ProductRepository : IProductRepository
         // Concurrency and unique-constraint violations surface as 409 with a domain code,
         // not as a raw DbUpdateException that middleware can only render as 500.
         return await _context.SaveChangesWithConflictTranslationAsync(ct);
+    }
+
+    /// <summary>
+    /// The include chain of one product card, shared by the tracked and the read-only overloads so
+    /// the two can never drift into loading different graphs. The channel link is loaded up to its
+    /// channel only: the barcodes and photos of the card are read by
+    /// <see cref="GetWithChannelLinkDetailsAsync"/> when the channels tab opens.
+    /// </summary>
+    private static IQueryable<Product> WithCardGraph(IQueryable<Product> query)
+    {
+        return query
+            .Include(p => p.Barcodes)
+            .Include(p => p.PackingUnits)
+            .Include(p => p.Photos)
+            .Include(p => p.ChannelProducts).ThenInclude(cp => cp.Channel);
     }
 
     private IQueryable<Product> BuildListQuery(ProductStatus? status, string? search, bool includeWorkRateCoverage = false)

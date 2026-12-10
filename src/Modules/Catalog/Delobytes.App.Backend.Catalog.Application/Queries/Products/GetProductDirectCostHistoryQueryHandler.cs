@@ -63,9 +63,9 @@ public class GetProductDirectCostHistoryQueryHandler
         GetProductDirectCostHistoryQuery request,
         CancellationToken cancellationToken)
     {
-        Product? product = await _productRepository.GetByIdAsync(request.ProductId, cancellationToken);
+        bool productExists = await _productRepository.ExistsAsync(request.ProductId, cancellationToken);
 
-        if (product == null)
+        if (!productExists)
         {
             throw new AppException(CatalogErrorCodes.ProductNotFound);
         }

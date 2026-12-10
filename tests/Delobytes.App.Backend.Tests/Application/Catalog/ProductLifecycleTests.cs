@@ -701,8 +701,8 @@ public class ProductLifecycleTests
 
         Mock<IProductRepository> repositoryMock = new Mock<IProductRepository>();
         repositoryMock
-            .Setup(r => r.GetByIdAsync(product.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(product);
+            .Setup(r => r.GetDeletionStateAsync(product.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ToDeletionState(product));
 
         GetProductDeletionStatusQueryHandler handler = new GetProductDeletionStatusQueryHandler(repositoryMock.Object);
 
@@ -716,6 +716,10 @@ public class ProductLifecycleTests
         response.StatusMessage.Should().Be("Deletion in progress, checking for orders...");
         response.DeletionRequestedAt.Should().Be(product.DeletionRequestedAt);
         response.DeletedAt.Should().BeNull();
+
+        repositoryMock.Verify(
+            r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]
@@ -726,8 +730,8 @@ public class ProductLifecycleTests
 
         Mock<IProductRepository> repositoryMock = new Mock<IProductRepository>();
         repositoryMock
-            .Setup(r => r.GetByIdAsync(product.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(product);
+            .Setup(r => r.GetDeletionStateAsync(product.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ToDeletionState(product));
 
         GetProductDeletionStatusQueryHandler handler = new GetProductDeletionStatusQueryHandler(repositoryMock.Object);
 
@@ -749,8 +753,8 @@ public class ProductLifecycleTests
 
         Mock<IProductRepository> repositoryMock = new Mock<IProductRepository>();
         repositoryMock
-            .Setup(r => r.GetByIdAsync(product.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(product);
+            .Setup(r => r.GetDeletionStateAsync(product.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ToDeletionState(product));
 
         GetProductDeletionStatusQueryHandler handler = new GetProductDeletionStatusQueryHandler(repositoryMock.Object);
 
@@ -770,8 +774,8 @@ public class ProductLifecycleTests
         // Arrange
         Mock<IProductRepository> repositoryMock = new Mock<IProductRepository>();
         repositoryMock
-            .Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Product?)null);
+            .Setup(r => r.GetDeletionStateAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((ProductDeletionState?)null);
 
         GetProductDeletionStatusQueryHandler handler = new GetProductDeletionStatusQueryHandler(repositoryMock.Object);
 
@@ -918,6 +922,21 @@ public class ProductLifecycleTests
     }
 
     // ------------------------------------------------------------------------- builders
+
+    /// <summary>
+    /// Projects the card the test built into the lifecycle row the repository now returns to the
+    /// deletion status handler, so the assertions keep comparing against the same product.
+    /// </summary>
+    private static ProductDeletionState ToDeletionState(Product product)
+    {
+        return new ProductDeletionState
+        {
+            ProductId = product.Id,
+            Status = product.Status,
+            DeletionRequestedAt = product.DeletionRequestedAt,
+            DeletedAt = product.DeletedAt,
+        };
+    }
 
     private static Product BuildProduct(
         ProductStatus status,

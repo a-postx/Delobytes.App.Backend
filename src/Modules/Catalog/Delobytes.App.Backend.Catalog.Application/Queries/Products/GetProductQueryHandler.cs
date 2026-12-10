@@ -67,7 +67,7 @@ public class GetProductQueryHandler : IRequestHandler<GetProductQuery, GetProduc
 
     public async Task<GetProductResponse> Handle(GetProductQuery request, CancellationToken cancellationToken)
     {
-        Product? product = await _repository.GetByIdAsync(request.Id, cancellationToken);
+        Product? product = await _repository.GetReadOnlyByIdAsync(request.Id, cancellationToken);
 
         if (product == null)
         {
@@ -113,40 +113,28 @@ public class GetProductQueryHandler : IRequestHandler<GetProductQuery, GetProduc
                     Height = ph.Height
                 })
                 .ToList(),
+            // The identity of each link and the channel it points at. The channel-owned media
+            // (barcodes, photos, dimensions) is not part of the card: the channels tab reads it
+            // from GET products/{id}/channel-links when the user opens that tab, so a card open
+            // does not pay for content nobody has asked to see yet.
+            //
+            // A null collection here therefore means "not loaded", not "the channel reported
+            // none" — the same convention the product list already uses for these fields.
             ChannelLinks = product.ChannelProducts
-                .Select(cp => new ProductChannelLinkDto
-                {
-                    ChannelId = cp.ChannelId,
-                    ChannelName = cp.Channel.Name,
-                    ChannelCode = cp.Channel.Code,
-                    ExternalProductId = cp.ExternalProductId,
-                    ExternalSku = cp.ExternalSku,
-                    Name = cp.Name,
-                    Description = cp.Description,
-                    PackingUnit = ToPackingUnitDto(PackingUnitResolver.ResolveForChannel(product, cp.ChannelId)),
-                    Barcodes = cp.Barcodes
-                        .OrderBy(b => b.Value)
-                        .Select(b => new ChannelProductBarcodeDto
-                        {
-                            Value = b.Value,
-                            Type = b.Type,
-                        })
-                        .ToList(),
-                    Photos = cp.Photos
-                        .Where(ph => ph.Status == ProductPhotoStatus.Uploaded)
-                        .OrderBy(ph => ph.DisplayOrder)
-                        .ThenBy(ph => ph.SizeVariant == "thumbnail" ? 0 : 1)
-                        .Select(ph => new ProductChannelPhotoDto
-                        {
-                            DisplayOrder = ph.DisplayOrder,
-                            SizeVariant = ph.SizeVariant,
-                            Url = _photoService.GetPublicUrl(ph.StorageKey),
-                        })
-                        .ToList(),
-                    LastSyncedAt = cp.LastSyncedAt,
-                    IsActive = cp.IsActive,
-                })
-                .ToList(),
+                    .Select(cp => new ProductChannelLinkDto
+                    {
+                        ChannelId = cp.ChannelId,
+                        ChannelName = cp.Channel.Name,
+                        ChannelCode = cp.Channel.Code,
+                        ExternalProductId = cp.ExternalProductId,
+                        ExternalSku = cp.ExternalSku,
+                        IsActive = cp.IsActive,
+                        LastSyncedAt = cp.LastSyncedAt,
+                        PackingUnit = null,
+                        Barcodes = null,
+                        Photos = null,
+                    })
+                    .ToList(),
         };
     }
 

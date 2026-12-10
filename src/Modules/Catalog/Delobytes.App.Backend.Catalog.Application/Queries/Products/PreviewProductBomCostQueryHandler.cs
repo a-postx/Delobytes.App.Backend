@@ -138,9 +138,12 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
         PreviewProductBomCostQuery request,
         CancellationToken cancellationToken)
     {
-        Product? product = await _productRepository.GetByIdAsync(request.ProductId, cancellationToken);
+        // Only the product's existence matters here: the draft is priced from the lines the client
+        // sent, and the baseline from its stored composition, so loading the card graph would add
+        // five joins to every debounced keystroke for a boolean.
+        bool productExists = await _productRepository.ExistsAsync(request.ProductId, cancellationToken);
 
-        if (product == null)
+        if (!productExists)
         {
             throw new AppException(CatalogErrorCodes.ProductNotFound);
         }

@@ -53,7 +53,7 @@ public class ProductChannelLinksTests
         });
 
         _repositoryMock
-            .Setup(r => r.GetByIdAsync(product.Id, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetReadOnlyByIdAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         GetProductQueryHandler handler = new GetProductQueryHandler(_repositoryMock.Object, _photoServiceMock.Object);
@@ -80,7 +80,7 @@ public class ProductChannelLinksTests
         Product product = BuildProduct();
 
         _repositoryMock
-            .Setup(r => r.GetByIdAsync(product.Id, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetReadOnlyByIdAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         GetProductQueryHandler handler = new GetProductQueryHandler(_repositoryMock.Object, _photoServiceMock.Object);
@@ -113,7 +113,7 @@ public class ProductChannelLinksTests
         });
 
         _repositoryMock
-            .Setup(r => r.GetByIdAsync(product.Id, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetReadOnlyByIdAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         GetProductQueryHandler handler = new GetProductQueryHandler(_repositoryMock.Object, _photoServiceMock.Object);

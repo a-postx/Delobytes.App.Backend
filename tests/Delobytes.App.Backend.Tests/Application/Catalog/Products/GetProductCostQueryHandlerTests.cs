@@ -3,7 +3,6 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
 using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
-using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
@@ -52,13 +51,6 @@ public class GetProductCostQueryHandlerTests
         Guid productId = Guid.NewGuid();
         DateOnly asOf = new DateOnly(2026, 3, 15);
 
-        Product product = new Product
-        {
-            Id = productId,
-            Sku = "TEST-001",
-            Name = "Test Product",
-        };
-
         CostBreakdown breakdown = new CostBreakdown(
             ProductId: productId,
             AsOfDate: asOf,
@@ -75,8 +67,8 @@ public class GetProductCostQueryHandlerTests
             Warnings: new List<CostWarning>());
 
         _productRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(product);
+            .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
         _costCalculatorMock
             .Setup(calculator => calculator.CalculateAsync(productId, asOf, It.IsAny<CancellationToken>()))
@@ -104,7 +96,7 @@ public class GetProductCostQueryHandlerTests
         response.Warnings.Should().BeEmpty();
 
         _productRepositoryMock.Verify(
-            repository => repository.GetByIdAsync(productId, It.IsAny<CancellationToken>()),
+            repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()),
             Times.Once);
 
         _costCalculatorMock.Verify(
@@ -120,8 +112,8 @@ public class GetProductCostQueryHandlerTests
         DateOnly asOf = new DateOnly(2026, 3, 15);
 
         _productRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Product?)null);
+            .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
 
         GetProductCostQuery query = new GetProductCostQuery
         {
@@ -148,13 +140,6 @@ public class GetProductCostQueryHandlerTests
         Guid productId = Guid.NewGuid();
         DateOnly today = TenantToday;
 
-        Product product = new Product
-        {
-            Id = productId,
-            Sku = "TEST-002",
-            Name = "Another Product",
-        };
-
         CostBreakdown breakdown = new CostBreakdown(
             ProductId: productId,
             AsOfDate: today,
@@ -167,8 +152,8 @@ public class GetProductCostQueryHandlerTests
             Warnings: new List<CostWarning>());
 
         _productRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(product);
+            .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
         _costCalculatorMock
             .Setup(calculator => calculator.CalculateAsync(productId, It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
@@ -199,13 +184,6 @@ public class GetProductCostQueryHandlerTests
         Guid componentId = Guid.NewGuid();
         DateOnly asOf = new DateOnly(2026, 3, 15);
 
-        Product product = new Product
-        {
-            Id = productId,
-            Sku = "TEST-003",
-            Name = "Product With Missing Price",
-        };
-
         CostWarning warning = new CostWarning(
             CostWarningType.MissingComponentPrice,
             "No price found for component",
@@ -227,8 +205,8 @@ public class GetProductCostQueryHandlerTests
             Warnings: new List<CostWarning> { warning });
 
         _productRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(product);
+            .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
         _costCalculatorMock
             .Setup(calculator => calculator.CalculateAsync(productId, asOf, It.IsAny<CancellationToken>()))
@@ -259,13 +237,6 @@ public class GetProductCostQueryHandlerTests
         Guid componentId = Guid.NewGuid();
         DateOnly asOf = new DateOnly(2026, 3, 15);
 
-        Product product = new Product
-        {
-            Id = productId,
-            Sku = "TEST-004",
-            Name = "Product For Line Mapping",
-        };
-
         CostLine line = new CostLine(
             ComponentId: componentId,
             ComponentName: "Коробка",
@@ -286,8 +257,8 @@ public class GetProductCostQueryHandlerTests
             Warnings: new List<CostWarning>());
 
         _productRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(productId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(product);
+            .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
         _costCalculatorMock
             .Setup(calculator => calculator.CalculateAsync(productId, asOf, It.IsAny<CancellationToken>()))

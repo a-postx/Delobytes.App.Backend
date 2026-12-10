@@ -27,10 +27,16 @@ public class ProductChannelLinkDto
     /// </summary>
     public string? ExternalSku { get; set; }
 
-    /// <summary>Product name as the channel reports it. Read-only.</summary>
+    /// <summary>
+    /// Product name as the channel reports it. Read-only. Populated by the channel-links query only:
+    /// the product card and the list identify a link without reproducing the channel's card text.
+    /// </summary>
     public string? Name { get; set; }
 
-    /// <summary>Product description as the channel reports it. Read-only.</summary>
+    /// <summary>
+    /// Product description as the channel reports it. Read-only. Populated by the channel-links
+    /// query only, for the same reason as <see cref="Name"/>.
+    /// </summary>
     public string? Description { get; set; }
 
     /// <summary>
@@ -38,10 +44,10 @@ public class ProductChannelLinkDto
     /// dimension set.
     /// </summary>
     /// <remarks>
-    /// Populated by the single-product query only. The product list leaves it <c>null</c> on
-    /// purpose: it does not render dimensions and loading every channel unit would add a fourth
-    /// collection include to every catalogue request. A <c>null</c> here therefore means
-    /// "not loaded", not "the channel reported nothing".
+    /// Populated by the channel-links query only. Neither the product card nor the product list
+    /// renders dimensions, so both leave it <c>null</c> instead of joining every channel unit on
+    /// every catalogue request. A <c>null</c> here therefore means "not loaded", not "the channel
+    /// reported nothing".
     /// </remarks>
     public PackingUnitDto? PackingUnit { get; set; }
 
@@ -49,10 +55,10 @@ public class ProductChannelLinkDto
     /// The barcodes this channel reports for the card.
     /// </summary>
     /// <remarks>
-    /// Populated by the single-product query only. The product list leaves it <c>null</c> on
-    /// purpose: it renders identifiers only, and loading this collection would add two more
-    /// includes to every catalogue page. A <c>null</c> here therefore means "not loaded", not
-    /// "the channel reports no barcode".
+    /// Populated by the channel-links query only. The card and the list render link identifiers
+    /// alone, and joining this collection on every card open would add two more includes for
+    /// content the channels tab reads on demand. A <c>null</c> here therefore means "not loaded",
+    /// not "the channel reports no barcode".
     /// </remarks>
     public List<ChannelProductBarcodeDto>? Barcodes { get; set; }
 
@@ -60,7 +66,7 @@ public class ProductChannelLinkDto
     /// The photos of the card's own gallery, ordered by display order with thumbnails first.
     /// </summary>
     /// <remarks>
-    /// Populated by the single-product query only, for the same reason as
+    /// Populated by the channel-links query only, for the same reason as
     /// <see cref="Barcodes"/>. A <c>null</c> here means "not loaded"; an empty list means the
     /// channel reported no photos.
     /// </remarks>

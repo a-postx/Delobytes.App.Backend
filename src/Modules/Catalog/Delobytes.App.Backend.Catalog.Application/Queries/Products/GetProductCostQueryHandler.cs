@@ -1,6 +1,5 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
-using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Interfaces;
@@ -44,9 +43,11 @@ public class GetProductCostQueryHandler : IRequestHandler<GetProductCostQuery, G
 
     public async Task<GetProductCostResponse> Handle(GetProductCostQuery request, CancellationToken cancellationToken)
     {
-        Product? product = await _productRepository.GetByIdAsync(request.ProductId, cancellationToken);
+        // The card graph is not needed to price a product: an existence check is the whole input the
+        // handler takes from the catalogue.
+        bool productExists = await _productRepository.ExistsAsync(request.ProductId, cancellationToken);
 
-        if (product == null)
+        if (!productExists)
         {
             throw new AppException(CatalogErrorCodes.ProductNotFound);
         }

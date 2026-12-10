@@ -1,5 +1,4 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
-using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Contracts.Errors;
 using MediatR;
@@ -35,14 +34,16 @@ public class GetProductDeletionStatusQueryHandler : IRequestHandler<GetProductDe
 
     public async Task<GetProductDeletionStatusResponse> Handle(GetProductDeletionStatusQuery request, CancellationToken cancellationToken)
     {
-        Product? product = await _repository.GetByIdAsync(request.ProductId, cancellationToken);
+        // The client polls this endpoint every couple of seconds while a deletion is in flight, so it
+        // reads the three lifecycle columns instead of the card graph the response never shows.
+        ProductDeletionState? state = await _repository.GetDeletionStateAsync(request.ProductId, cancellationToken);
 
-        if (product == null)
+        if (state == null)
         {
             throw new AppException(CatalogErrorCodes.ProductNotFound);
         }
 
-        string statusMessage = product.Status switch
+        string statusMessage = state.Status switch
         {
             ProductStatus.DeletionPending => "Deletion in progress, checking for orders...",
             ProductStatus.Deleted => "Product deleted successfully.",
@@ -52,10 +53,10 @@ public class GetProductDeletionStatusQueryHandler : IRequestHandler<GetProductDe
 
         return new GetProductDeletionStatusResponse
         {
-            ProductId = product.Id,
-            Status = product.Status,
-            DeletionRequestedAt = product.DeletionRequestedAt,
-            DeletedAt = product.DeletedAt,
+            ProductId = state.ProductId,
+            Status = state.Status,
+            DeletionRequestedAt = state.DeletionRequestedAt,
+            DeletedAt = state.DeletedAt,
             StatusMessage = statusMessage,
         };
     }

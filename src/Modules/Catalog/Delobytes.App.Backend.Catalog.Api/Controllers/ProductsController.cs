@@ -68,6 +68,24 @@ public class ProductsController : ControllerBase
         return Ok(response);
     }
 
+    /// <summary>
+    /// Returns the channel-owned content of the product's marketplace cards — barcodes, photos and
+    /// the dimensions each channel reports. Read when the channels tab is opened; the product card
+    /// carries only the identity of each link.
+    /// </summary>
+    [HttpGet("{id:guid}/channel-links")]
+    [ProducesResponseType(typeof(GetProductChannelLinksResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<GetProductChannelLinksResponse>> GetChannelLinks(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        GetProductChannelLinksResponse response = await _mediator.Send(
+            new GetProductChannelLinksQuery { ProductId = id },
+            cancellationToken);
+
+        return Ok(response);
+    }
+
     /// <summary>Creates a product.</summary>
     [HttpPost]
     public async Task<ActionResult<CreateProductResponse>> Create(

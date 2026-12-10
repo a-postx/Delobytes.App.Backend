@@ -5,7 +5,37 @@ namespace Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 
 public interface IProductRepository
 {
+    /// <summary>
+    /// Loads the product card with its barcodes, packing units, photos and channel links, tracked by
+    /// the context so a command handler can change it and persist the result.
+    /// </summary>
     public Task<Product?> GetByIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Loads the same card graph as <see cref="GetByIdAsync"/> without tracking it. Query handlers
+    /// use this overload: the change tracker and the identity map would copy a graph nobody writes
+    /// back, and every collection of it is a join the caller only reads.
+    /// </summary>
+    public Task<Product?> GetReadOnlyByIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Reports whether the tenant holds this product. Callers that only guard a calculation must use
+    /// this instead of loading the card: an existence check has no business joining five collections.
+    /// </summary>
+    public Task<bool> ExistsAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Loads the lifecycle columns of the product — status, deletion request and deletion moment —
+    /// as a projection. Null means the product does not exist.
+    /// </summary>
+    public Task<ProductDeletionState?> GetDeletionStateAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// Loads what the channels tab shows: the product's packing units, its channel links and the
+    /// channel-owned barcodes and photos of each link. The card is read without tracking and its
+    /// own gallery and canonical barcodes are not joined — the tab never renders them.
+    /// </summary>
+    public Task<Product?> GetWithChannelLinkDetailsAsync(Guid id, CancellationToken ct);
 
     public Task<Product?> GetWithChannelProductsByIdAsync(Guid id, CancellationToken ct);
 
