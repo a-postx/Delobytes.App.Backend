@@ -2,6 +2,7 @@ using Delobytes.App.Backend.Catalog.Application.Commands.WorkRates;
 using Delobytes.App.Backend.Catalog.Application.Queries.WorkRates;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Delobytes.App.Backend.Catalog.Api.Controllers;
@@ -23,11 +24,36 @@ public class WorkRatesController : ControllerBase
         _mediator = mediator;
     }
 
-    /// <summary>Gets all work rates.</summary>
+    /// <summary>
+    /// Returns one page of work rates filtered by status and search term, sorted.
+    /// Omitted isActive means both statuses; an omitted page means the first page — the endpoint
+    /// never returns the whole catalog in one response.
+    /// </summary>
     [HttpGet]
-    public async Task<ActionResult<GetWorkRatesResponse>> GetAll(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(GetWorkRatesResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<GetWorkRatesResponse>> GetAll(
+        [FromQuery] bool? isActive,
+        [FromQuery] string? search,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        [FromQuery] string? sortBy,
+        [FromQuery] string? sortDir,
+        [FromQuery] bool? includeCounts,
+        CancellationToken cancellationToken)
     {
-        GetWorkRatesResponse response = await _mediator.Send(new GetWorkRatesQuery(), cancellationToken);
+        GetWorkRatesResponse response = await _mediator.Send(
+            new GetWorkRatesQuery
+            {
+                IsActive = isActive,
+                Search = search,
+                Page = page,
+                PageSize = pageSize,
+                SortBy = sortBy,
+                SortDir = sortDir,
+                IncludeCounts = includeCounts ?? false,
+            },
+            cancellationToken);
+
         return Ok(response);
     }
 

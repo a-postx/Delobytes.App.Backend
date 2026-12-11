@@ -121,7 +121,8 @@ public class IntegrationsController : ControllerBase
     }
 
     /// <summary>
-    /// Returns job runs of any type for the current tenant.
+    /// Returns one page of job runs of any type for the current tenant. An omitted page means the
+    /// first page; the endpoint never returns the whole history in one response.
     /// </summary>
     [HttpGet("jobs")]
     [ProducesResponseType(typeof(GetJobsResponse), StatusCodes.Status200OK)]

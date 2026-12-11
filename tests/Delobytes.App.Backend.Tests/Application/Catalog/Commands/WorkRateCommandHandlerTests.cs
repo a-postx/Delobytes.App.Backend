@@ -321,8 +321,15 @@ public class WorkRateCommandHandlerTests
         };
 
         _repoMock
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(rates);
+            .Setup(r => r.GetPagedAsync(
+                It.IsAny<bool?>(),
+                It.IsAny<string?>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((rates.Count, (IReadOnlyList<WorkRate>)rates));
 
         WorkRateVersion firstVersion = BuildVersion(rates[0].Id, dailyWage: 3000m);
         WorkRateVersion secondVersion = BuildVersion(rates[1].Id, dailyWage: 2500m);
@@ -357,8 +364,15 @@ public class WorkRateCommandHandlerTests
         List<WorkRate> rates = new List<WorkRate> { BuildWorkRate() };
 
         _repoMock
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(rates);
+            .Setup(r => r.GetPagedAsync(
+                It.IsAny<bool?>(),
+                It.IsAny<string?>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((rates.Count, (IReadOnlyList<WorkRate>)rates));
 
         SetupActiveVersions(new Dictionary<Guid, WorkRateVersion>());
 
@@ -379,8 +393,15 @@ public class WorkRateCommandHandlerTests
     {
         // Arrange
         _repoMock
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Array.Empty<WorkRate>());
+            .Setup(r => r.GetPagedAsync(
+                It.IsAny<bool?>(),
+                It.IsAny<string?>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((0, (IReadOnlyList<WorkRate>)Array.Empty<WorkRate>()));
 
         SetupActiveVersions(new Dictionary<Guid, WorkRateVersion>());
 

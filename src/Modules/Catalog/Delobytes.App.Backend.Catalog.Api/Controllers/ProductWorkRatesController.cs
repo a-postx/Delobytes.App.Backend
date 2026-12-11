@@ -24,8 +24,9 @@ public class ProductWorkRatesController : ControllerBase
     }
 
     /// <summary>
-    /// Returns the work rate list as a page of products, each with all of its versions.
-    /// An omitted search keeps the full list;
+    /// Returns the work rate list as one page of products, each with all of its versions.
+    /// An omitted page means the first page — the endpoint never returns every product in one
+    /// response.
     /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(GetAllProductWorkRatesResponse), StatusCodes.Status200OK)]

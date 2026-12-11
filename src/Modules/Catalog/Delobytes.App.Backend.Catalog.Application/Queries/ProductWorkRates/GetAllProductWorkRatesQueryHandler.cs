@@ -6,15 +6,15 @@ using MediatR;
 namespace Delobytes.App.Backend.Catalog.Application.Queries.ProductWorkRates;
 
 /// <summary>
-/// Returns the product work rate list, one page of products with every version of each of them.
+/// Returns the product work rate list: one page of products with every version of each of them.
 /// </summary>
 /// <remarks>
 /// Paging counts products, not versions: a product with several versions is never split across a
 /// page boundary, otherwise a group would break apart and the archived-version counter would lie.
 /// <see cref="GetAllProductWorkRatesResponse.TotalCount"/> is therefore the number of matching
 /// products, not the number of rows returned.
-/// Paging is opt-in: when <see cref="Page"/> is null the query reproduces the original behaviour
-/// and returns every version of every product without <c>Skip</c>/<c>Take</c>.
+/// Pagination is mandatory: an omitted <see cref="Page"/> means the first page, and no request
+/// returns every product without <c>Skip</c>/<c>Take</c>.
 /// </remarks>
 public class GetAllProductWorkRatesQuery : IRequest<GetAllProductWorkRatesResponse>
 {
@@ -34,13 +34,14 @@ public class GetAllProductWorkRatesQuery : IRequest<GetAllProductWorkRatesRespon
     public ProductWorkRateGroupFilter Status { get; set; } = ProductWorkRateGroupFilter.Active;
 
     /// <summary>
-    /// Optional 1-based page number. Null means "no pagination": the whole list is returned.
-    /// Values below 1 are treated as page 1.
+    /// 1-based page number. Omitted means page 1; values below 1 are treated as page 1.
+    /// Pagination is always applied, so no value of this property returns every product.
     /// </summary>
     public int? Page { get; set; }
 
     /// <summary>
-    /// Number of products per page, clamped to 1..200. Only applied when <see cref="Page"/> is set.
+    /// Number of products per page, clamped to 1..200. Applied on every request; omitted means
+    /// the default of 25.
     /// </summary>
     public int? PageSize { get; set; }
 
@@ -79,7 +80,7 @@ public class GetAllProductWorkRatesResponse
     /// </summary>
     public int TotalCount { get; init; }
 
-    /// <summary>Page that was served, 1-based. Always 1 when the request omitted a page number.</summary>
+    /// <summary>Page that was served, 1-based.</summary>
     public int Page { get; init; } = 1;
 
     /// <summary>Page size that was applied, after clamping.</summary>
@@ -126,12 +127,11 @@ public class GetAllProductWorkRatesQueryHandler : IRequestHandler<GetAllProductW
         GetAllProductWorkRatesQuery request,
         CancellationToken cancellationToken)
     {
-        // No page requested means "give me everything": the legacy contract, kept for clients that
-        // still expect the full list.
+        // Paging is unconditional: an omitted page means the first page, never every product.
         int page = Math.Max(request.Page ?? 1, 1);
         int pageSize = Math.Clamp(request.PageSize ?? DefaultPageSize, MinPageSize, MaxPageSize);
-        int? skipProducts = request.Page.HasValue ? (page - 1) * pageSize : null;
-        int? takeProducts = request.Page.HasValue ? pageSize : null;
+        int skipProducts = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
+        int takeProducts = pageSize;
 
         bool descending = string.Equals(request.SortDir, "desc", StringComparison.OrdinalIgnoreCase);
 

@@ -214,9 +214,9 @@ public class GetJobsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_NoPageRequested_DoesNotPage()
+    public async Task Handle_NoPageRequested_ServesFirstPageInsteadOfTheWholeHistory()
     {
-        // Legacy contract kept from GET /product-imports: no page means "return everything".
+        // An omitted page means the first page of 50, never "return everything".
         SetupPage(0, new List<JobRun>());
 
         await CreateHandler().Handle(new GetJobsQuery(), CancellationToken.None);
@@ -226,8 +226,8 @@ public class GetJobsQueryHandlerTests
                 It.IsAny<JobType?>(),
                 It.IsAny<Guid?>(),
                 It.IsAny<JobStatus[]?>(),
-                null,
-                null,
+                0,
+                50,
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }

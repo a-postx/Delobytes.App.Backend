@@ -24,8 +24,9 @@ public class ProductsController : ControllerBase
     }
 
     /// <summary>
-    /// Returns products filtered by status and search term, sorted and optionally paged.
-    /// Omitted status means all statuses. An omitted search keeps the full list.
+    /// Returns one page of products filtered by status and search term, sorted.
+    /// Omitted status means all statuses; an omitted page means the first page — the endpoint
+    /// never returns the whole catalog in one response.
     /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(GetProductsResponse), StatusCodes.Status200OK)]

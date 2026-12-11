@@ -721,8 +721,8 @@ public class ComponentCommandHandlerTests
         _repoMock
             .Setup(r => r.GetPagedAsync(
                 null,
-                null,
-                null,
+                0,
+                50,
                 null,
                 false,
                 It.IsAny<CancellationToken>(),
@@ -736,7 +736,7 @@ public class ComponentCommandHandlerTests
         GetComponentsResponse response =
             await handler.Handle(new GetComponentsQuery(), CancellationToken.None);
 
-        // Assert: no page requested means the legacy "everything, unpaged" contract.
+        // Assert: no page requested still returns the first page, never the whole catalog.
         response.Items.Should().HaveCount(2);
         response.Items.Should().OnlyContain(i => i.ActivePrice != null && i.ActivePrice.PricePerUnit == 12.50m);
         response.TotalCount.Should().Be(2);

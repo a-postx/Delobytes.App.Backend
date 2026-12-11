@@ -14,9 +14,9 @@ namespace Delobytes.App.Backend.Tests.Application.Catalog.Components;
 
 /// <summary>
 /// Tests for GetComponentsQueryHandler.
-/// Validates the opt-in paging contract: a null page reproduces the legacy full-list
-/// behaviour relied upon by the product BOM editor, a supplied page drives Skip/Take and
-/// clamping, and sortBy/sortDir are resolved by the handler before reaching the repository.
+/// Validates the mandatory paging contract: a null page serves the first page with the default
+/// size, a supplied page drives Skip/Take and clamping, and sortBy/sortDir are resolved by the
+/// handler before reaching the repository.
 /// </summary>
 public class GetComponentsQueryHandlerTests
 {
@@ -41,16 +41,15 @@ public class GetComponentsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_NoPage_RequestsFullListWithNoSkipOrTake()
+    public async Task Handle_NoPage_ServesFirstPageInsteadOfTheWholeCatalog()
     {
-        // Arrange: the product BOM editor relies on componentsApi.getAll() without params
-        // returning everything, unpaged.
+        // Arrange: the default page size is 50, so an omitted page must still bound the response.
         List<Component> components = new() { BuildComponent(), BuildComponent(), BuildComponent() };
         _repositoryMock
             .Setup(r => r.GetPagedAsync(
                 null,
-                null,
-                null,
+                0,
+                50,
                 null,
                 It.IsAny<bool>(),
                 It.IsAny<CancellationToken>(),
@@ -64,12 +63,13 @@ public class GetComponentsQueryHandlerTests
         response.Items.Should().HaveCount(3);
         response.TotalCount.Should().Be(3);
         response.Page.Should().Be(1);
+        response.PageSize.Should().Be(50);
 
         _repositoryMock.Verify(
             r => r.GetPagedAsync(
                 null,
-                null,
-                null,
+                0,
+                50,
                 null,
                 It.IsAny<bool>(),
                 It.IsAny<CancellationToken>(),
@@ -318,8 +318,8 @@ public class GetComponentsQueryHandlerTests
         _repositoryMock
             .Setup(r => r.GetPagedAsync(
                 null,
-                null,
-                null,
+                0,
+                50,
                 null,
                 It.IsAny<bool>(),
                 It.IsAny<CancellationToken>(),

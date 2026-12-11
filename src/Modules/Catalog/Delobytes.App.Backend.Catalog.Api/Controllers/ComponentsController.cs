@@ -26,8 +26,9 @@ public class ComponentsController : ControllerBase
     }
 
     /// <summary>
-    /// Returns components filtered by status and search term, sorted and optionally paged.
-    /// Omitted isActive means both statuses. An omitted search keeps the full list.
+    /// Returns one page of components filtered by status and search term, sorted.
+    /// Omitted isActive means both statuses; an omitted page means the first page — the endpoint
+    /// never returns the whole catalog in one response.
     /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(GetComponentsResponse), StatusCodes.Status200OK)]

@@ -13,9 +13,9 @@ namespace Delobytes.App.Backend.Tests.Application.Catalog.Products;
 
 /// <summary>
 /// Tests for GetProductsQueryHandler.
-/// Validates the opt-in paging contract: a null page reproduces the legacy full-list
-/// behaviour, a supplied page drives Skip/Take and clamping, sortBy/sortDir resolve through
-/// the handler before reaching the repository, and status/search/includeCounts are passed through.
+/// Validates the mandatory paging contract: a null page serves the first page with the default
+/// size, a supplied page drives Skip/Take and clamping, sortBy/sortDir resolve through the handler
+/// before reaching the repository, and status/search/includeCounts are passed through.
 /// </summary>
 public class GetProductsQueryHandlerTests
 {
@@ -49,15 +49,15 @@ public class GetProductsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_NoPage_RequestsFullListWithNoSkipOrTake()
+    public async Task Handle_NoPage_ServesFirstPageInsteadOfTheWholeCatalog()
     {
-        // Arrange
+        // Arrange: the default page size is 50, so an omitted page must still bound the response.
         List<Product> products = new() { BuildProduct(), BuildProduct(), BuildProduct() };
         _repositoryMock
             .Setup(r => r.GetPagedAsync(
                 null,
-                null,
-                null,
+                0,
+                50,
                 It.IsAny<string?>(),
                 It.IsAny<bool>(),
                 It.IsAny<CancellationToken>(),
@@ -72,12 +72,13 @@ public class GetProductsQueryHandlerTests
         response.Items.Should().HaveCount(3);
         response.TotalCount.Should().Be(3);
         response.Page.Should().Be(1);
+        response.PageSize.Should().Be(50);
 
         _repositoryMock.Verify(
             r => r.GetPagedAsync(
                 null,
-                null,
-                null,
+                0,
+                50,
                 It.IsAny<string?>(),
                 It.IsAny<bool>(),
                 It.IsAny<CancellationToken>(),
@@ -342,8 +343,8 @@ public class GetProductsQueryHandlerTests
         _repositoryMock
             .Setup(r => r.GetPagedAsync(
                 null,
-                null,
-                null,
+                0,
+                50,
                 null,
                 false,
                 It.IsAny<CancellationToken>(),

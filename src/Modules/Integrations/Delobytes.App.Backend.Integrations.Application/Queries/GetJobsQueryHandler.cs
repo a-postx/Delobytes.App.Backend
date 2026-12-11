@@ -10,7 +10,7 @@ namespace Delobytes.App.Backend.Integrations.Application.Queries;
 
 /// <summary>
 /// Tenant-scoped listing of job runs of any type, with optional type/connection/status filters
-/// and optional paging.
+/// and mandatory paging.
 /// </summary>
 public class GetJobsQuery : IRequest<GetJobsResponse>
 {
@@ -31,14 +31,13 @@ public class GetJobsQuery : IRequest<GetJobsResponse>
     public JobStatus[]? Status { get; set; }
 
     /// <summary>
-    /// Gets or sets the 1-based page number. Null means "no paging": every matching job run is
-    /// returned, which is the contract the previous product-imports listing had.
+    /// Gets or sets the 1-based page number. Omitted means page 1; values below 1 are treated as
+    /// page 1. Paging is always applied, so no value of this property returns every matching run.
     /// </summary>
     public int? Page { get; set; }
 
     /// <summary>
-    /// Gets or sets the page size, clamped to 1..200. Defaults to 50 and is only applied when
-    /// <see cref="Page"/> is set.
+    /// Gets or sets the page size, clamped to 1..200. Applied on every request; omitted means 50.
     /// </summary>
     public int? PageSize { get; set; }
 }
@@ -77,8 +76,8 @@ public class GetJobsQueryHandler : IRequestHandler<GetJobsQuery, GetJobsResponse
 
         int page = Math.Max(request.Page ?? 1, 1);
         int pageSize = Math.Clamp(request.PageSize ?? DefaultPageSize, MinPageSize, MaxPageSize);
-        int? skip = request.Page.HasValue ? (page - 1) * pageSize : null;
-        int? take = request.Page.HasValue ? pageSize : null;
+        int skip = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
+        int take = pageSize;
 
         JobStatus[]? statuses = request.Status is { Length: > 0 } ? request.Status : null;
 

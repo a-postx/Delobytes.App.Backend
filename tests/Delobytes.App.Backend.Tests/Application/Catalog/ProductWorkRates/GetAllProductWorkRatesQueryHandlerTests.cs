@@ -15,9 +15,10 @@ namespace Delobytes.App.Backend.Tests.Application.Catalog.ProductWorkRates;
 
 /// <summary>
 /// Tests for GetAllProductWorkRatesQueryHandler.
-/// Validates the product-level paging contract: a null page keeps the legacy full-list behaviour,
-/// a supplied page drives Skip/Take over products, out-of-range page sizes are clamped, the status
-/// filter and search term are passed through unchanged, and includeCounts adds group-level totals.
+/// Validates the product-level paging contract: a null page serves the first page with the default
+/// size, a supplied page drives Skip/Take over products, out-of-range page sizes are clamped, the
+/// status filter and search term are passed through unchanged, and includeCounts adds group-level
+/// totals.
 /// </summary>
 public class GetAllProductWorkRatesQueryHandlerTests
 {
@@ -48,17 +49,17 @@ public class GetAllProductWorkRatesQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_NoPage_RequestsTheFullListWithNoSkipOrTake()
+    public async Task Handle_NoPage_ServesFirstPageInsteadOfEveryProduct()
     {
-        // Arrange
+        // Arrange: the default page size is 25 products, so an omitted page must still be bounded.
         List<ProductWorkRate> rates = new() { BuildRate(), BuildRate(), BuildRate() };
 
         _repositoryMock
             .Setup(r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
-                null,
-                null,
+                0,
+                25,
                 It.IsAny<string?>(),
                 It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
@@ -73,13 +74,14 @@ public class GetAllProductWorkRatesQueryHandlerTests
         response.Items.Should().HaveCount(3);
         response.TotalCount.Should().Be(3);
         response.Page.Should().Be(1);
+        response.PageSize.Should().Be(25);
 
         _repositoryMock.Verify(
             r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
-                null,
-                null,
+                0,
+                25,
                 It.IsAny<string?>(),
                 It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),

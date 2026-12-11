@@ -7,15 +7,14 @@ using MediatR;
 namespace Delobytes.App.Backend.Catalog.Application.Queries.Products;
 
 /// <summary>
-/// Returns the product list, optionally filtered by status and search term, and optionally paged.
+/// Returns the product list, optionally filtered by status and search term, sorted and always paged.
 /// </summary>
 /// <remarks>
-/// Paging is opt-in: when <see cref="Page"/> is null the query reproduces the original
-/// behaviour and returns the whole matching list without <c>Skip</c>/<c>Take</c> — views that
-/// need every status at once (work rates, channel costs) rely on that. When <see cref="Page"/>
-/// is set, <c>Skip</c>/<c>Take</c> are applied after filtering and ordering, and
-/// <see cref="GetProductsResponse.TotalCount"/> describes the unpaged result set.
-/// Out-of-range <see cref="PageSize"/> is clamped, never rejected.
+/// Pagination is mandatory: there is no request that returns the whole matching set.
+/// <c>Skip</c>/<c>Take</c> are always applied after filtering and ordering; an omitted
+/// <see cref="Page"/> means the first page rather than "no paging".
+/// <see cref="GetProductsResponse.TotalCount"/> describes the unpaged result set, so the client
+/// can enumerate the remaining pages. Out-of-range <see cref="PageSize"/> is clamped, never rejected.
 /// </remarks>
 public class GetProductsQuery : IRequest<GetProductsResponse>
 {
@@ -35,13 +34,13 @@ public class GetProductsQuery : IRequest<GetProductsResponse>
     public string? Search { get; set; }
 
     /// <summary>
-    /// Optional 1-based page number. Null means "no pagination": the full list is returned.
-    /// Values below 1 are treated as page 1.
+    /// 1-based page number. Omitted means page 1; values below 1 are treated as page 1.
+    /// Pagination is always applied, so no value of this property returns the whole catalog.
     /// </summary>
     public int? Page { get; set; }
 
     /// <summary>
-    /// Page size, clamped to 1..200. Only applied when <see cref="Page"/> is set.
+    /// Page size, clamped to 1..200. Applied on every request; omitted means the default of 50.
     /// </summary>
     public int? PageSize { get; set; }
 
@@ -75,7 +74,7 @@ public class GetProductsQuery : IRequest<GetProductsResponse>
 public class GetProductsResponse
 {
     /// <summary>
-    /// Rows of the requested page, or the full list when pagination was not requested.
+    /// Rows of the requested page. The list is never longer than <see cref="PageSize"/>.
     /// </summary>
     public List<ProductItem> Items { get; set; } = new();
 
@@ -84,15 +83,10 @@ public class GetProductsResponse
     /// </summary>
     public int TotalCount { get; set; }
 
-    /// <summary>
-    /// Page that was actually served (1-based). 1 when pagination was not requested.
-    /// </summary>
+    /// <summary>Page that was served (1-based).</summary>
     public int Page { get; set; } = 1;
 
-    /// <summary>
-    /// Page size that was actually applied, after clamping. Equal to <see cref="TotalCount"/>
-    /// when pagination was not requested.
-    /// </summary>
+    /// <summary>Page size that was applied, after clamping.</summary>
     public int PageSize { get; set; }
 
     /// <summary>
@@ -181,12 +175,10 @@ public class GetProductsQueryHandler : IRequestHandler<GetProductsQuery, GetProd
 
     public async Task<GetProductsResponse> Handle(GetProductsQuery request, CancellationToken cancellationToken)
     {
-        // No page requested means "give me everything" — the legacy contract that the work-rate
-        // and channel-cost views still rely on. Paging is applied only when a page number arrives.
         int page = Math.Max(request.Page ?? 1, 1);
         int pageSize = Math.Clamp(request.PageSize ?? DefaultPageSize, MinPageSize, MaxPageSize);
-        int? skip = request.Page.HasValue ? (page - 1) * pageSize : null;
-        int? take = request.Page.HasValue ? pageSize : null;
+        int skip = (int)Math.Min((long)(page - 1) * pageSize, int.MaxValue);
+        int take = pageSize;
 
         bool descending = string.Equals(request.SortDir, "desc", StringComparison.OrdinalIgnoreCase);
 
