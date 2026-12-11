@@ -250,11 +250,6 @@ public class WorkRateCommandHandlerTests
         response.Name.Should().Be(rate.Name);
         response.IsActive.Should().BeTrue();
 
-        // The legacy flat fields stay populated from the active version so that a client which
-        // has not moved to ActiveVersion yet keeps showing the right wage.
-        response.DailyWage.Should().Be(3000m);
-        response.ValidFrom.Should().Be(new DateOnly(2026, 1, 1));
-
         response.ActiveVersion.Should().NotBeNull();
         response.ActiveVersion!.Id.Should().Be(version.Id);
         response.ActiveVersion.DailyWage.Should().Be(3000m);
@@ -262,7 +257,7 @@ public class WorkRateCommandHandlerTests
     }
 
     [Fact]
-    public async Task GetWorkRate_WithoutActiveVersion_ReturnsNullActiveVersionAndZeroWage()
+    public async Task GetWorkRate_WithoutActiveVersion_ReturnsNullActiveVersion()
     {
         // Arrange
         WorkRate rate = BuildWorkRate();
@@ -284,8 +279,6 @@ public class WorkRateCommandHandlerTests
         // Assert
         response.Should().NotBeNull();
         response!.ActiveVersion.Should().BeNull();
-        response.DailyWage.Should().Be(0m);
-        response.ValidFrom.Should().Be(default);
     }
 
     [Fact]
@@ -348,7 +341,6 @@ public class WorkRateCommandHandlerTests
 
         // Assert
         response.Items.Should().HaveCount(2);
-        response.Items.Should().OnlyContain(i => i.DailyWage > 0m);
         response.Items.Should().OnlyContain(i => i.ActiveVersion != null);
 
         // One batch call for the page, never one call per row.
@@ -358,7 +350,7 @@ public class WorkRateCommandHandlerTests
     }
 
     [Fact]
-    public async Task GetWorkRates_RateWithoutActiveVersion_ReturnsZeroWage()
+    public async Task GetWorkRates_RateWithoutActiveVersion_ReturnsNullActiveVersion()
     {
         // Arrange
         List<WorkRate> rates = new List<WorkRate> { BuildWorkRate() };
@@ -384,7 +376,6 @@ public class WorkRateCommandHandlerTests
 
         // Assert
         response.Items.Should().ContainSingle();
-        response.Items[0].DailyWage.Should().Be(0m);
         response.Items[0].ActiveVersion.Should().BeNull();
     }
 

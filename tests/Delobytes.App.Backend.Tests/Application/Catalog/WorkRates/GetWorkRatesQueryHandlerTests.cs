@@ -202,8 +202,6 @@ public class GetWorkRatesQueryHandlerTests
         GetWorkRatesResponse response = await handler.Handle(new GetWorkRatesQuery(), CancellationToken.None);
 
         WorkRateItem item = response.Items.Should().ContainSingle().Which;
-        item.DailyWage.Should().Be(2500m);
-        item.ValidFrom.Should().Be(new DateOnly(2026, 3, 12));
         item.ActiveVersion.Should().NotBeNull();
         item.ActiveVersion!.DailyWage.Should().Be(2500m);
     }

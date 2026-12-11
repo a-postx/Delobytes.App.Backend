@@ -16,16 +16,6 @@ public class GetWorkRateResponse
 
     public string Name { get; set; } = default!;
 
-    /// <summary>
-    /// Kept for backward compatibility: sourced from <see cref="ActiveVersion"/>, zero when there is none.
-    /// </summary>
-    public decimal DailyWage { get; set; }
-
-    /// <summary>
-    /// Kept for backward compatibility: sourced from <see cref="ActiveVersion"/>, default when there is none.
-    /// </summary>
-    public DateOnly ValidFrom { get; set; }
-
     /// <summary>Currently active wage version, or null when the work rate has no active wage.</summary>
     public WorkRateVersionDto? ActiveVersion { get; set; }
 
@@ -62,8 +52,6 @@ public class GetWorkRateQueryHandler : IRequestHandler<GetWorkRateQuery, GetWork
         {
             Id = workRate.Id,
             Name = workRate.Name,
-            DailyWage = activeVersion?.DailyWage ?? 0m,
-            ValidFrom = activeVersion?.ValidFrom ?? default,
             ActiveVersion = WorkRateVersionMapper.Map(activeVersion),
             IsActive = workRate.IsActive,
             CreatedAt = workRate.CreatedAt,
