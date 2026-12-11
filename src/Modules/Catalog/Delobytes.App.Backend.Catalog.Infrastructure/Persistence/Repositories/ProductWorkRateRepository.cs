@@ -20,14 +20,6 @@ public class ProductWorkRateRepository : IProductWorkRateRepository
         return _context.ProductWorkRates.FirstOrDefaultAsync(r => r.Id == id, ct);
     }
 
-    public async Task<IReadOnlyList<ProductWorkRate>> GetAllAsync(CancellationToken ct)
-    {
-        return await _context.ProductWorkRates
-            .Include(r => r.Product)
-            .OrderByDescending(r => r.ValidFrom)
-            .ToListAsync(ct);
-    }
-
     public async Task<(int TotalCount, IReadOnlyList<ProductWorkRate> Items)> GetPagedByProductAsync(
         ProductWorkRateGroupFilter filter,
         string? search,
@@ -69,6 +61,7 @@ public class ProductWorkRateRepository : IProductWorkRateRepository
         List<ProductWorkRate> rates = await _context.ProductWorkRates
             .AsNoTracking()
             .Include(r => r.Product)
+            .Include(r => r.WorkRate)
             .Where(r => productIds.Contains(r.ProductId))
             .ToListAsync(ct);
 
@@ -119,6 +112,7 @@ public class ProductWorkRateRepository : IProductWorkRateRepository
     {
         return await _context.ProductWorkRates
             .Include(r => r.Product)
+            .Include(r => r.WorkRate)
             .Where(r => r.ProductId == productId)
             .OrderByDescending(r => r.ValidFrom)
             .ToListAsync(ct);

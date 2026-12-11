@@ -29,8 +29,8 @@ public class ProductWorkRatesController : ControllerBase
     /// response.
     /// </summary>
     [HttpGet]
-    [ProducesResponseType(typeof(GetAllProductWorkRatesResponse), StatusCodes.Status200OK)]
-    public async Task<ActionResult<GetAllProductWorkRatesResponse>> GetAll(
+    [ProducesResponseType(typeof(GetProductWorkRatesResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<GetProductWorkRatesResponse>> GetAll(
         [FromQuery] string? search,
         [FromQuery] ProductWorkRateGroupFilter? status,
         [FromQuery] int? page,
@@ -40,8 +40,8 @@ public class ProductWorkRatesController : ControllerBase
         [FromQuery] bool? includeCounts,
         CancellationToken cancellationToken)
     {
-        GetAllProductWorkRatesResponse response = await _mediator.Send(
-            new GetAllProductWorkRatesQuery
+        GetProductWorkRatesResponse response = await _mediator.Send(
+            new GetProductWorkRatesQuery
             {
                 Search = search,
                 Status = status ?? ProductWorkRateGroupFilter.Active,
@@ -61,12 +61,12 @@ public class ProductWorkRatesController : ControllerBase
     /// Each item carries the product name and SKU, so the caller does not need a separate lookup.
     /// </summary>
     [HttpGet("by-product/{productId:guid}")]
-    public async Task<ActionResult<GetProductWorkRatesResponse>> GetByProduct(
+    public async Task<ActionResult<GetProductWorkRatesByProductResponse>> GetByProduct(
         Guid productId,
         CancellationToken cancellationToken)
     {
-        GetProductWorkRatesResponse response = await _mediator.Send(
-            new GetProductWorkRatesQuery { ProductId = productId },
+        GetProductWorkRatesByProductResponse response = await _mediator.Send(
+            new GetProductWorkRatesByProductQuery { ProductId = productId },
             cancellationToken);
 
         return Ok(response);

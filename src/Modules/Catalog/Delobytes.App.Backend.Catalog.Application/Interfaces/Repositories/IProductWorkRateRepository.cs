@@ -7,8 +7,6 @@ public interface IProductWorkRateRepository
 {
     public Task<ProductWorkRate?> GetByIdAsync(Guid id, CancellationToken ct);
 
-    public Task<IReadOnlyList<ProductWorkRate>> GetAllAsync(CancellationToken ct);
-
     /// <summary>
     /// Returns one page of rate versions, paged by product rather than by row: the page holds every
     /// version of the products that fall on it, so a version history is never split across pages.

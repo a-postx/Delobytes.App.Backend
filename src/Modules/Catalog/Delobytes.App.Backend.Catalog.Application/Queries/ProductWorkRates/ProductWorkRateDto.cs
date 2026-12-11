@@ -14,6 +14,20 @@ public record ProductWorkRateDto
     public string ProductSku { get; init; } = default!;
 
     public Guid WorkRateId { get; init; }
+
+    /// <summary>
+    /// Name of the work rate, so a list client renders the row without fetching the whole rate
+    /// catalog. This is the current name of the rate, not a snapshot taken when the version was
+    /// created: a rename shows up in historical rows as well.
+    /// </summary>
+    public string WorkRateName { get; init; } = default!;
+
+    /// <summary>
+    /// Daily wage of the rate's currently active version, or zero when the rate has none.
+    /// Resolved once per page, in a single batch, so the list carries no N+1 lookups.
+    /// </summary>
+    public decimal WorkRateDailyWage { get; init; }
+
     public int AssemblyRatePerDay { get; init; }
     public DateOnly ValidFrom { get; init; }
 
