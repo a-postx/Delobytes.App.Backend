@@ -90,19 +90,20 @@ public class ProductWorkRateRepository : IProductWorkRateRepository
 
         // Deliberately three statements rather than one grouped projection: each is a plain COUNT
         // over an EXISTS subquery, which both providers translate predictably, and the counters are
-        // only requested with the filter labels, not on every page load.
+        // only requested with the filter labels, not on every page load. The predicates come from
+        // the same definition the list uses, so a counter can never disagree with its page.
         int active = await query
-            .Where(p => p.ProductWorkRates.Any(r => r.Status == ProductWorkRateStatus.Active))
+            .Where(GroupPredicate(ProductWorkRateGroupFilter.Active))
             .CountAsync(ct);
 
         int inactive = await query
-            .Where(p => p.ProductWorkRates.Any(r => r.Status != ProductWorkRateStatus.Active))
+            .Where(GroupPredicate(ProductWorkRateGroupFilter.Inactive))
             .CountAsync(ct);
 
         // "All" is the two groups merged, not a third scan: a product matches it when it carries a
         // version of either status, and a product without versions is excluded by both conditions.
         int all = await query
-            .Where(p => p.ProductWorkRates.Any())
+            .Where(GroupPredicate(ProductWorkRateGroupFilter.All))
             .CountAsync(ct);
 
         return (active, inactive, all);
@@ -186,13 +187,22 @@ public class ProductWorkRateRepository : IProductWorkRateRepository
 
     private static IQueryable<Product> ApplyGroupFilter(IQueryable<Product> query, ProductWorkRateGroupFilter filter)
     {
-        // All three branches require at least one version, so a product with no rate version never
-        // appears -- the filter reads the versions, not the catalog.
+        return query.Where(GroupPredicate(filter));
+    }
+
+    /// <summary>
+    /// Single definition of the group filters. The page query and the filter counters both build on
+    /// it, so a product can never be listed under one group and counted under another.
+    /// All three branches require at least one version, so a product with no rate version never
+    /// matches -- the filter reads the versions, not the catalog.
+    /// </summary>
+    private static Expression<Func<Product, bool>> GroupPredicate(ProductWorkRateGroupFilter filter)
+    {
         return filter switch
         {
-            ProductWorkRateGroupFilter.Active => query.Where(p => p.ProductWorkRates.Any(r => r.Status == ProductWorkRateStatus.Active)),
-            ProductWorkRateGroupFilter.Inactive => query.Where(p => p.ProductWorkRates.Any(r => r.Status != ProductWorkRateStatus.Active)),
-            _ => query.Where(p => p.ProductWorkRates.Any()),
+            ProductWorkRateGroupFilter.Active => p => p.ProductWorkRates.Any(r => r.Status == ProductWorkRateStatus.Active),
+            ProductWorkRateGroupFilter.Inactive => p => p.ProductWorkRates.Any(r => r.Status != ProductWorkRateStatus.Active),
+            _ => p => p.ProductWorkRates.Any(),
         };
     }
 
