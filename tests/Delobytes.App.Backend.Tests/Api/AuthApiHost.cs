@@ -55,7 +55,7 @@ public class AuthApiHost : IAsyncLifetime
         ["RateLimiting:OAuthCallbackPerMinute"] = "1000",
     };
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         string databaseName = "auth-http-" + Guid.NewGuid().ToString("N");
 
@@ -79,7 +79,7 @@ public class AuthApiHost : IAsyncLifetime
         Client = _app.GetTestServer().CreateClient();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         Client?.Dispose();
 

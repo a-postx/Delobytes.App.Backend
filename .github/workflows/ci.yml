@@ -30,24 +30,30 @@ jobs:
 
       - name: Run unit tests
         run: >
-          dotnet test tests/Delobytes.App.Backend.Tests/Delobytes.App.Backend.Tests.csproj
+          dotnet test --project tests/Delobytes.App.Backend.Tests/Delobytes.App.Backend.Tests.csproj
           --no-build
           --no-restore
           --configuration Release
           --verbosity normal
-          --collect:"XPlat Code Coverage"
-          --logger "trx;LogFileName=test-results.trx"
+          --coverlet
+          --coverlet-output-format cobertura
+          --coverlet-file-prefix Delobytes.App.Backend.Tests
+          --report-trx
+          --report-trx-filename test-results.trx
           --results-directory ./TestResults
 
       - name: Run Integrations unit tests
         run: >
-          dotnet test tests/Delobytes.App.Backend.Integrations.Tests/Delobytes.App.Backend.Integrations.Tests.csproj
+          dotnet test --project tests/Delobytes.App.Backend.Integrations.Tests/Delobytes.App.Backend.Integrations.Tests.csproj
           --no-build
           --no-restore
           --configuration Release
           --verbosity normal
-          --collect:"XPlat Code Coverage"
-          --logger "trx;LogFileName=integrations-test-results.trx"
+          --coverlet
+          --coverlet-output-format cobertura
+          --coverlet-file-prefix Delobytes.App.Backend.Integrations.Tests
+          --report-trx
+          --report-trx-filename integrations-test-results.trx
           --results-directory ./TestResults
 
       - name: Upload test results and coverage
@@ -57,7 +63,7 @@ jobs:
           name: test-results
           path: |
             TestResults/*.trx
-            TestResults/**/coverage.cobertura.xml
+            TestResults/*.cobertura*.xml
 
   formatting:
     name: Formatting

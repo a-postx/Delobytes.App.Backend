@@ -35,7 +35,7 @@ public sealed class ApiHost : IAsyncLifetime
 
     public IServiceProvider Services => _app.Services;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         _app = await Program.CreateApp(
             Array.Empty<string>(),
@@ -50,7 +50,7 @@ public sealed class ApiHost : IAsyncLifetime
         Client = _app.GetTestServer().CreateClient();
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         Client?.Dispose();
 
