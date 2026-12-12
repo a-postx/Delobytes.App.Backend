@@ -36,18 +36,15 @@ public sealed class GetPnlLinesQuery : IRequest<PnlLinesResponse>
 public sealed class GetPnlLinesQueryHandler : IRequestHandler<GetPnlLinesQuery, PnlLinesResponse>
 {
     private readonly IPnlReadStore _store;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantSettingsProvider _settingsProvider;
     private readonly IProductSkuLookup _skuLookup;
 
     public GetPnlLinesQueryHandler(
         IPnlReadStore store,
-        ITenantContext tenantContext,
         ITenantSettingsProvider settingsProvider,
         IProductSkuLookup skuLookup)
     {
         _store = store;
-        _tenantContext = tenantContext;
         _settingsProvider = settingsProvider;
         _skuLookup = skuLookup;
     }
@@ -55,11 +52,8 @@ public sealed class GetPnlLinesQueryHandler : IRequestHandler<GetPnlLinesQuery, 
     /// <inheritdoc/>
     public async Task<PnlLinesResponse> Handle(GetPnlLinesQuery request, CancellationToken cancellationToken)
     {
-        Guid tenantId = _tenantContext.TenantId
-            ?? throw new UnauthorizedAccessException("Пользователь не аутентифицирован.");
-
         TenantAccountingSettings settings =
-            await _settingsProvider.GetAccountingSettingsAsync(tenantId, cancellationToken);
+            await _settingsProvider.GetAccountingSettingsAsync(cancellationToken);
 
         int take = Math.Clamp(request.Take, 1, 500);
 
@@ -89,7 +83,6 @@ public sealed class GetPnlLinesQueryHandler : IRequestHandler<GetPnlLinesQuery, 
 
         List<PnlLineView> views = await PnlViewFactory.BuildAsync(
             page.Rows,
-            tenantId,
             _settingsProvider,
             cancellationToken,
             timeZone);

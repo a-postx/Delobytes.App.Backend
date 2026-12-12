@@ -44,7 +44,6 @@ public class GetPnlProductRankingQueryHandlerTests
 
         GetPnlProductRankingQueryHandler handler = new GetPnlProductRankingQueryHandler(
             new PnlReadStoreFake(new PnlLinePage(), rows),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             lookup.Object);
 
@@ -85,7 +84,6 @@ public class GetPnlProductRankingQueryHandlerTests
 
         GetPnlProductRankingQueryHandler handler = new GetPnlProductRankingQueryHandler(
             new PnlReadStoreFake(new PnlLinePage(), rows),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             PnlTestData.Lookup().Object);
 
@@ -114,7 +112,6 @@ public class GetPnlProductRankingQueryHandlerTests
 
         GetPnlProductRankingQueryHandler handler = new GetPnlProductRankingQueryHandler(
             new PnlReadStoreFake(new PnlLinePage(), rows),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             PnlTestData.Lookup().Object);
 

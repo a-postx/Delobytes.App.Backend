@@ -119,7 +119,7 @@ public class WorkerHostedService : BackgroundService
             IEventPublisher eventPublisher = scope.ServiceProvider.GetRequiredService<IEventPublisher>();
             ICorrelationScope correlationScope = scope.ServiceProvider.GetRequiredService<ICorrelationScope>();
 
-            int parallelism = await tenantSettingsProvider.GetMaxBackgroundJobsParallelismAsync(tenantId, cancellationToken);
+            int parallelism = await tenantSettingsProvider.GetMaxBackgroundJobsParallelismAsync(cancellationToken);
 
             if (parallelism <= 0)
             {

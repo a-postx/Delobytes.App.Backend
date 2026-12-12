@@ -22,17 +22,17 @@ public class TenantTimeService : ITenantTimeService
     }
 
     /// <inheritdoc/>
-    public async Task<TimeZoneInfo> GetTimeZoneAsync(Guid tenantId, CancellationToken cancellationToken)
+    public async Task<TimeZoneInfo> GetTimeZoneAsync(CancellationToken cancellationToken)
     {
-        TenantAccountingSettings settings = await _settingsProvider.GetAccountingSettingsAsync(tenantId, cancellationToken);
+        TenantAccountingSettings settings = await _settingsProvider.GetAccountingSettingsAsync(cancellationToken);
 
         return TenantTimeZones.Resolve(settings.TimeZoneId);
     }
 
     /// <inheritdoc/>
-    public async Task<DateOnly> GetTodayAsync(Guid tenantId, CancellationToken cancellationToken)
+    public async Task<DateOnly> GetTodayAsync(CancellationToken cancellationToken)
     {
-        TimeZoneInfo timeZone = await GetTimeZoneAsync(tenantId, cancellationToken);
+        TimeZoneInfo timeZone = await GetTimeZoneAsync(cancellationToken);
 
         return TenantTimeZones.DateAt(_timeProvider.GetUtcNow(), timeZone);
     }

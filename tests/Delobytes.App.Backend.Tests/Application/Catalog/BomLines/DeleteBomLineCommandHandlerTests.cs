@@ -36,8 +36,7 @@ public class DeleteBomLineCommandHandlerTests
 
         _handler = new DeleteBomLineCommandHandler(
             _bomLineRepositoryMock.Object,
-            TenantTimeTestDoubles.TenantContext(TenantId).Object,
-            TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday).Object);
+            TenantTimeTestDoubles.TenantTimeService(TenantToday).Object);
     }
 
     [Fact]

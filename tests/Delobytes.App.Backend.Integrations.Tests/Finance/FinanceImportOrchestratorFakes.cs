@@ -354,12 +354,12 @@ internal sealed class RecordingJobRunExecutionScope : IJobRunExecutionScope
 
 internal sealed class FixedTenantTimeService : ITenantTimeService
 {
-    public Task<TimeZoneInfo> GetTimeZoneAsync(Guid tenantId, CancellationToken cancellationToken)
+    public Task<TimeZoneInfo> GetTimeZoneAsync(CancellationToken cancellationToken)
     {
         return Task.FromResult(TimeZoneInfo.Utc);
     }
 
-    public Task<DateOnly> GetTodayAsync(Guid tenantId, CancellationToken cancellationToken)
+    public Task<DateOnly> GetTodayAsync(CancellationToken cancellationToken)
     {
         return Task.FromResult(new DateOnly(2026, 11, 19));
     }

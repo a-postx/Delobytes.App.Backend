@@ -36,18 +36,15 @@ public class UpdateProductWorkRateCommandHandler : IRequestHandler<UpdateProduct
 {
     private readonly IProductWorkRateRepository _repository;
     private readonly IWorkRateRepository _workRateRepository;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
     public UpdateProductWorkRateCommandHandler(
         IProductWorkRateRepository repository,
         IWorkRateRepository workRateRepository,
-        ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _repository = repository;
         _workRateRepository = workRateRepository;
-        _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
 
@@ -73,7 +70,7 @@ public class UpdateProductWorkRateCommandHandler : IRequestHandler<UpdateProduct
         // that day resolved its cost against this rate. Correcting it in place would silently change
         // figures already reported, so the only correct path is a new version from the wanted date.
         // The boundary is the tenant's local day, not UTC: cost resolution uses the same date.
-        DateOnly today = await _tenantTimeService.GetTodayAsync(_tenantContext, cancellationToken);
+        DateOnly today = await _tenantTimeService.GetTodayAsync(cancellationToken);
 
         if (rate.ValidFrom < today)
         {

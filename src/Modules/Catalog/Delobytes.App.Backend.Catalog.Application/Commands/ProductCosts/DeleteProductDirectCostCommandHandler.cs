@@ -28,16 +28,13 @@ public class DeleteProductDirectCostCommandHandler
     : IRequestHandler<DeleteProductDirectCostCommand, DeleteProductDirectCostResponse>
 {
     private readonly IProductDirectCostRepository _repository;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
     public DeleteProductDirectCostCommandHandler(
         IProductDirectCostRepository repository,
-        ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _repository = repository;
-        _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
 
@@ -52,7 +49,7 @@ public class DeleteProductDirectCostCommandHandler
             throw new AppException(CatalogErrorCodes.ProductDirectCostNotFound);
         }
 
-        DateOnly today = await _tenantTimeService.GetTodayAsync(_tenantContext, cancellationToken);
+        DateOnly today = await _tenantTimeService.GetTodayAsync(cancellationToken);
 
         // Idempotent: a second submit must not move ValidTo forward, which would extend the period
         // during which the figure still applies. The end state the caller asked for already holds.

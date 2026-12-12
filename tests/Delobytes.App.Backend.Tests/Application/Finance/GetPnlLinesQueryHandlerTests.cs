@@ -41,7 +41,6 @@ public class GetPnlLinesQueryHandlerTests
         Mock<ITenantSettingsProvider> provider = PnlTestData.SettingsProvider();
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(page),
-            PnlTestData.TenantContext(),
             provider.Object, PnlTestData.Lookup().Object);
 
         // Act
@@ -54,15 +53,11 @@ public class GetPnlLinesQueryHandlerTests
         response.Currency.Should().Be("RUB");
         response.ExcludedByCurrency.Should().Be(3);
 
-        // The history is the whole tax timeline, not one lookup per distinct sale date: the number
-        // of round trips must not grow with the length of the report.
+        // The history is the whole tax timeline: the number of round trips must not grow with
+        // the length of the report.
         provider.Verify(
-            p => p.GetTaxProfileHistoryAsync(PnlTestData.TenantId, It.IsAny<CancellationToken>()),
+            p => p.GetTaxProfileHistoryAsync(It.IsAny<CancellationToken>()),
             Times.Once);
-
-        provider.Verify(
-            p => p.GetTaxProfileAtAsync(PnlTestData.TenantId, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
-            Times.Never);
 
         response.Lines[0].EstimatedTax.Should().BeApproximately(6m, 0.0001m);
         response.Lines[0].Margin.Should().BeApproximately(80m, 0.0001m);
@@ -80,7 +75,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             provider.Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -100,7 +94,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -121,7 +114,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -146,7 +138,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { linked, unlinked } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -174,7 +165,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -198,7 +188,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider("UTC").Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -220,7 +209,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider("Asia/Vladivostok").Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -242,7 +230,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider("America/Los_Angeles").Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -260,7 +247,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -277,7 +263,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             store,
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -301,7 +286,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -326,7 +310,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProviderWithoutTaxProfile().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -347,7 +330,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -377,7 +359,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -403,7 +384,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -422,7 +402,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(
@@ -444,11 +423,11 @@ public class GetPnlLinesQueryHandlerTests
         Mock<ITenantSettingsProvider> provider = new Mock<ITenantSettingsProvider>();
 
         provider
-            .Setup(p => p.GetAccountingSettingsAsync(PnlTestData.TenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TenantAccountingSettings { Currency = "RUB", TimeZoneId = "UTC" });
 
         provider
-            .Setup(p => p.GetTaxProfileHistoryAsync(PnlTestData.TenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetTaxProfileHistoryAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TenantTaxProfileSnapshot>
             {
                 new()
@@ -469,7 +448,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { beforeChange, afterChange } }),
-            PnlTestData.TenantContext(),
             provider.Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -485,7 +463,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -511,7 +488,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { sold, notBoughtOut } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -537,7 +513,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { returned } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
@@ -562,7 +537,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { linked, unlinked } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             lookup.Object);
 
@@ -589,7 +563,6 @@ public class GetPnlLinesQueryHandlerTests
         Mock<IProductSkuLookup> lookup = PnlTestData.Lookup();
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { first, second } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             lookup.Object);
 
@@ -613,7 +586,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             store,
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             PnlTestData.Lookup().Object);
 
@@ -638,7 +610,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             store,
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             PnlTestData.Lookup().Object);
 
@@ -670,7 +641,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             store,
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             PnlTestData.Lookup().Object);
 
@@ -707,7 +677,6 @@ public class GetPnlLinesQueryHandlerTests
 
         GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
             new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { withDeductions, withoutDeductions } }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);

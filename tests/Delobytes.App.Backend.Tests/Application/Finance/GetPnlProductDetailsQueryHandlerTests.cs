@@ -29,7 +29,6 @@ public class GetPnlProductDetailsQueryHandlerTests
     {
         GetPnlProductDetailsQueryHandler handler = new GetPnlProductDetailsQueryHandler(
             new PnlReadStoreFake(new PnlLinePage(), new List<PnlLineRow>()),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             PnlTestData.Lookup().Object);
 
@@ -69,7 +68,6 @@ public class GetPnlProductDetailsQueryHandlerTests
 
         GetPnlProductDetailsQueryHandler handler = new GetPnlProductDetailsQueryHandler(
             new PnlReadStoreFake(new PnlLinePage(), rows),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             PnlTestData.Lookup().Object);
 
@@ -134,7 +132,6 @@ public class GetPnlProductDetailsQueryHandlerTests
 
         GetPnlProductDetailsQueryHandler handler = new GetPnlProductDetailsQueryHandler(
             new PnlReadStoreFake(new PnlLinePage(), new List<PnlLineRow> { complete, provisional, overdue }),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             PnlTestData.Lookup().Object);
 

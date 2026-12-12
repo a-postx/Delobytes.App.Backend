@@ -24,17 +24,25 @@ public class TenantRepository : ITenantRepository
 
     /// <inheritdoc/>
     public Task<Tenant?> FindByIdAsync(Guid id, CancellationToken cancellationToken)
-        => _context.Tenants.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
+    {
+        return _context.Tenants.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
+    }
 
     /// <inheritdoc/>
     public void Add(Tenant tenant)
-        => _context.Tenants.Add(tenant);
+    {
+        _context.Tenants.Add(tenant);
+    }
 
     /// <inheritdoc/>
     public void Update(Tenant tenant)
-        => _context.Tenants.Update(tenant);
+    {
+        _context.Tenants.Update(tenant);
+    }
 
     /// <inheritdoc/>
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
-        => _context.SaveChangesAsync(cancellationToken);
+    {
+        return _context.SaveChangesAsync(cancellationToken);
+    }
 }

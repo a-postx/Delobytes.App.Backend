@@ -22,16 +22,13 @@ public class DeleteBomLineResponse
 public class DeleteBomLineCommandHandler : IRequestHandler<DeleteBomLineCommand, DeleteBomLineResponse>
 {
     private readonly IBomLineRepository _repository;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
     public DeleteBomLineCommandHandler(
         IBomLineRepository repository,
-        ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _repository = repository;
-        _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
 
@@ -44,7 +41,7 @@ public class DeleteBomLineCommandHandler : IRequestHandler<DeleteBomLineCommand,
             throw new AppException(CatalogErrorCodes.BomLineNotFound);
         }
 
-        DateOnly today = await _tenantTimeService.GetTodayAsync(_tenantContext, cancellationToken);
+        DateOnly today = await _tenantTimeService.GetTodayAsync(cancellationToken);
 
         // A version already closed on or before today cannot be withdrawn again: it is not in force
         // now, and moving its ValidTo would rewrite a period that has already been reported on.

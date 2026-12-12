@@ -32,7 +32,6 @@ public class PreviewProductBomCostQueryHandlerTests
     private readonly Mock<IProductDirectCostRepository> _directCostRepositoryMock;
     private readonly Mock<IBomLineRepository> _bomLineRepositoryMock;
     private readonly Mock<ICostCalculator> _costCalculatorMock;
-    private readonly Mock<ITenantContext> _tenantContextMock;
     private readonly Mock<ITenantTimeService> _tenantTimeServiceMock;
     private readonly PreviewProductBomCostQueryHandler _handler;
 
@@ -43,8 +42,7 @@ public class PreviewProductBomCostQueryHandlerTests
         _directCostRepositoryMock = new Mock<IProductDirectCostRepository>();
         _bomLineRepositoryMock = new Mock<IBomLineRepository>();
         _costCalculatorMock = new Mock<ICostCalculator>();
-        _tenantContextMock = TenantTimeTestDoubles.TenantContext(TenantId);
-        _tenantTimeServiceMock = TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday);
+        _tenantTimeServiceMock = TenantTimeTestDoubles.TenantTimeService(TenantToday);
 
         _handler = new PreviewProductBomCostQueryHandler(
             _productRepositoryMock.Object,
@@ -52,7 +50,6 @@ public class PreviewProductBomCostQueryHandlerTests
             _directCostRepositoryMock.Object,
             _bomLineRepositoryMock.Object,
             _costCalculatorMock.Object,
-            _tenantContextMock.Object,
             _tenantTimeServiceMock.Object);
     }
 

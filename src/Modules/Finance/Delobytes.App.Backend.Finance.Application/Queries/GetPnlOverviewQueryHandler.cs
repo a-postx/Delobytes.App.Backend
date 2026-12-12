@@ -208,16 +208,13 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
     };
 
     private readonly IPnlReadStore _store;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantSettingsProvider _settingsProvider;
 
     public GetPnlOverviewQueryHandler(
         IPnlReadStore store,
-        ITenantContext tenantContext,
         ITenantSettingsProvider settingsProvider)
     {
         _store = store;
-        _tenantContext = tenantContext;
         _settingsProvider = settingsProvider;
     }
 
@@ -226,11 +223,8 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
         GetPnlOverviewQuery request,
         CancellationToken cancellationToken)
     {
-        Guid tenantId = _tenantContext.TenantId
-            ?? throw new UnauthorizedAccessException("Пользователь не аутентифицирован.");
-
         TenantAccountingSettings settings =
-            await _settingsProvider.GetAccountingSettingsAsync(tenantId, cancellationToken);
+            await _settingsProvider.GetAccountingSettingsAsync(cancellationToken);
 
         // The overview is the full picture of the period: its totals are the base the reader
         // reconciles with the source reports, so an omitted scope must not silently hide the
@@ -252,7 +246,6 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
         PnlSummaryAggregationSet current = await PnlSummaryAggregator.AggregateAsync(
             _store,
             _settingsProvider,
-            tenantId,
             settings.Currency,
             filter,
             OverviewAxes,
@@ -280,7 +273,6 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             PnlSummaryAggregationSet comparison = await PnlSummaryAggregator.AggregateAsync(
                 _store,
                 _settingsProvider,
-                tenantId,
                 settings.Currency,
                 comparisonFilter,
                 new[] { PnlSummaryGroupBy.None },

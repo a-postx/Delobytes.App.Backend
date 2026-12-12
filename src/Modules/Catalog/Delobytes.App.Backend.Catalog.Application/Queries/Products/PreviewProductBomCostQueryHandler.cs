@@ -125,7 +125,6 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
     private readonly IProductDirectCostRepository _directCostRepository;
     private readonly IBomLineRepository _bomLineRepository;
     private readonly ICostCalculator _costCalculator;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
     public PreviewProductBomCostQueryHandler(
@@ -134,7 +133,6 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
         IProductDirectCostRepository directCostRepository,
         IBomLineRepository bomLineRepository,
         ICostCalculator costCalculator,
-        ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _productRepository = productRepository;
@@ -142,7 +140,6 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
         _directCostRepository = directCostRepository;
         _bomLineRepository = bomLineRepository;
         _costCalculator = costCalculator;
-        _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
 
@@ -163,7 +160,7 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
         // The date is settled before anything else, because the basis the product actually uses on
         // that date decides whether a draft composition can be priced at all.
         DateOnly asOf = request.AsOf
-            ?? await _tenantTimeService.GetTodayAsync(_tenantContext, cancellationToken);
+            ?? await _tenantTimeService.GetTodayAsync(cancellationToken);
 
         // The draft describes a composition that is not the basis in force, so "было/стало" would
         // price something the product does not use and invite the user to save an edit that will

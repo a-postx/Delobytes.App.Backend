@@ -123,7 +123,7 @@ public class GetTenantTaxProfilesQueryHandler : IRequestHandler<GetTenantTaxProf
 
         // The tenant's calendar date, not UTC: a rate effective 00:30 Moscow time on the 1st would
         // otherwise count as tomorrow's for the whole previous UTC day.
-        DateOnly tenantToday = await _tenantTimeService.GetTodayAsync(request.TenantId, cancellationToken);
+        DateOnly tenantToday = await _tenantTimeService.GetTodayAsync(cancellationToken);
 
         TenantTaxProfile? latest = profiles.MaxBy(profile => profile.ValidFrom);
         TenantTaxProfile? active = profiles

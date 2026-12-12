@@ -25,7 +25,6 @@ internal static class PnlTestData
     {
         return new GetPnlSummaryQueryHandler(
             new PnlReadStoreFake(new PnlLinePage(), rows),
-            TenantContext(),
             SettingsProvider().Object, Lookup().Object);
     }
 
@@ -133,11 +132,11 @@ internal static class PnlTestData
         Mock<ITenantSettingsProvider> provider = new Mock<ITenantSettingsProvider>();
 
         provider
-            .Setup(p => p.GetAccountingSettingsAsync(TenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TenantAccountingSettings { Currency = "RUB", TimeZoneId = timeZoneId });
 
         provider
-            .Setup(p => p.GetTaxProfileHistoryAsync(TenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetTaxProfileHistoryAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TenantTaxProfileSnapshot>
             {
                 new()
@@ -157,11 +156,11 @@ internal static class PnlTestData
         Mock<ITenantSettingsProvider> provider = new Mock<ITenantSettingsProvider>();
 
         provider
-            .Setup(p => p.GetAccountingSettingsAsync(TenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TenantAccountingSettings { Currency = "RUB", TimeZoneId = "UTC" });
 
         provider
-            .Setup(p => p.GetTaxProfileHistoryAsync(TenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetTaxProfileHistoryAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TenantTaxProfileSnapshot>());
 
         return provider;

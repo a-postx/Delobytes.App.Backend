@@ -22,7 +22,6 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
     private readonly ICostCalculator _costCalculator;
     private readonly ITenantTimeService _tenantTimeService;
     private readonly IEventPublisher _eventPublisher;
-    private readonly ITenantContext _tenantContext;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<OrderLinesChangedConsumer> _logger;
 
@@ -41,7 +40,6 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
         ICostCalculator costCalculator,
         ITenantTimeService tenantTimeService,
         IEventPublisher eventPublisher,
-        ITenantContext tenantContext,
         TimeProvider timeProvider,
         ILogger<OrderLinesChangedConsumer> logger)
     {
@@ -49,7 +47,6 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
         _costCalculator = costCalculator;
         _tenantTimeService = tenantTimeService;
         _eventPublisher = eventPublisher;
-        _tenantContext = tenantContext;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -66,10 +63,7 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
             return;
         }
 
-        Guid tenantId = _tenantContext.TenantId
-            ?? throw new InvalidOperationException("Cannot resolve a cost without a resolved tenant.");
-
-        TimeZoneInfo timeZone = await _tenantTimeService.GetTimeZoneAsync(tenantId, context.CancellationToken);
+        TimeZoneInfo timeZone = await _tenantTimeService.GetTimeZoneAsync(context.CancellationToken);
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
 

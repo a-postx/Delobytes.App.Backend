@@ -6,7 +6,7 @@ namespace Delobytes.App.Backend.Contracts.Interfaces;
 public interface ITenantContext
 {
     /// <summary>
-    /// Gets the current tenant identifier from JWT token claims.
+    /// Gets the current tenant identifier from JWT token claims or event bus message.
     /// </summary>
     public Guid? TenantId { get; }
 }

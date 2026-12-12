@@ -326,7 +326,6 @@ public class FinanceImportOrchestratorTests
                 Scope,
                 new JobRunLifecycle(JobRuns, Clock),
                 new FixedTenantTimeService(),
-                new FixedTenantContext(TenantId),
                 Options.Create(new FinanceImportOptions()),
                 Clock,
                 NullLogger<FinanceImportOrchestrator>.Instance,

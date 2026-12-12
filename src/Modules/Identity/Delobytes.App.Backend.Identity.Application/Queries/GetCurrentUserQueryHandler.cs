@@ -143,13 +143,13 @@ public class GetCurrentUserQueryHandler : IRequestHandler<GetCurrentUserQuery, G
         Tenant tenant = await _tenantRepository.FindByIdAsync(request.TenantId, cancellationToken)
             ?? throw new UnauthorizedAccessException("Тенант не найден.");
 
-        TenantMembership? currentMembership = await _membershipRepository
-            .FindActiveByUserAndTenantAsync(request.UserId, request.TenantId, cancellationToken);
-
-        string role = currentMembership?.Role.ToString() ?? "Unknown";
-
         IReadOnlyList<TenantMembership> allMemberships = await _membershipRepository
             .GetActiveByUserAsync(request.UserId, cancellationToken);
+
+        TenantMembership? currentMembership = allMemberships
+            .FirstOrDefault(membership => membership.TenantId == request.TenantId);
+
+        string role = currentMembership?.Role.ToString() ?? "Unknown";
 
         return new GetCurrentUserResponse
         {

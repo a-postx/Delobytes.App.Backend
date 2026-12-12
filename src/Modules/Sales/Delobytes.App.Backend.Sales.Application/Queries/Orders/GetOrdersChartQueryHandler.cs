@@ -117,7 +117,6 @@ public class GetOrdersChartQueryHandler : IRequestHandler<GetOrdersChartQuery, G
 
     private readonly IOrderStatsRepository _repository;
     private readonly ITenantSettingsProvider _settingsProvider;
-    private readonly ITenantContext _tenantContext;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>
@@ -130,22 +129,17 @@ public class GetOrdersChartQueryHandler : IRequestHandler<GetOrdersChartQuery, G
     public GetOrdersChartQueryHandler(
         IOrderStatsRepository repository,
         ITenantSettingsProvider settingsProvider,
-        ITenantContext tenantContext,
         TimeProvider timeProvider)
     {
         _repository = repository;
         _settingsProvider = settingsProvider;
-        _tenantContext = tenantContext;
         _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
     public async Task<GetOrdersChartResponse> Handle(GetOrdersChartQuery request, CancellationToken cancellationToken)
     {
-        Guid tenantId = _tenantContext.TenantId
-            ?? throw new UnauthorizedAccessException("Пользователь не аутентифицирован.");
-
-        TenantAccountingSettings settings = await _settingsProvider.GetAccountingSettingsAsync(tenantId, cancellationToken);
+        TenantAccountingSettings settings = await _settingsProvider.GetAccountingSettingsAsync(cancellationToken);
         TimeZoneInfo timeZone = TenantTimeZones.Resolve(settings.TimeZoneId);
 
         DateOnly today = TenantTimeZones.DateAt(_timeProvider.GetUtcNow(), timeZone);

@@ -26,7 +26,6 @@ public class GetProductCostQueryHandlerTests
 
     private readonly Mock<IProductRepository> _productRepositoryMock;
     private readonly Mock<ICostCalculator> _costCalculatorMock;
-    private readonly Mock<ITenantContext> _tenantContextMock;
     private readonly Mock<ITenantTimeService> _tenantTimeServiceMock;
     private readonly GetProductCostQueryHandler _handler;
 
@@ -34,13 +33,11 @@ public class GetProductCostQueryHandlerTests
     {
         _productRepositoryMock = new Mock<IProductRepository>();
         _costCalculatorMock = new Mock<ICostCalculator>();
-        _tenantContextMock = TenantTimeTestDoubles.TenantContext(TenantId);
-        _tenantTimeServiceMock = TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday);
+        _tenantTimeServiceMock = TenantTimeTestDoubles.TenantTimeService(TenantToday);
 
         _handler = new GetProductCostQueryHandler(
             _productRepositoryMock.Object,
             _costCalculatorMock.Object,
-            _tenantContextMock.Object,
             _tenantTimeServiceMock.Object);
     }
 

@@ -26,16 +26,13 @@ public sealed class GetPnlDiagnosticsQuery : IRequest<PnlDiagnosticsResult>
 public sealed class GetPnlDiagnosticsQueryHandler : IRequestHandler<GetPnlDiagnosticsQuery, PnlDiagnosticsResult>
 {
     private readonly IPnlReadStore _store;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantSettingsProvider _settingsProvider;
 
     public GetPnlDiagnosticsQueryHandler(
         IPnlReadStore store,
-        ITenantContext tenantContext,
         ITenantSettingsProvider settingsProvider)
     {
         _store = store;
-        _tenantContext = tenantContext;
         _settingsProvider = settingsProvider;
     }
 
@@ -55,13 +52,10 @@ public sealed class GetPnlDiagnosticsQueryHandler : IRequestHandler<GetPnlDiagno
                 });
         }
 
-        Guid tenantId = _tenantContext.TenantId
-            ?? throw new UnauthorizedAccessException("Пользователь не аутентифицирован.");
-
         // The reporting currency is the tenant's accounting currency, the same one the summary
         // reports: the two results are compared with each other.
         TenantAccountingSettings settings =
-            await _settingsProvider.GetAccountingSettingsAsync(tenantId, cancellationToken);
+            await _settingsProvider.GetAccountingSettingsAsync(cancellationToken);
 
         return await _store.GetDiagnosticsAsync(
             settings.Currency,

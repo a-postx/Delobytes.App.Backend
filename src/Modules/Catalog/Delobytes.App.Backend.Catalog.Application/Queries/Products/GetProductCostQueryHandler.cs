@@ -26,18 +26,15 @@ public class GetProductCostQueryHandler : IRequestHandler<GetProductCostQuery, G
 {
     private readonly IProductRepository _productRepository;
     private readonly ICostCalculator _costCalculator;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
     public GetProductCostQueryHandler(
         IProductRepository productRepository,
         ICostCalculator costCalculator,
-        ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _productRepository = productRepository;
         _costCalculator = costCalculator;
-        _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
 
@@ -56,7 +53,7 @@ public class GetProductCostQueryHandler : IRequestHandler<GetProductCostQuery, G
         // as an explicit date. It is the tenant's calendar date, not the UTC one: for a tenant
         // east of UTC the UTC date is still yesterday for the first hours of the working day.
         DateOnly asOf = request.AsOf
-            ?? await _tenantTimeService.GetTodayAsync(_tenantContext, cancellationToken);
+            ?? await _tenantTimeService.GetTodayAsync(cancellationToken);
 
         CostBreakdown breakdown = await _costCalculator.CalculateAsync(request.ProductId, asOf, cancellationToken);
 

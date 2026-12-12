@@ -50,13 +50,13 @@ public partial class SchedulerHostedServiceTests
             .ReturnsAsync(BuildConnection());
 
         _tenantSettingsProviderMock
-            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TenantAccountingSettings { Currency = "RUB", TimeZoneId = "UTC" });
 
         // The scheduler now refuses to create a JobRun once the tenant's parallelism limit is
         // reached; these tests exercise the tick itself, so give every tenant room to run.
         _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(4);
 
         _jobRunRepositoryMock
@@ -391,7 +391,7 @@ public partial class SchedulerHostedServiceTests
     public async Task Tick_AdvancesNextRunAt_ToTheNextHourlyBoundaryInTheTenantTimeZone(string timeZoneId)
     {
         _tenantSettingsProviderMock
-            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TenantAccountingSettings { Currency = "RUB", TimeZoneId = timeZoneId });
 
         JobSchedule schedule = BuildSchedule(JobType.WbOrdersImport);
@@ -409,7 +409,7 @@ public partial class SchedulerHostedServiceTests
         DateTimeOffset after = NextHourlyBoundary(timeZone, DateTimeOffset.UtcNow);
 
         _tenantSettingsProviderMock.Verify(
-            p => p.GetAccountingSettingsAsync(_tenantId, It.IsAny<CancellationToken>()),
+            p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()),
             Times.Once);
 
         schedule.NextRunAt.Should().NotBeNull();
@@ -421,7 +421,7 @@ public partial class SchedulerHostedServiceTests
     public async Task Tick_WhenTenantTimeZoneIsUnknown_FallsBackToUtcInsteadOfFailing()
     {
         _tenantSettingsProviderMock
-            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TenantAccountingSettings { Currency = "RUB", TimeZoneId = "Not/AZone" });
 
         JobSchedule schedule = BuildSchedule(JobType.WbOrdersImport);
@@ -443,7 +443,7 @@ public partial class SchedulerHostedServiceTests
     public async Task Tick_WhenTenantSettingsLookupThrows_FallsBackToUtc()
     {
         _tenantSettingsProviderMock
-            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("tenant not found"));
 
         JobSchedule schedule = BuildSchedule(JobType.WbOrdersImport);
@@ -512,13 +512,11 @@ public partial class SchedulerHostedServiceTests
             Times.Once);
 
         // The tenant must be switched per schedule, not left at the first one's value:
-        // the time zone lookup is keyed on the tenant and happens once per schedule.
+        // the time zone lookup runs once per schedule and reads the tenant the scheduler
+        // has just set for that schedule's scope.
         _tenantSettingsProviderMock.Verify(
-            p => p.GetAccountingSettingsAsync(_tenantId, It.IsAny<CancellationToken>()),
-            Times.Once);
-        _tenantSettingsProviderMock.Verify(
-            p => p.GetAccountingSettingsAsync(otherTenantId, It.IsAny<CancellationToken>()),
-            Times.Once);
+            p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()),
+            Times.Exactly(2));
     }
 
     [Fact]
@@ -904,7 +902,7 @@ public partial class SchedulerHostedServiceTests
         DateTimeOffset? nextRunAtBeforeTick = schedule.NextRunAt;
 
         _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(_tenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(parallelism);
         _jobRunRepositoryMock
             .Setup(r => r.CountRunningJobsAsync(_tenantId, It.IsAny<CancellationToken>()))
@@ -932,7 +930,7 @@ public partial class SchedulerHostedServiceTests
         SetupDueSchedules(BuildSchedule(JobType.WbOrdersImport));
 
         _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(_tenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
         _jobRunRepositoryMock
             .Setup(r => r.CountRunningJobsAsync(_tenantId, It.IsAny<CancellationToken>()))
@@ -955,7 +953,7 @@ public partial class SchedulerHostedServiceTests
         SetupDueSchedules(BuildSchedule(JobType.OzonOrdersImportFbo));
 
         _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(_tenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(2);
         _jobRunRepositoryMock
             .Setup(r => r.CountRunningJobsAsync(_tenantId, It.IsAny<CancellationToken>()))

@@ -5,34 +5,41 @@ using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Errors;
+using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 
 namespace Delobytes.App.Backend.Identity.Infrastructure.Services;
 
 /// <summary>
-/// Реализация провайдера настроек учёта тенанта для других модулей.
+/// Провайдер настроек тенанта для других модулей.
 /// </summary>
 public class TenantSettingsProvider : ITenantSettingsProvider
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly ITenantTaxProfileRepository _taxProfileRepository;
+    private readonly ITenantContext _tenantContext;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TenantSettingsProvider"/> class.
     /// </summary>
+    /// <param name="tenantRepository">Хранилище тенантов.</param>
+    /// <param name="taxProfileRepository">Хранилище версий налогового профиля.</param>
+    /// <param name="tenantContext">Контекст текущего тенанта.</param>
     public TenantSettingsProvider(
         ITenantRepository tenantRepository,
-        ITenantTaxProfileRepository taxProfileRepository)
+        ITenantTaxProfileRepository taxProfileRepository,
+        ITenantContext tenantContext)
     {
         _tenantRepository = tenantRepository;
         _taxProfileRepository = taxProfileRepository;
+        _tenantContext = tenantContext;
     }
 
     /// <inheritdoc/>
-    public async Task<TenantAccountingSettings> GetAccountingSettingsAsync(Guid tenantId, CancellationToken cancellationToken)
+    public async Task<TenantAccountingSettings> GetAccountingSettingsAsync(CancellationToken cancellationToken)
     {
-        Tenant? tenant = await _tenantRepository.FindByIdAsync(tenantId, cancellationToken) ?? throw new AppException(IdentityErrorCodes.TenantNotFound, $"Пространство с ID {tenantId} не найдено.");
+        Tenant tenant = await FindCurrentTenantAsync(cancellationToken);
 
         return new TenantAccountingSettings
         {
@@ -42,38 +49,9 @@ public class TenantSettingsProvider : ITenantSettingsProvider
     }
 
     /// <inheritdoc/>
-    public async Task<TenantTaxProfileSnapshot?> GetTaxProfileAtAsync(Guid tenantId, DateTimeOffset moment, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TenantTaxProfileSnapshot>> GetTaxProfileHistoryAsync(CancellationToken cancellationToken)
     {
-        Tenant? tenant = await _tenantRepository.FindByIdAsync(tenantId, cancellationToken) ?? throw new AppException(IdentityErrorCodes.TenantNotFound, $"Пространство с ID {tenantId} не найдено.");
-
-        TimeZoneInfo timeZone = TenantTimeZones.Resolve(tenant.TimeZone);
-
-        // Дата профиля — календарная дата тенанта, а не UTC: иначе граница периода
-        // смещается на сутки у всех, кто живёт восточнее Гринвича.
-        DateOnly date = TenantTimeZones.DateAt(moment, timeZone);
-
-        TenantTaxProfile? profile = await _taxProfileRepository.GetAtDateAsync(tenantId, date, cancellationToken);
-
-        if (profile == null)
-        {
-            return null;
-        }
-
-        return new TenantTaxProfileSnapshot
-        {
-            Regime = profile.Regime,
-            RatePercent = profile.RatePercent,
-            Vat = profile.Vat,
-            ValidFrom = profile.ValidFrom,
-        };
-    }
-
-    /// <inheritdoc/>
-    public async Task<IReadOnlyList<TenantTaxProfileSnapshot>> GetTaxProfileHistoryAsync(
-        Guid tenantId,
-        CancellationToken cancellationToken)
-    {
-        Tenant? tenant = await _tenantRepository.FindByIdAsync(tenantId, cancellationToken) ?? throw new AppException(IdentityErrorCodes.TenantNotFound, $"Пространство с ID {tenantId} не найдено.");
+        Guid tenantId = ResolveTenantId();
 
         IReadOnlyList<TenantTaxProfile> profiles =
             await _taxProfileRepository.GetByTenantAsync(tenantId, cancellationToken);
@@ -93,10 +71,23 @@ public class TenantSettingsProvider : ITenantSettingsProvider
     }
 
     /// <inheritdoc/>
-    public async Task<int> GetMaxBackgroundJobsParallelismAsync(Guid tenantId, CancellationToken cancellationToken)
+    public async Task<int> GetMaxBackgroundJobsParallelismAsync(CancellationToken cancellationToken)
     {
-        Tenant? tenant = await _tenantRepository.FindByIdAsync(tenantId, cancellationToken) ?? throw new AppException(IdentityErrorCodes.TenantNotFound, $"Пространство с ID {tenantId} не найдено.");
+        Tenant tenant = await FindCurrentTenantAsync(cancellationToken);
 
         return tenant.MaxBackgroundJobsParallelism;
+    }
+
+    private Guid ResolveTenantId()
+    {
+        return _tenantContext.TenantId
+            ?? throw new UnauthorizedAccessException("Пользователь не аутентифицирован.");
+    }
+
+    private async Task<Tenant> FindCurrentTenantAsync(CancellationToken cancellationToken)
+    {
+        Guid tenantId = ResolveTenantId();
+
+        return await _tenantRepository.FindByIdAsync(tenantId, cancellationToken) ?? throw new AppException(IdentityErrorCodes.TenantNotFound, $"Пространство с ID {tenantId} не найдено.");
     }
 }

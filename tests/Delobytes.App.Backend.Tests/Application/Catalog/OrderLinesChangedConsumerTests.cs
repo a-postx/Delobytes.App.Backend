@@ -226,12 +226,9 @@ public class OrderLinesChangedConsumerTests
         ChangedOrderLine[] lines,
         TimeZoneInfo timeZone)
     {
-        Mock<ITenantContext> tenantContext = new Mock<ITenantContext>();
-        tenantContext.Setup(t => t.TenantId).Returns(TenantId);
-
         Mock<ITenantTimeService> timeService = new Mock<ITenantTimeService>();
         timeService
-            .Setup(t => t.GetTimeZoneAsync(TenantId, It.IsAny<CancellationToken>()))
+            .Setup(t => t.GetTimeZoneAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(timeZone);
 
         RecordingCatalogEventPublisher publisher = new RecordingCatalogEventPublisher();
@@ -241,7 +238,6 @@ public class OrderLinesChangedConsumerTests
             calculator,
             timeService.Object,
             publisher,
-            tenantContext.Object,
             TimeProvider.System,
             NullLogger<OrderLinesChangedConsumer>.Instance);
 

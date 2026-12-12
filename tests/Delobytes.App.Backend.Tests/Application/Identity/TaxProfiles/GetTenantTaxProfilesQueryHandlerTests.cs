@@ -26,7 +26,7 @@ public class GetTenantTaxProfilesQueryHandlerTests
         _tenantTimeServiceMock = new Mock<ITenantTimeService>();
 
         _tenantTimeServiceMock
-            .Setup(s => s.GetTodayAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetTodayAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(Today);
 
         _handler = new GetTenantTaxProfilesQueryHandler(
@@ -60,7 +60,7 @@ public class GetTenantTaxProfilesQueryHandlerTests
     private void SetupToday(DateOnly today)
     {
         _tenantTimeServiceMock
-            .Setup(s => s.GetTodayAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetTodayAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(today);
     }
 
@@ -148,7 +148,7 @@ public class GetTenantTaxProfilesQueryHandlerTests
             r => r.GetByTenantAsync(tenantId, It.IsAny<CancellationToken>()),
             Times.Once);
         _tenantTimeServiceMock.Verify(
-            s => s.GetTodayAsync(tenantId, It.IsAny<CancellationToken>()),
+            s => s.GetTodayAsync(It.IsAny<CancellationToken>()),
             Times.Once);
     }
 

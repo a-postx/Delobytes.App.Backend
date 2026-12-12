@@ -89,18 +89,15 @@ public sealed class GetPnlProductDetailsQueryHandler
     : IRequestHandler<GetPnlProductDetailsQuery, PnlProductDetailsResponse>
 {
     private readonly IPnlReadStore _store;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantSettingsProvider _settingsProvider;
     private readonly IProductSkuLookup _skuLookup;
 
     public GetPnlProductDetailsQueryHandler(
         IPnlReadStore store,
-        ITenantContext tenantContext,
         ITenantSettingsProvider settingsProvider,
         IProductSkuLookup skuLookup)
     {
         _store = store;
-        _tenantContext = tenantContext;
         _settingsProvider = settingsProvider;
         _skuLookup = skuLookup;
     }
@@ -110,11 +107,8 @@ public sealed class GetPnlProductDetailsQueryHandler
         GetPnlProductDetailsQuery request,
         CancellationToken cancellationToken)
     {
-        Guid tenantId = _tenantContext.TenantId
-            ?? throw new UnauthorizedAccessException("Пользователь не аутентифицирован.");
-
         TenantAccountingSettings settings =
-            await _settingsProvider.GetAccountingSettingsAsync(tenantId, cancellationToken);
+            await _settingsProvider.GetAccountingSettingsAsync(cancellationToken);
 
         PnlLineFilter filter = new()
         {
@@ -125,14 +119,13 @@ public sealed class GetPnlProductDetailsQueryHandler
             CompletenessStates = PnlCompletenessFilter.Parse(request.Filter.Completeness),
         };
 
-        PnlProductRow? product = await LoadProductAsync(tenantId, settings.Currency, filter, cancellationToken);
+        PnlProductRow? product = await LoadProductAsync(settings.Currency, filter, cancellationToken);
         List<PnlProductChannelRow> channels =
-            await LoadChannelsAsync(tenantId, settings.Currency, filter, cancellationToken);
+            await LoadChannelsAsync(settings.Currency, filter, cancellationToken);
 
         PnlProductDocumentGaps documents = await PnlDocumentGapAggregator.AggregateAsync(
             _store,
             _settingsProvider,
-            tenantId,
             settings.Currency,
             filter,
             cancellationToken);
@@ -147,7 +140,6 @@ public sealed class GetPnlProductDetailsQueryHandler
     }
 
     private async Task<PnlProductRow?> LoadProductAsync(
-        Guid tenantId,
         string currency,
         PnlLineFilter filter,
         CancellationToken cancellationToken)
@@ -155,7 +147,6 @@ public sealed class GetPnlProductDetailsQueryHandler
         PnlSummaryAggregationResult aggregation = await PnlSummaryAggregator.AggregateAsync(
             _store,
             _settingsProvider,
-            tenantId,
             currency,
             filter,
             PnlSummaryGroupBy.Product,
@@ -187,7 +178,6 @@ public sealed class GetPnlProductDetailsQueryHandler
     }
 
     private async Task<List<PnlProductChannelRow>> LoadChannelsAsync(
-        Guid tenantId,
         string currency,
         PnlLineFilter filter,
         CancellationToken cancellationToken)
@@ -195,7 +185,6 @@ public sealed class GetPnlProductDetailsQueryHandler
         PnlSummaryAggregationResult aggregation = await PnlSummaryAggregator.AggregateAsync(
             _store,
             _settingsProvider,
-            tenantId,
             currency,
             filter,
             PnlSummaryGroupBy.Channel,

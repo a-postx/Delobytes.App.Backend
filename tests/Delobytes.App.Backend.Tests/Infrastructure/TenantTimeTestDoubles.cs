@@ -23,14 +23,13 @@ internal static class TenantTimeTestDoubles
     /// Сервис времени, у которого «сегодня» и часовой пояс тенанта заданы тестом.
     /// </summary>
     public static Mock<ITenantTimeService> TenantTimeService(
-        Guid tenantId,
         DateOnly today,
         string timeZoneId = "Europe/Samara")
     {
         Mock<ITenantTimeService> mock = new Mock<ITenantTimeService>();
-        mock.Setup(service => service.GetTodayAsync(tenantId, It.IsAny<CancellationToken>()))
+        mock.Setup(service => service.GetTodayAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(today);
-        mock.Setup(service => service.GetTimeZoneAsync(tenantId, It.IsAny<CancellationToken>()))
+        mock.Setup(service => service.GetTimeZoneAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(TenantTimeZones.Resolve(timeZoneId));
         return mock;
     }

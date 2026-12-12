@@ -38,7 +38,6 @@ public class GetPnlSummaryQueryHandlerTests
 
         GetPnlSummaryQueryHandler handler = new GetPnlSummaryQueryHandler(
             new PnlReadStoreFake(new PnlLinePage(), rows),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlSummaryResponse response = await handler.Handle(
@@ -65,7 +64,6 @@ public class GetPnlSummaryQueryHandlerTests
 
         GetPnlSummaryQueryHandler handler = new GetPnlSummaryQueryHandler(
             new PnlReadStoreFake(new PnlLinePage(), rows),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlSummaryResponse response = await handler.Handle(
@@ -385,7 +383,6 @@ public class GetPnlSummaryQueryHandlerTests
 
         GetPnlSummaryQueryHandler handler = new GetPnlSummaryQueryHandler(
             store,
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         await handler.Handle(new GetPnlSummaryQuery(), CancellationToken.None);
@@ -402,7 +399,6 @@ public class GetPnlSummaryQueryHandlerTests
 
         GetPnlSummaryQueryHandler handler = new GetPnlSummaryQueryHandler(
             store,
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         await handler.Handle(
@@ -556,7 +552,6 @@ public class GetPnlSummaryQueryHandlerTests
 
         GetPnlSummaryQueryHandler handler = new GetPnlSummaryQueryHandler(
             store,
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         PnlSummaryResponse response = await handler.Handle(
@@ -1153,7 +1148,6 @@ public class GetPnlSummaryQueryHandlerTests
 
         GetPnlSummaryQueryHandler handler = new GetPnlSummaryQueryHandler(
             store,
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
 
         // Act
@@ -1191,7 +1185,6 @@ public class GetPnlSummaryQueryHandlerTests
 
         GetPnlSummaryQueryHandler handler = new GetPnlSummaryQueryHandler(
             new PnlReadStoreFake(new PnlLinePage(), rows),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             lookup.Object);
 
@@ -1222,7 +1215,6 @@ public class GetPnlSummaryQueryHandlerTests
         Mock<IProductSkuLookup> lookup = PnlTestData.Lookup();
         GetPnlSummaryQueryHandler handler = new GetPnlSummaryQueryHandler(
             new PnlReadStoreFake(new PnlLinePage(), rows),
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             lookup.Object);
 
@@ -1252,7 +1244,6 @@ public class GetPnlSummaryQueryHandlerTests
 
         GetPnlSummaryQueryHandler handler = new GetPnlSummaryQueryHandler(
             store,
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             PnlTestData.Lookup().Object);
 
@@ -1285,7 +1276,6 @@ public class GetPnlSummaryQueryHandlerTests
         PnlReadStoreFake store = new PnlReadStoreFake(new PnlLinePage(), rows);
         GetPnlSummaryQueryHandler handler = new GetPnlSummaryQueryHandler(
             store,
-            PnlTestData.TenantContext(),
             PnlTestData.SettingsProvider().Object,
             PnlTestData.Lookup().Object);
 

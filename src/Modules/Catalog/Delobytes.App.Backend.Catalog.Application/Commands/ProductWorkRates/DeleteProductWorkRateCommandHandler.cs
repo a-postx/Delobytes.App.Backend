@@ -24,16 +24,13 @@ public class DeleteProductWorkRateResponse
 public class DeleteProductWorkRateCommandHandler : IRequestHandler<DeleteProductWorkRateCommand, DeleteProductWorkRateResponse>
 {
     private readonly IProductWorkRateRepository _repository;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
     public DeleteProductWorkRateCommandHandler(
         IProductWorkRateRepository repository,
-        ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _repository = repository;
-        _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
 
@@ -54,7 +51,7 @@ public class DeleteProductWorkRateCommandHandler : IRequestHandler<DeleteProduct
             return new DeleteProductWorkRateResponse();
         }
 
-        DateOnly today = await _tenantTimeService.GetTodayAsync(_tenantContext, cancellationToken);
+        DateOnly today = await _tenantTimeService.GetTodayAsync(cancellationToken);
 
         // A version can only stop being in force on a date on which it had already started: removing
         // a future-dated version on its own start date would claim it was never in force, while

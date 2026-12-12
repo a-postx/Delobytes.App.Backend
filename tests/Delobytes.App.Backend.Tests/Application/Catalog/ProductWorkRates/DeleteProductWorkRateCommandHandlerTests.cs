@@ -42,8 +42,7 @@ public class DeleteProductWorkRateCommandHandlerTests
 
         return new DeleteProductWorkRateCommandHandler(
             _repositoryMock.Object,
-            TenantTimeTestDoubles.TenantContext(TenantId).Object,
-            TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday).Object);
+            TenantTimeTestDoubles.TenantTimeService(TenantToday).Object);
     }
 
     private static ProductWorkRate BuildRate(

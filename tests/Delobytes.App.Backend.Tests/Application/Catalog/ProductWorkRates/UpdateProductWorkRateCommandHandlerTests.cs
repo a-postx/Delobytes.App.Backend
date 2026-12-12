@@ -46,8 +46,7 @@ public class UpdateProductWorkRateCommandHandlerTests
         return new UpdateProductWorkRateCommandHandler(
             _repositoryMock.Object,
             _workRateRepositoryMock.Object,
-            TenantTimeTestDoubles.TenantContext(TenantId).Object,
-            TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday).Object);
+            TenantTimeTestDoubles.TenantTimeService(TenantToday).Object);
     }
 
     private static ProductWorkRate BuildRate(

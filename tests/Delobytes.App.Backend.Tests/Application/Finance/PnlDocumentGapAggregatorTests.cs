@@ -153,7 +153,7 @@ public class PnlDocumentGapAggregatorTests
     {
         Mock<ITenantSettingsProvider> provider = new();
         provider
-            .Setup(p => p.GetTaxProfileHistoryAsync(TenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetTaxProfileHistoryAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TenantTaxProfileSnapshot>());
 
         PnlLineFilter filter = new();
@@ -161,7 +161,6 @@ public class PnlDocumentGapAggregatorTests
         return await PnlDocumentGapAggregator.AggregateAsync(
             new PnlReadStoreFake(rows),
             provider.Object,
-            TenantId,
             "RUB",
             filter,
             CancellationToken.None);

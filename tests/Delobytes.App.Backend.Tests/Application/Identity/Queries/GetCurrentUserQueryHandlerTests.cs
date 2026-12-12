@@ -60,6 +60,7 @@ public class GetCurrentUserQueryHandlerTests
             TenantId = tenantId,
             Tenant = tenant,
             UserId = userId,
+            Role = Delobytes.App.Backend.Contracts.Authorization.Role.ReadOnly,
             CreatedAt = DateTimeOffset.UtcNow,
             IsActive = true,
         };
@@ -75,9 +76,6 @@ public class GetCurrentUserQueryHandlerTests
             {
                 tenantMembership
             });
-
-        _tenantMembRepo.Setup(r => r.FindActiveByUserAndTenantAsync(userId, tenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(tenantMembership);
 
         GetCurrentUserQuery query = new GetCurrentUserQuery
         {
@@ -95,6 +93,7 @@ public class GetCurrentUserQueryHandlerTests
         response.DisplayName.Should().Be("Test User");
         response.TenantId.Should().Be(tenantId);
         response.TenantName.Should().Be("Acme Corp");
+        response.Role.Should().Be("ReadOnly");
         response.Tenants.Should().NotBeNull().And.HaveCountGreaterThan(0);
     }
 
@@ -143,9 +142,6 @@ public class GetCurrentUserQueryHandlerTests
 
         _tenantMembRepo.Setup(r => r.GetActiveByUserAsync(userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TenantMembership> { tenantMembership });
-
-        _tenantMembRepo.Setup(r => r.FindActiveByUserAndTenantAsync(userId, tenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(tenantMembership);
 
         GetCurrentUserQuery query = new GetCurrentUserQuery
         {
@@ -213,9 +209,6 @@ public class GetCurrentUserQueryHandlerTests
             {
                 tenantMembership
             });
-
-        _tenantMembRepo.Setup(r => r.FindActiveByUserAndTenantAsync(userId, tenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(tenantMembership);
 
         GetCurrentUserQuery query = new GetCurrentUserQuery { UserId = userId, TenantId = tenantId };
 
@@ -322,9 +315,6 @@ public class GetCurrentUserQueryHandlerTests
                 tenantMembership
             });
 
-        _tenantMembRepo.Setup(r => r.FindActiveByUserAndTenantAsync(userId, tenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(tenantMembership);
-
         GetCurrentUserQuery query = new GetCurrentUserQuery { UserId = userId, TenantId = tenantId };
 
         // Act
@@ -333,8 +323,13 @@ public class GetCurrentUserQueryHandlerTests
         // Assert
         _userRepo.Verify(r => r.FindByIdAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
         _tenantRepo.Verify(r => r.FindByIdAsync(tenantId, It.IsAny<CancellationToken>()), Times.Once);
-        _tenantMembRepo.Verify(r => r.FindActiveByUserAndTenantAsync(userId, tenantId, It.IsAny<CancellationToken>()), Times.Once);
         _tenantMembRepo.Verify(r => r.GetActiveByUserAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
+
+        // The current membership is one of the rows the list above already returned: a second
+        // lookup by tenant would be a duplicate read of the same row.
+        _tenantMembRepo.Verify(
+            r => r.FindActiveByUserAndTenantAsync(userId, tenantId, It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Theory]
@@ -384,8 +379,6 @@ public class GetCurrentUserQueryHandlerTests
         _tenantRepo.Setup(r => r.FindByIdAsync(tenantId, It.IsAny<CancellationToken>())).ReturnsAsync(tenant);
         _tenantMembRepo.Setup(r => r.GetActiveByUserAsync(userId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TenantMembership> { tenantMembership });
-        _tenantMembRepo.Setup(r => r.FindActiveByUserAndTenantAsync(userId, tenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(tenantMembership);
 
         // Act
         GetCurrentUserResponse response = await BuildHandler().Handle(

@@ -17,13 +17,11 @@ public static class PnlDocumentGapAggregator
     public static async Task<PnlProductDocumentGaps> AggregateAsync(
         IPnlReadStore store,
         ITenantSettingsProvider settingsProvider,
-        Guid tenantId,
         string currency,
         PnlLineFilter filter,
         CancellationToken cancellationToken)
     {
         TaxProfileTimeline timeline = await PnlViewFactory.LoadTimelineAsync(
-            tenantId,
             settingsProvider,
             cancellationToken);
 

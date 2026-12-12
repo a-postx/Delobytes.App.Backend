@@ -31,16 +31,13 @@ public class UpdateProductDirectCostCommandHandler
     : IRequestHandler<UpdateProductDirectCostCommand, UpdateProductDirectCostResponse>
 {
     private readonly IProductDirectCostRepository _repository;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
     public UpdateProductDirectCostCommandHandler(
         IProductDirectCostRepository repository,
-        ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _repository = repository;
-        _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
 
@@ -55,7 +52,7 @@ public class UpdateProductDirectCostCommandHandler
             throw new AppException(CatalogErrorCodes.ProductDirectCostNotFound);
         }
 
-        DateOnly today = await _tenantTimeService.GetTodayAsync(_tenantContext, cancellationToken);
+        DateOnly today = await _tenantTimeService.GetTodayAsync(cancellationToken);
 
         // Editing a closed version would never change a calculation: it is not the effective one for
         // any date from its ValidTo onwards, and its earlier dates are already reported on.

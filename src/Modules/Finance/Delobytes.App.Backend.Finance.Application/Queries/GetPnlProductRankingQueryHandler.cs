@@ -76,18 +76,15 @@ public sealed class GetPnlProductRankingQueryHandler
     : IRequestHandler<GetPnlProductRankingQuery, PnlProductRankingResponse>
 {
     private readonly IPnlReadStore _store;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantSettingsProvider _settingsProvider;
     private readonly IProductSkuLookup _skuLookup;
 
     public GetPnlProductRankingQueryHandler(
         IPnlReadStore store,
-        ITenantContext tenantContext,
         ITenantSettingsProvider settingsProvider,
         IProductSkuLookup skuLookup)
     {
         _store = store;
-        _tenantContext = tenantContext;
         _settingsProvider = settingsProvider;
         _skuLookup = skuLookup;
     }
@@ -97,11 +94,8 @@ public sealed class GetPnlProductRankingQueryHandler
         GetPnlProductRankingQuery request,
         CancellationToken cancellationToken)
     {
-        Guid tenantId = _tenantContext.TenantId
-            ?? throw new UnauthorizedAccessException("Пользователь не аутентифицирован.");
-
         TenantAccountingSettings settings =
-            await _settingsProvider.GetAccountingSettingsAsync(tenantId, cancellationToken);
+            await _settingsProvider.GetAccountingSettingsAsync(cancellationToken);
 
         PnlLineFilter filter = new()
         {
@@ -115,7 +109,6 @@ public sealed class GetPnlProductRankingQueryHandler
         PnlSummaryAggregationResult aggregation = await PnlSummaryAggregator.AggregateAsync(
             _store,
             _settingsProvider,
-            tenantId,
             settings.Currency,
             filter,
             PnlSummaryGroupBy.Product,

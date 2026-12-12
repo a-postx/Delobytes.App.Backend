@@ -43,7 +43,6 @@ public static class PnlSummaryAggregator
     public static async Task<PnlSummaryAggregationResult> AggregateAsync(
         IPnlReadStore store,
         ITenantSettingsProvider settingsProvider,
-        Guid tenantId,
         string currency,
         PnlLineFilter filter,
         PnlSummaryGroupBy groupBy,
@@ -54,7 +53,6 @@ public static class PnlSummaryAggregator
         PnlSummaryAggregationSet set = await AggregateAsync(
             store,
             settingsProvider,
-            tenantId,
             currency,
             filter,
             new[] { groupBy },
@@ -76,7 +74,6 @@ public static class PnlSummaryAggregator
     /// </summary>
     /// <param name="store">Read port of the P&amp;L lines.</param>
     /// <param name="settingsProvider">Provider of the tax profile timeline.</param>
-    /// <param name="tenantId">Tenant the report belongs to.</param>
     /// <param name="currency">Reporting currency the lines are read in.</param>
     /// <param name="filter">Filters of the report.</param>
     /// <param name="groupBys">Dimensions to fold at once; a repeated axis is folded once.</param>
@@ -86,7 +83,6 @@ public static class PnlSummaryAggregator
     public static async Task<PnlSummaryAggregationSet> AggregateAsync(
         IPnlReadStore store,
         ITenantSettingsProvider settingsProvider,
-        Guid tenantId,
         string currency,
         PnlLineFilter filter,
         IReadOnlyList<PnlSummaryGroupBy> groupBys,
@@ -95,7 +91,6 @@ public static class PnlSummaryAggregator
         CancellationToken cancellationToken)
     {
         TaxProfileTimeline timeline = await PnlViewFactory.LoadTimelineAsync(
-            tenantId,
             settingsProvider,
             cancellationToken);
 

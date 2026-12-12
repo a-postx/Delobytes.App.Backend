@@ -155,7 +155,7 @@ public class SchedulerHostedService : BackgroundService
             // Pending JobRun while the tenant's slot is already full would just sit in the table
             // until WorkerHostedService's own check lets it through, masking why the schedule
             // "did not fire" from an operator's point of view.
-            int parallelism = await tenantSettingsProvider.GetMaxBackgroundJobsParallelismAsync(schedule.TenantId, cancellationToken);
+            int parallelism = await tenantSettingsProvider.GetMaxBackgroundJobsParallelismAsync(cancellationToken);
             int runningCount = await jobRunRepository.CountRunningJobsAsync(schedule.TenantId, cancellationToken);
 
             if (runningCount >= parallelism)
@@ -315,7 +315,7 @@ public class SchedulerHostedService : BackgroundService
     {
         try
         {
-            TenantAccountingSettings settings = await tenantSettingsProvider.GetAccountingSettingsAsync(tenantId, cancellationToken);
+            TenantAccountingSettings settings = await tenantSettingsProvider.GetAccountingSettingsAsync(cancellationToken);
             return TenantTimeZones.Resolve(settings.TimeZoneId);
         }
         catch (Exception ex) when (ex is InvalidOperationException or TimeZoneNotFoundException or InvalidTimeZoneException)

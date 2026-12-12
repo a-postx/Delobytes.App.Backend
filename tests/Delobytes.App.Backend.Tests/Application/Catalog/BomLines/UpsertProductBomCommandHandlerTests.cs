@@ -55,8 +55,7 @@ public class UpsertProductBomCommandHandlerTests
             _bomLineRepositoryMock.Object,
             _componentRepositoryMock.Object,
             _directCostRepositoryMock.Object,
-            TenantTimeTestDoubles.TenantContext(TenantId).Object,
-            TenantTimeTestDoubles.TenantTimeService(TenantId, TenantToday).Object);
+            TenantTimeTestDoubles.TenantTimeService(TenantToday).Object);
     }
 
     [Fact]

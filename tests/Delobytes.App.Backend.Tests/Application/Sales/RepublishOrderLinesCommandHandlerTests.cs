@@ -89,18 +89,14 @@ public class RepublishOrderLinesCommandHandlerTests
         RecordingSalesEventPublisher publisher,
         int chunkSize)
     {
-        Mock<ITenantContext> tenantContext = new Mock<ITenantContext>();
-        tenantContext.Setup(t => t.TenantId).Returns(Guid.NewGuid());
-
         Mock<ITenantTimeService> timeService = new Mock<ITenantTimeService>();
         timeService
-            .Setup(t => t.GetTimeZoneAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Setup(t => t.GetTimeZoneAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(TimeZoneInfo.Utc);
 
         return new RepublishOrderLinesCommandHandler(
             repository,
             publisher,
-            tenantContext.Object,
             timeService.Object,
             Microsoft.Extensions.Options.Options.Create(new SalesImportOptions { OrderLinesChangedChunkSize = chunkSize }));
     }

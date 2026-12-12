@@ -51,7 +51,6 @@ public class FinanceImportOrchestrator
     private readonly IJobRunExecutionScope _executionScope;
     private readonly JobRunLifecycle _jobRunLifecycle;
     private readonly ITenantTimeService _tenantTimeService;
-    private readonly ITenantContext _tenantContext;
     private readonly FinanceImportOptions _options;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<FinanceImportOrchestrator> _logger;
@@ -86,7 +85,6 @@ public class FinanceImportOrchestrator
         IJobRunExecutionScope executionScope,
         JobRunLifecycle jobRunLifecycle,
         ITenantTimeService tenantTimeService,
-        ITenantContext tenantContext,
         IOptions<FinanceImportOptions> options,
         TimeProvider timeProvider,
         ILogger<FinanceImportOrchestrator> logger,
@@ -102,7 +100,6 @@ public class FinanceImportOrchestrator
         _executionScope = executionScope;
         _jobRunLifecycle = jobRunLifecycle;
         _tenantTimeService = tenantTimeService;
-        _tenantContext = tenantContext;
         _options = options.Value;
         _timeProvider = timeProvider;
         _logger = logger;
@@ -237,10 +234,7 @@ public class FinanceImportOrchestrator
         IFinanceEntriesSource source,
         CancellationToken cancellationToken)
     {
-        Guid tenantId = _tenantContext.TenantId
-            ?? throw new InvalidOperationException("Cannot run a finance import without a resolved tenant.");
-
-        TimeZoneInfo timeZone = await _tenantTimeService.GetTimeZoneAsync(tenantId, cancellationToken);
+        TimeZoneInfo timeZone = await _tenantTimeService.GetTimeZoneAsync(cancellationToken);
         DateTimeOffset now = _timeProvider.GetUtcNow();
         DateOnly today = TenantTimeZones.DateAt(now, timeZone);
 

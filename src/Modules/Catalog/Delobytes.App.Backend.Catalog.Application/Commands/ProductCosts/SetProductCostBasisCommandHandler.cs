@@ -61,7 +61,6 @@ public class SetProductCostBasisCommandHandler
     private readonly IBomLineRepository _bomLineRepository;
     private readonly IComponentRepository _componentRepository;
     private readonly IProductDirectCostRepository _directCostRepository;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
     public SetProductCostBasisCommandHandler(
@@ -69,14 +68,12 @@ public class SetProductCostBasisCommandHandler
         IBomLineRepository bomLineRepository,
         IComponentRepository componentRepository,
         IProductDirectCostRepository directCostRepository,
-        ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _productRepository = productRepository;
         _bomLineRepository = bomLineRepository;
         _componentRepository = componentRepository;
         _directCostRepository = directCostRepository;
-        _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
 
@@ -93,7 +90,7 @@ public class SetProductCostBasisCommandHandler
 
         // ValidFrom of a new version is the tenant calendar date, not the UTC one: a switch made at
         // 01:00 in Samara belongs to the local working day, not to the previous UTC date.
-        DateOnly today = await _tenantTimeService.GetTodayAsync(_tenantContext, cancellationToken);
+        DateOnly today = await _tenantTimeService.GetTodayAsync(cancellationToken);
         DateTimeOffset now = DateTimeOffset.UtcNow;
 
         List<BomLine> openComposition = (await _bomLineRepository.GetOpenByProductIdAsync(product.Id, cancellationToken)).ToList();

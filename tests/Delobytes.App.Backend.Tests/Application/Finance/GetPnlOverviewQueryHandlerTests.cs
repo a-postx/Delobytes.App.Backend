@@ -184,7 +184,6 @@ public class GetPnlOverviewQueryHandlerTests
     {
         return new GetPnlOverviewQueryHandler(
             store,
-            BuildTenantContext(),
             BuildSettingsProvider().Object);
     }
 
@@ -258,23 +257,16 @@ public class GetPnlOverviewQueryHandlerTests
         };
     }
 
-    private static ITenantContext BuildTenantContext()
-    {
-        Mock<ITenantContext> tenant = new Mock<ITenantContext>();
-        tenant.SetupGet(t => t.TenantId).Returns(TenantId);
-        return tenant.Object;
-    }
-
     private static Mock<ITenantSettingsProvider> BuildSettingsProvider()
     {
         Mock<ITenantSettingsProvider> provider = new Mock<ITenantSettingsProvider>();
 
         provider
-            .Setup(p => p.GetAccountingSettingsAsync(TenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TenantAccountingSettings { Currency = "RUB", TimeZoneId = "UTC" });
 
         provider
-            .Setup(p => p.GetTaxProfileHistoryAsync(TenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetTaxProfileHistoryAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TenantTaxProfileSnapshot>());
 
         return provider;

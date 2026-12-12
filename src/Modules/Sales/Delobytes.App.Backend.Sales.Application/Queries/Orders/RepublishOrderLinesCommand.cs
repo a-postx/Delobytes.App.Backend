@@ -48,7 +48,6 @@ public class RepublishOrderLinesCommandHandler : IRequestHandler<RepublishOrderL
 
     private readonly IOrderLineRepublishRepository _repository;
     private readonly IEventPublisher _eventPublisher;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
     private readonly IOptions<SalesImportOptions> _options;
 
@@ -63,13 +62,11 @@ public class RepublishOrderLinesCommandHandler : IRequestHandler<RepublishOrderL
     public RepublishOrderLinesCommandHandler(
         IOrderLineRepublishRepository repository,
         IEventPublisher eventPublisher,
-        ITenantContext tenantContext,
         ITenantTimeService tenantTimeService,
         IOptions<SalesImportOptions> options)
     {
         _repository = repository;
         _eventPublisher = eventPublisher;
-        _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
         _options = options;
     }
@@ -79,12 +76,9 @@ public class RepublishOrderLinesCommandHandler : IRequestHandler<RepublishOrderL
         RepublishOrderLinesCommand request,
         CancellationToken cancellationToken)
     {
-        Guid tenantId = _tenantContext.TenantId
-            ?? throw new UnauthorizedAccessException("Пользователь не аутентифицирован.");
-
         int limit = Math.Clamp(request.MaxLines ?? DefaultMaxLines, 1, HardMaxLines);
 
-        TimeZoneInfo timeZone = await _tenantTimeService.GetTimeZoneAsync(tenantId, cancellationToken);
+        TimeZoneInfo timeZone = await _tenantTimeService.GetTimeZoneAsync(cancellationToken);
 
         DateTimeOffset? fromUtc = request.FromDate.HasValue
             ? TenantTimeZones.StartOfDayUtc(request.FromDate.Value, timeZone)

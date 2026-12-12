@@ -19,24 +19,22 @@ internal static class PnlViewFactory
     /// row without touching the database again.
     /// </remarks>
     public static async Task<TaxProfileTimeline> LoadTimelineAsync(
-        Guid tenantId,
         ITenantSettingsProvider settingsProvider,
         CancellationToken cancellationToken)
     {
         IReadOnlyList<TenantTaxProfileSnapshot> profiles =
-            await settingsProvider.GetTaxProfileHistoryAsync(tenantId, cancellationToken);
+            await settingsProvider.GetTaxProfileHistoryAsync(cancellationToken);
 
         return new TaxProfileTimeline(profiles);
     }
 
     public static async Task<List<PnlLineView>> BuildAsync(
         IReadOnlyList<PnlLineRow> rows,
-        Guid tenantId,
         ITenantSettingsProvider settingsProvider,
         CancellationToken cancellationToken,
         TimeZoneInfo? timeZone = null)
     {
-        TaxProfileTimeline timeline = await LoadTimelineAsync(tenantId, settingsProvider, cancellationToken);
+        TaxProfileTimeline timeline = await LoadTimelineAsync(settingsProvider, cancellationToken);
 
         List<PnlLineView> views = new(rows.Count);
 

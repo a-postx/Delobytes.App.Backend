@@ -33,20 +33,17 @@ public class UpsertProductBomCommandHandler : IRequestHandler<UpsertProductBomCo
     private readonly IBomLineRepository _repository;
     private readonly IComponentRepository _componentRepository;
     private readonly IProductDirectCostRepository _directCostRepository;
-    private readonly ITenantContext _tenantContext;
     private readonly ITenantTimeService _tenantTimeService;
 
     public UpsertProductBomCommandHandler(
         IBomLineRepository repository,
         IComponentRepository componentRepository,
         IProductDirectCostRepository directCostRepository,
-        ITenantContext tenantContext,
         ITenantTimeService tenantTimeService)
     {
         _repository = repository;
         _componentRepository = componentRepository;
         _directCostRepository = directCostRepository;
-        _tenantContext = tenantContext;
         _tenantTimeService = tenantTimeService;
     }
 
@@ -82,7 +79,7 @@ public class UpsertProductBomCommandHandler : IRequestHandler<UpsertProductBomCo
 
         // ValidFrom — календарная дата тенанта: UTC-дата на несколько часов отстаёт от
         // местной и сдвинула бы вступление состава в силу на предыдущий день.
-        DateOnly today = await _tenantTimeService.GetTodayAsync(_tenantContext, cancellationToken);
+        DateOnly today = await _tenantTimeService.GetTodayAsync(cancellationToken);
 
         // The two cost bases are alternatives, never a sum. The check runs before any mutation so a
         // rejected request leaves no trace of a change that never happened, and it reports the

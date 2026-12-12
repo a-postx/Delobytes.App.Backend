@@ -35,14 +35,11 @@ public class GetOrdersChartQueryHandlerTests
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Mock<IOrderStatsRepository> _repositoryMock = new();
     private readonly Mock<ITenantSettingsProvider> _settingsProviderMock = new();
-    private readonly Mock<ITenantContext> _tenantContextMock = new();
 
     public GetOrdersChartQueryHandlerTests()
     {
-        _tenantContextMock.Setup(t => t.TenantId).Returns(_tenantId);
-
         _settingsProviderMock
-            .Setup(p => p.GetAccountingSettingsAsync(_tenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TenantAccountingSettings { Currency = Currency, TimeZoneId = TenantTimeZoneId });
 
         _repositoryMock
@@ -312,10 +309,14 @@ public class GetOrdersChartQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_MissingTenant_ThrowsUnauthorizedAccessException()
+    public async Task Handle_MissingTenant_PropagatesTheSettingsProviderFailure()
     {
-        // Arrange: no tenant in the context means no accounting settings can be resolved either.
-        _tenantContextMock.Setup(t => t.TenantId).Returns((Guid?)null);
+        // Arrange: the handler takes its settings from the provider instead of reading the tenant
+        // itself, so a missing tenant must fail there and must not be swallowed here.
+        _settingsProviderMock
+            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new UnauthorizedAccessException("Пользователь не аутентифицирован."));
+
         GetOrdersChartQueryHandler handler = BuildHandler();
 
         // Act
@@ -323,10 +324,6 @@ public class GetOrdersChartQueryHandlerTests
 
         // Assert
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
-
-        _settingsProviderMock.Verify(
-            p => p.GetAccountingSettingsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
-            Times.Never);
     }
 
     [Fact]
@@ -334,7 +331,7 @@ public class GetOrdersChartQueryHandlerTests
     {
         // Arrange: an unresolvable zone must surface as a server error, not silently fall back to UTC.
         _settingsProviderMock
-            .Setup(p => p.GetAccountingSettingsAsync(_tenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TenantAccountingSettings { Currency = Currency, TimeZoneId = "Not/AZone" });
 
         GetOrdersChartQueryHandler handler = BuildHandler();
@@ -352,7 +349,7 @@ public class GetOrdersChartQueryHandlerTests
     {
         // Arrange
         _settingsProviderMock
-            .Setup(p => p.GetAccountingSettingsAsync(_tenantId, It.IsAny<CancellationToken>()))
+            .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TenantAccountingSettings { Currency = "USD", TimeZoneId = TenantTimeZoneId });
 
         GetOrdersChartQueryHandler handler = BuildHandler();
@@ -504,7 +501,6 @@ public class GetOrdersChartQueryHandlerTests
         return new GetOrdersChartQueryHandler(
             _repositoryMock.Object,
             _settingsProviderMock.Object,
-            _tenantContextMock.Object,
             new FixedTimeProvider(PinnedUtcNow));
     }
 }
