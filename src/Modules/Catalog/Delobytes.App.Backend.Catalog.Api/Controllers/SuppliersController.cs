@@ -2,6 +2,7 @@ using Delobytes.App.Backend.Catalog.Application.Commands.Suppliers;
 using Delobytes.App.Backend.Catalog.Application.Queries.Suppliers;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Delobytes.App.Backend.Catalog.Api.Controllers;
@@ -21,11 +22,36 @@ public class SuppliersController : ControllerBase
         _mediator = mediator;
     }
 
-    /// <summary>Gets all suppliers.</summary>
+    /// <summary>
+    /// Returns one page of suppliers filtered by status and search term, sorted.
+    /// Omitted isActive means both statuses; an omitted page means the first page — the endpoint
+    /// never returns the whole catalog in one response.
+    /// </summary>
     [HttpGet]
-    public async Task<ActionResult<GetSuppliersResponse>> GetAll(CancellationToken cancellationToken)
+    [ProducesResponseType(typeof(GetSuppliersResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<GetSuppliersResponse>> GetSuppliers(
+        [FromQuery] bool? isActive,
+        [FromQuery] string? search,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        [FromQuery] string? sortBy,
+        [FromQuery] string? sortDir,
+        [FromQuery] bool? includeCounts,
+        CancellationToken cancellationToken)
     {
-        GetSuppliersResponse response = await _mediator.Send(new GetSuppliersQuery(), cancellationToken);
+        GetSuppliersResponse response = await _mediator.Send(
+            new GetSuppliersQuery
+            {
+                IsActive = isActive,
+                Search = search,
+                Page = page,
+                PageSize = pageSize,
+                SortBy = sortBy,
+                SortDir = sortDir,
+                IncludeCounts = includeCounts ?? false,
+            },
+            cancellationToken);
+
         return Ok(response);
     }
 

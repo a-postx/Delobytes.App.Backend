@@ -405,8 +405,15 @@ public class SupplierCommandHandlerTests
         };
 
         _repoMock
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(suppliers);
+            .Setup(r => r.GetPagedAsync(
+                It.IsAny<bool?>(),
+                It.IsAny<string?>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((suppliers.Count, (IReadOnlyList<Supplier>)suppliers));
 
         GetSuppliersQueryHandler handler =
             new GetSuppliersQueryHandler(_repoMock.Object);
@@ -427,8 +434,15 @@ public class SupplierCommandHandlerTests
     {
         // Arrange
         _repoMock
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Supplier>());
+            .Setup(r => r.GetPagedAsync(
+                It.IsAny<bool?>(),
+                It.IsAny<string?>(),
+                It.IsAny<int>(),
+                It.IsAny<int>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((0, (IReadOnlyList<Supplier>)new List<Supplier>()));
 
         GetSuppliersQueryHandler handler =
             new GetSuppliersQueryHandler(_repoMock.Object);
