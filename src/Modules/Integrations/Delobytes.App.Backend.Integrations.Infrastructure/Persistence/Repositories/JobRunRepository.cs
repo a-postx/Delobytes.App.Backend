@@ -192,12 +192,6 @@ public class JobRunRepository : IJobRunRepository
     }
 
     /// <inheritdoc/>
-    public Task<ProductsImportJob?> GetProductsImportJobAsync(Guid jobRunId, CancellationToken cancellationToken)
-    {
-        return _context.ProductsImportJobs.FirstOrDefaultAsync(p => p.JobRunId == jobRunId, cancellationToken);
-    }
-
-    /// <inheritdoc/>
     public async Task CreateProductsImportJobAsync(ProductsImportJob job, CancellationToken cancellationToken)
     {
         _context.ProductsImportJobs.Add(job);

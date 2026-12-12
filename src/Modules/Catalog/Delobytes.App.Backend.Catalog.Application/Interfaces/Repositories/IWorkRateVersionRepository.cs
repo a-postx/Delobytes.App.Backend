@@ -6,8 +6,6 @@ public interface IWorkRateVersionRepository
 {
     public Task<WorkRateVersion?> GetActiveByWorkRateIdAsync(Guid workRateId, CancellationToken ct);
 
-    public Task<WorkRateVersion?> GetLatestByWorkRateIdAsync(Guid workRateId, CancellationToken ct);
-
     /// <summary>
     /// Returns the wage version that was effective on <paramref name="asOf"/>: the latest version whose
     /// ValidFrom does not exceed the date. Deactivation is deliberately ignored, because a version

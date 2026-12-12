@@ -1,5 +1,4 @@
 using Delobytes.App.Backend.Integrations.Domain.Entities;
-using Delobytes.App.Backend.Integrations.Domain.Enums;
 
 namespace Delobytes.App.Backend.Integrations.Application.Interfaces;
 
@@ -18,13 +17,6 @@ public interface IJobScheduleRepository
     /// Persists changes made to an existing schedule (LastRunAt/NextRunAt advanced by the scheduler).
     /// </summary>
     public Task UpdateAsync(JobSchedule schedule, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Returns the job types that already have a schedule on <paramref name="connectionId"/>, so a
-    /// caller creating schedules can skip the pairs that exist instead of provoking a unique
-    /// constraint violation.
-    /// </summary>
-    public Task<List<JobType>> GetScheduledJobTypesAsync(Guid connectionId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Disables every enabled schedule of <paramref name="connectionId"/>, so a deactivated

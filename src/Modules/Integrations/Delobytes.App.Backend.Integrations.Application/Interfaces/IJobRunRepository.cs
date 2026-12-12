@@ -108,11 +108,6 @@ public interface IJobRunRepository
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Finds the type-specific ProductsImport data for the given job run.
-    /// </summary>
-    public Task<ProductsImportJob?> GetProductsImportJobAsync(Guid jobRunId, CancellationToken cancellationToken);
-
-    /// <summary>
     /// Creates the type-specific ProductsImport row linked to an existing JobRun and persists it.
     /// </summary>
     public Task CreateProductsImportJobAsync(ProductsImportJob job, CancellationToken cancellationToken);

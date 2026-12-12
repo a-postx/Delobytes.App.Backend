@@ -36,7 +36,7 @@ public sealed class ApiSmokeTests : IClassFixture<ApiHost>
     [Theory]
     [InlineData("/api/catalogs/products")]
     [InlineData("/api/sales/orders/chart")]
-    [InlineData("/api/finance/pnl-lines")]
+    [InlineData("/api/finance/pnl-summary")]
     [InlineData("/api/tenant/legal-entity")]
     [InlineData("/api/integrations/channels")]
     public async Task ModuleRoute_WithoutToken_Returns401(string route)

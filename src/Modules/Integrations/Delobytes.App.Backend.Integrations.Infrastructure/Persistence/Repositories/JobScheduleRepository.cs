@@ -39,7 +39,9 @@ public class JobScheduleRepository : IJobScheduleRepository
         return _context.SaveChangesAsync(cancellationToken);
     }
 
-    /// <inheritdoc/>
+    /// <summary>
+    /// Returns the job types that already have a schedule on <paramref name="connectionId"/>.
+    /// </summary>
     public async Task<List<JobType>> GetScheduledJobTypesAsync(Guid connectionId, CancellationToken cancellationToken)
     {
         return await _context.JobSchedules

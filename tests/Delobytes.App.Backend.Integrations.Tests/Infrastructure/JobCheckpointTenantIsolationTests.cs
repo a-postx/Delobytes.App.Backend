@@ -149,9 +149,8 @@ public class JobCheckpointTenantIsolationTests
 
         using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantB.Object))
         {
-            JobRunRepository repository = new JobRunRepository(ctx);
-
-            ProductsImportJob? foreign = await repository.GetProductsImportJobAsync(productsImportId, CancellationToken.None);
+            ProductsImportJob? foreign = await ctx.ProductsImportJobs
+                .SingleOrDefaultAsync(job => job.JobRunId == productsImportId);
 
             foreign.Should().BeNull("another tenant's type-specific job row must not be readable");
             (await ctx.ProductsImportJobs.CountAsync()).Should().Be(0);

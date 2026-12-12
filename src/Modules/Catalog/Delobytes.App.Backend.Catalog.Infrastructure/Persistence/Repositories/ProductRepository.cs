@@ -85,14 +85,6 @@ public class ProductRepository : IProductRepository
             .FirstOrDefaultAsync(p => p.Id == id, ct);
     }
 
-    public async Task<IReadOnlyList<Product>> GetAllByStatusAsync(ProductStatus? status, CancellationToken ct)
-    {
-        return await BuildListQuery(status, null)
-            .OrderBy(p => p.Name)
-            .ThenBy(p => p.Id)
-            .ToListAsync(ct);
-    }
-
     public async Task<(int TotalCount, IReadOnlyList<Product> Items)> GetPagedAsync(
         ProductStatus? status,
         int? skip,

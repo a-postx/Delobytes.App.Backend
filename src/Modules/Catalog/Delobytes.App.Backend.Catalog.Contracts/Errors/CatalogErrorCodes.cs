@@ -37,4 +37,5 @@ public static class CatalogErrorCodes
     public static readonly ErrorCode ComponentUnitImmutable = new ErrorCode("catalog.component.unit_immutable", 409, "Единицу измерения нельзя изменить: от неё зависят сохранённые цены компонента и количества в составе товаров.");
     public static readonly ErrorCode ComponentInUse = new ErrorCode("catalog.component.in_use", 409, "Компонент входит в состав товаров. Уберите его из состава и повторите удаление.");
     public static readonly ErrorCode ChannelNotFound = new ErrorCode("catalog.channel.not_found", 404, "Канал продаж не найден.");
+    public static readonly ErrorCode ChannelDuplicate = new ErrorCode("catalog.channel.duplicate", 409, "Канал с таким шаблоном, кодом или названием уже существует.");
 }

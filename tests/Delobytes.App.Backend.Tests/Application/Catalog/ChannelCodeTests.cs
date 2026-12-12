@@ -6,7 +6,9 @@ using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Application.Commands.Channels;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Queries.Channels;
+using Delobytes.App.Backend.Catalog.Contracts.Errors;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
+using Delobytes.App.Backend.Contracts.Errors;
 using FluentAssertions;
 using Moq;
 using Xunit;
@@ -28,6 +30,9 @@ public class ChannelCodeTests
     public async Task CreateChannel_WithSystemTemplateCode_PersistsCode()
     {
         // Arrange
+        _repoMock
+            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Channel>());
         _repoMock
             .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
@@ -65,6 +70,9 @@ public class ChannelCodeTests
     {
         // Arrange: a custom channel has no system template, so there is no code to copy.
         _repoMock
+            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Channel>());
+        _repoMock
             .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
 
@@ -87,6 +95,89 @@ public class ChannelCodeTests
                 c.Code == null &&
                 c.IsCustom == true)),
             Times.Once);
+    }
+
+    [Fact]
+    public async Task CreateChannel_DuplicateSystemTemplate_IsRejected()
+    {
+        // Arrange: the channel auto-provisioned from a connection is already there, so a second
+        // one for the same marketplace would split costs and reports between two rows.
+        Channel existing = BuildChannel("Wildberries", code: "wildberries");
+        existing.SystemChannelTemplateId = Guid.NewGuid();
+
+        _repoMock
+            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Channel> { existing });
+
+        CreateChannelCommandHandler handler = new CreateChannelCommandHandler(_repoMock.Object);
+
+        // Act
+        Func<Task> act = () => handler.Handle(
+            new CreateChannelCommand
+            {
+                Name = "Wildberries second",
+                SystemChannelTemplateId = existing.SystemChannelTemplateId,
+                Code = "wildberries-second",
+            },
+            CancellationToken.None);
+
+        // Assert
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(CatalogErrorCodes.ChannelDuplicate);
+        _repoMock.Verify(r => r.Add(It.IsAny<Channel>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateChannel_DuplicateCode_IsRejectedCaseInsensitively()
+    {
+        // Arrange
+        _repoMock
+            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Channel> { BuildChannel("Ozon", code: "ozon") });
+
+        CreateChannelCommandHandler handler = new CreateChannelCommandHandler(_repoMock.Object);
+
+        // Act
+        Func<Task> act = () => handler.Handle(
+            new CreateChannelCommand
+            {
+                Name = "Ozon custom",
+                SystemChannelTemplateId = null,
+                Code = " OZON ",
+            },
+            CancellationToken.None);
+
+        // Assert
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(CatalogErrorCodes.ChannelDuplicate);
+        _repoMock.Verify(r => r.Add(It.IsAny<Channel>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateChannel_DuplicateName_IsRejected()
+    {
+        // Arrange: a custom channel has no template and no code, so the name is the only identity
+        // that can collide.
+        _repoMock
+            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Channel> { BuildChannel("My own shop", code: null) });
+
+        CreateChannelCommandHandler handler = new CreateChannelCommandHandler(_repoMock.Object);
+
+        // Act
+        Func<Task> act = () => handler.Handle(
+            new CreateChannelCommand
+            {
+                Name = "  my own SHOP  ",
+                SystemChannelTemplateId = null,
+                Code = null,
+            },
+            CancellationToken.None);
+
+        // Assert
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(CatalogErrorCodes.ChannelDuplicate);
+        _repoMock.Verify(r => r.Add(It.IsAny<Channel>()), Times.Never);
     }
 
     // ── GetChannelsQueryHandler ──────────────────────────────────────────

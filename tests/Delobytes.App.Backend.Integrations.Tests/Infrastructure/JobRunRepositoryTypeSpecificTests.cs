@@ -47,27 +47,12 @@ public class JobRunRepositoryTypeSpecificTests
 
         using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object))
         {
-            JobRunRepository repository = new JobRunRepository(ctx);
-
-            ProductsImportJob? persisted = await repository.GetProductsImportJobAsync(jobRun.Id, CancellationToken.None);
+            ProductsImportJob? persisted = await ctx.ProductsImportJobs
+                .SingleOrDefaultAsync(job => job.JobRunId == jobRun.Id);
 
             persisted.Should().NotBeNull();
             persisted!.JobRunId.Should().Be(jobRun.Id);
             persisted.TotalImportBatches.Should().BeNull();
         }
-    }
-
-    [Fact]
-    public async Task GetProductsImportJobAsync_ReturnsNull_WhenNoRowExists()
-    {
-        DbContextOptions<IntegrationsDbContext> options = IntegrationsTestData.Options("jobrun-type-specific");
-        Mock<ITenantContext> tenantMock = IntegrationsTestData.Tenant(Guid.NewGuid());
-
-        using IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object);
-        JobRunRepository repository = new JobRunRepository(ctx);
-
-        ProductsImportJob? result = await repository.GetProductsImportJobAsync(Guid.NewGuid(), CancellationToken.None);
-
-        result.Should().BeNull();
     }
 }

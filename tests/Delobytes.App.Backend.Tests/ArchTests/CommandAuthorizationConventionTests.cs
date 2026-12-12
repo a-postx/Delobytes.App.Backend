@@ -19,10 +19,6 @@ public class CommandAuthorizationConventionTests
 {
     private static readonly HashSet<string> AllowedWithoutRole = new(StringComparer.Ordinal)
     {
-        // Internal / not exposed over HTTP: scheduler-only or currently unreferenced.
-        nameof(StartOrdersImportCommand),
-        nameof(CancelProductsImportCommand),
-
         // Anonymous or self-service endpoints; access is checked by the handler itself.
         nameof(LoginCommand),
         nameof(RegisterCommand),

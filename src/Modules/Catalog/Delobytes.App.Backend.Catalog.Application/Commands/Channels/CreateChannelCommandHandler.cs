@@ -1,6 +1,8 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Contracts.Errors;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Contracts.Authorization;
+using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Identity;
 using MediatR;
 
@@ -50,6 +52,10 @@ public class CreateChannelCommandHandler : IRequestHandler<CreateChannelCommand,
 
     public async Task<CreateChannelResponse> Handle(CreateChannelCommand request, CancellationToken cancellationToken)
     {
+        List<Channel> existing = await _repository.GetAllAsync(cancellationToken);
+
+        EnsureNotDuplicate(request, existing);
+
         Channel channel = new Channel
         {
             Id = EntityId.New(),
@@ -65,5 +71,54 @@ public class CreateChannelCommandHandler : IRequestHandler<CreateChannelCommand,
         await _repository.SaveChangesAsync(cancellationToken);
 
         return new CreateChannelResponse { Id = channel.Id };
+    }
+
+    /// <summary>
+    /// Rejects a channel that would duplicate an existing one. A manual channel and the channel
+    /// provisioned from a connection are two rows for the same marketplace: the connection and its
+    /// imports point at one of them while costs and reports spread over both. The unique index on
+    /// (TenantId, SystemChannelTemplateId) stays the backstop for the template case; code and name
+    /// have no such index, so the check happens here.
+    /// </summary>
+    private static void EnsureNotDuplicate(CreateChannelCommand request, IReadOnlyCollection<Channel> existing)
+    {
+        if (request.SystemChannelTemplateId.HasValue
+            && existing.Any(channel => channel.SystemChannelTemplateId == request.SystemChannelTemplateId))
+        {
+            throw new AppException(
+                CatalogErrorCodes.ChannelDuplicate,
+                "Канал для этого шаблона уже существует.");
+        }
+
+        string? code = Normalize(request.Code);
+
+        if (code != null
+            && existing.Any(channel => string.Equals(
+                Normalize(channel.Code),
+                code,
+                StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new AppException(
+                CatalogErrorCodes.ChannelDuplicate,
+                $"Канал с кодом '{code}' уже существует.");
+        }
+
+        string name = Normalize(request.Name) ?? string.Empty;
+
+        if (name.Length > 0
+            && existing.Any(channel => string.Equals(
+                Normalize(channel.Name),
+                name,
+                StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new AppException(
+                CatalogErrorCodes.ChannelDuplicate,
+                $"Канал с названием '{name}' уже существует.");
+        }
+    }
+
+    private static string? Normalize(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 }

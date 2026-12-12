@@ -79,7 +79,7 @@ public class ProductRepositoryChannelIncludeTests
     }
 
     [Fact]
-    public async Task GetAllByStatusAsync_LoadsChannelProductsWithChannelNavigation_ForEveryProduct()
+    public async Task GetPagedAsync_LoadsChannelProductsWithChannelNavigation_ForEveryProduct()
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
@@ -123,9 +123,11 @@ public class ProductRepositoryChannelIncludeTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act
-        IReadOnlyList<Product> products = await repository.GetAllByStatusAsync(null, CancellationToken.None);
+        (int totalCount, IReadOnlyList<Product> products) = await repository.GetPagedAsync(
+            null, null, null, null, false, CancellationToken.None);
 
         // Assert
+        totalCount.Should().Be(2);
         products.Should().HaveCount(2);
 
         Product reloadedLinked = products.Single(p => p.Id == linkedProduct.Id);

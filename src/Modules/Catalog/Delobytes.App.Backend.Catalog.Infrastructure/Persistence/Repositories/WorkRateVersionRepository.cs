@@ -19,15 +19,6 @@ public class WorkRateVersionRepository : IWorkRateVersionRepository
             .FirstOrDefaultAsync(v => v.WorkRateId == workRateId && v.IsActive, ct);
     }
 
-    public Task<WorkRateVersion?> GetLatestByWorkRateIdAsync(Guid workRateId, CancellationToken ct)
-    {
-        return _context.WorkRateVersions
-            .Where(v => v.WorkRateId == workRateId)
-            .OrderByDescending(v => v.ValidFrom)
-            .ThenByDescending(v => v.CreatedAt)
-            .FirstOrDefaultAsync(ct);
-    }
-
     public Task<WorkRateVersion?> GetEffectiveAtAsync(Guid workRateId, DateOnly asOf, CancellationToken ct)
     {
         // IsActive is intentionally not filtered, matching the component price lookup: a wage

@@ -131,11 +131,6 @@ internal sealed class FakeJobRunRepository : IJobRunRepository
         return Task.FromResult(new List<JobRun>());
     }
 
-    public Task<ProductsImportJob?> GetProductsImportJobAsync(Guid jobRunId, CancellationToken cancellationToken)
-    {
-        return Task.FromResult<ProductsImportJob?>(null);
-    }
-
     public Task CreateProductsImportJobAsync(ProductsImportJob job, CancellationToken cancellationToken)
     {
         return Task.CompletedTask;

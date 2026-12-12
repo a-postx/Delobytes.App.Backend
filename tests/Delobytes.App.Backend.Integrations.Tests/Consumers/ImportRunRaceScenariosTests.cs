@@ -197,10 +197,6 @@ public class ImportRunRaceScenariosTests
                     CombinedErrors = null,
                 }));
 
-            _jobRunRepository
-                .Setup(r => r.GetProductsImportJobAsync(JobRun.Id, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new ProductsImportJob { JobRunId = JobRun.Id });
-
             _jobCheckpointRepository
                 .Setup(r => r.GetByJobRunIdAsync(JobRun.Id, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(withCheckpoint ? BuildCheckpoint() : null);
