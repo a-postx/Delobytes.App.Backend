@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
@@ -79,7 +80,7 @@ public class ProductRepositoryChannelIncludeTests
     }
 
     [Fact]
-    public async Task GetPagedAsync_LoadsChannelProductsWithChannelNavigation_ForEveryProduct()
+    public async Task GetListPageAsync_LoadsChannelLinkIdentityWithoutMaterialisingTheProductGraph()
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
@@ -88,14 +89,7 @@ public class ProductRepositoryChannelIncludeTests
         Channel wbChannel = new Channel { Id = Guid.NewGuid(), Name = "Wildberries", Code = "wildberries", IsActive = true, CreatedAt = DateTimeOffset.UtcNow };
         Channel ozonChannel = new Channel { Id = Guid.NewGuid(), Name = "Ozon", Code = "ozon", IsActive = true, CreatedAt = DateTimeOffset.UtcNow };
 
-        Product linkedProduct = new Product
-        {
-            Id = Guid.NewGuid(),
-            Code = "P-000001",
-            Sku = "SKU-001",
-            Name = "Linked product",
-            CreatedAt = DateTimeOffset.UtcNow,
-        };
+        Product linkedProduct = BuildProduct("P-000001", "SKU-001", "Linked product");
         linkedProduct.ChannelProducts.Add(new ChannelProduct
         {
             Id = Guid.NewGuid(),
@@ -106,14 +100,7 @@ public class ProductRepositoryChannelIncludeTests
             CreatedAt = DateTimeOffset.UtcNow,
         });
 
-        Product manualProduct = new Product
-        {
-            Id = Guid.NewGuid(),
-            Code = "P-000002",
-            Sku = "SKU-002",
-            Name = "Manual product",
-            CreatedAt = DateTimeOffset.UtcNow,
-        };
+        Product manualProduct = BuildProduct("P-000002", "SKU-002", "Manual product");
 
         setupContext.Channels.AddRange(wbChannel, ozonChannel);
         setupContext.Products.AddRange(linkedProduct, manualProduct);
@@ -123,20 +110,97 @@ public class ProductRepositoryChannelIncludeTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<Product> products) = await repository.GetPagedAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> rows) = await repository.GetListPageAsync(
             null, null, null, null, false, CancellationToken.None);
 
         // Assert
         totalCount.Should().Be(2);
-        products.Should().HaveCount(2);
+        rows.Should().HaveCount(2);
 
-        Product reloadedLinked = products.Single(p => p.Id == linkedProduct.Id);
-        reloadedLinked.ChannelProducts.Should().ContainSingle();
-        reloadedLinked.ChannelProducts.First().Channel.Should().NotBeNull();
-        reloadedLinked.ChannelProducts.First().Channel.Name.Should().Be("Wildberries");
+        ProductListRow linkedRow = rows.Single(row => row.Id == linkedProduct.Id);
+        ProductListChannelLinkRow link = linkedRow.ChannelLinks.Should().ContainSingle().Subject;
+        link.ChannelId.Should().Be(wbChannel.Id);
+        link.ChannelName.Should().Be("Wildberries");
+        link.ChannelCode.Should().Be("wildberries");
+        link.ExternalProductId.Should().Be("111");
 
-        Product reloadedManual = products.Single(p => p.Id == manualProduct.Id);
-        reloadedManual.ChannelProducts.Should().BeEmpty();
+        ProductListRow manualRow = rows.Single(row => row.Id == manualProduct.Id);
+        manualRow.ChannelLinks.Should().BeEmpty();
+
+        readContext.ChangeTracker.Entries().Should().BeEmpty(
+            "the list is projected and nothing in it is written back");
+    }
+
+    [Fact]
+    public async Task GetListPageAsync_ReadsOnlyTheThumbnailVariantAndSkipsCanonicalBarcodes()
+    {
+        // Arrange: the list renders one thumbnail; the large variant and the barcodes are not read.
+        string databaseName = Guid.NewGuid().ToString();
+        CatalogDbContext setupContext = BuildContext(databaseName);
+
+        Product product = BuildProduct("P-000001", "SKU-001", "Product with photos");
+
+        product.Barcodes.Add(new ProductBarcode
+        {
+            Id = Guid.NewGuid(),
+            ProductId = product.Id,
+            Value = "4600000000001",
+            Type = "EAN13",
+            IsDefault = true,
+            CreatedAt = DateTimeOffset.UtcNow,
+        });
+
+        product.Photos.Add(BuildPhoto(product.Id, "large", "product-photos/large.webp"));
+        product.Photos.Add(BuildPhoto(product.Id, ProductPhoto.ThumbnailSizeVariant, "product-photos/thumb.webp"));
+
+        setupContext.Products.Add(product);
+        await setupContext.SaveChangesAsync();
+
+        CatalogDbContext readContext = BuildContext(databaseName);
+        ProductRepository repository = new ProductRepository(readContext);
+
+        // Act
+        (int _, IReadOnlyList<ProductListRow> rows) = await repository.GetListPageAsync(
+            null, null, null, null, false, CancellationToken.None);
+
+        // Assert
+        ProductListRow row = rows.Should().ContainSingle().Subject;
+        row.Thumbnail.Should().NotBeNull();
+        row.Thumbnail!.SizeVariant.Should().Be(ProductPhoto.ThumbnailSizeVariant);
+        row.Thumbnail.StorageKey.Should().Be("product-photos/thumb.webp");
+
+        readContext.ChangeTracker.Entries().Should().BeEmpty();
+    }
+
+    private static Product BuildProduct(string code, string sku, string name)
+    {
+        return new Product
+        {
+            Id = Guid.NewGuid(),
+            Code = code,
+            Sku = sku,
+            Name = name,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+    }
+
+    private static ProductPhoto BuildPhoto(Guid productId, string sizeVariant, string storageKey)
+    {
+        return new ProductPhoto
+        {
+            Id = Guid.NewGuid(),
+            ProductId = productId,
+            DisplayOrder = 1,
+            SizeVariant = sizeVariant,
+            StorageKey = storageKey,
+            OriginalFileName = "photo.webp",
+            ContentType = "image/webp",
+            SizeBytes = 128,
+            Source = "Wildberries",
+            ExternalId = "1_" + sizeVariant,
+            Status = ProductPhotoStatus.Uploaded,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
     }
 
     private CatalogDbContext BuildContext(string databaseName)

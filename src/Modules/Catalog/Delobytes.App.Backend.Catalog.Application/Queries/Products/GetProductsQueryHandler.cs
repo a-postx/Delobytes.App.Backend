@@ -1,6 +1,5 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
-using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using MediatR;
 
@@ -137,6 +136,10 @@ public class ProductItem
     // Placeholder for future marketplace import source — manual entry for now
     public string CreationSource { get; set; } = "Manual";
 
+    /// <summary>
+    /// Canonical barcodes of the product. The list does not load them — it renders none — so the
+    /// list response leaves this <c>null</c> and only the single-product endpoint populates it.
+    /// </summary>
     public List<Products.ProductBarcodeDto>? Barcodes { get; set; }
 
     // The list view does not show dimensions; the single-product endpoint does.
@@ -182,7 +185,7 @@ public class GetProductsQueryHandler : IRequestHandler<GetProductsQuery, GetProd
 
         bool descending = string.Equals(request.SortDir, "desc", StringComparison.OrdinalIgnoreCase);
 
-        (int totalCount, IReadOnlyList<Product> products) = await _repository.GetPagedAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> rows) = await _repository.GetListPageAsync(
             request.Status,
             skip,
             take,
@@ -197,65 +200,7 @@ public class GetProductsQueryHandler : IRequestHandler<GetProductsQuery, GetProd
             TotalCount = totalCount,
             Page = page,
             PageSize = pageSize,
-            Items = products.Select(p => new ProductItem
-            {
-                Id = p.Id,
-                Code = p.Code,
-                Sku = p.Sku,
-                Name = p.Name,
-                Description = p.Description,
-                Status = p.Status,
-                HasActiveWorkRate = request.IncludeWorkRateCoverage
-                    && p.ProductWorkRates.Any(r => r.Status == ProductWorkRateStatus.Active),
-                CreatedAt = p.CreatedAt,
-                UpdatedAt = p.UpdatedAt,
-                ArchivedAt = p.ArchivedAt,
-                DeletionRequestedAt = p.DeletionRequestedAt,
-                DeletedAt = p.DeletedAt,
-                Barcodes = p.Barcodes
-                    .Select(b => new ProductBarcodeDto
-                    {
-                        Id = b.Id,
-                        Value = b.Value,
-                        Type = b.Type,
-                        IsDefault = b.IsDefault,
-                    })
-                    .ToList(),
-
-                // The list view does not show dimensions; the single-product endpoint does.
-                PackingUnit = null,
-
-                // The list view returns only canonical thumbnails; the single-product endpoint
-                // returns all variants, and channel galleries only on the product page.
-                Photos = p.Photos
-                    .Where(ph => ph.Status == ProductPhotoStatus.Uploaded && ph.SizeVariant == "thumbnail")
-                    .OrderBy(ph => ph.DisplayOrder)
-                    .Select(ph => new ProductPhotoDto
-                    {
-                        Id = ph.Id,
-                        DisplayOrder = ph.DisplayOrder,
-                        SizeVariant = ph.SizeVariant,
-                        Url = _photoService.GetPublicUrl(ph.StorageKey),
-                        Width = ph.Width,
-                        Height = ph.Height
-                    })
-                    .ToList(),
-                ChannelLinks = p.ChannelProducts
-                    .Select(cp => new ProductChannelLinkDto
-                    {
-                        ChannelId = cp.ChannelId,
-                        ChannelName = cp.Channel.Name,
-                        ChannelCode = cp.Channel.Code,
-                        ExternalProductId = cp.ExternalProductId,
-                        ExternalSku = cp.ExternalSku,
-                        Name = cp.Name,
-                        Description = cp.Description,
-                        PackingUnit = null,
-                        LastSyncedAt = cp.LastSyncedAt,
-                        IsActive = cp.IsActive,
-                    })
-                    .ToList(),
-            }).ToList(),
+            Items = rows.Select(MapItem).ToList(),
         };
 
         if (request.IncludeCounts)
@@ -270,5 +215,63 @@ public class GetProductsQueryHandler : IRequestHandler<GetProductsQuery, GetProd
         }
 
         return response;
+    }
+
+    private ProductItem MapItem(ProductListRow row)
+    {
+        return new ProductItem
+        {
+            Id = row.Id,
+            Code = row.Code,
+            Sku = row.Sku,
+            Name = row.Name,
+            Description = row.Description,
+            Status = row.Status,
+            HasActiveWorkRate = row.HasActiveWorkRate,
+            CreatedAt = row.CreatedAt,
+            UpdatedAt = row.UpdatedAt,
+            ArchivedAt = row.ArchivedAt,
+            DeletionRequestedAt = row.DeletionRequestedAt,
+            DeletedAt = row.DeletedAt,
+
+            // The list renders no barcodes; the single-product endpoint returns them.
+            Barcodes = null,
+
+            // The list view does not show dimensions; the single-product endpoint does.
+            PackingUnit = null,
+
+            // Only the row's picture is returned: the list shows a single thumbnail, while the
+            // single-product endpoint returns the whole gallery.
+            Photos = row.Thumbnail is null
+                ? new List<ProductPhotoDto>()
+                : new List<ProductPhotoDto>
+                {
+                    new()
+                    {
+                        Id = row.Thumbnail.Id,
+                        DisplayOrder = row.Thumbnail.DisplayOrder,
+                        SizeVariant = row.Thumbnail.SizeVariant,
+                        Url = _photoService.GetPublicUrl(row.Thumbnail.StorageKey),
+                        Width = row.Thumbnail.Width,
+                        Height = row.Thumbnail.Height,
+                    },
+                },
+
+            ChannelLinks = row.ChannelLinks
+                .Select(link => new ProductChannelLinkDto
+                {
+                    ChannelId = link.ChannelId,
+                    ChannelName = link.ChannelName,
+                    ChannelCode = link.ChannelCode,
+                    ExternalProductId = link.ExternalProductId,
+                    ExternalSku = link.ExternalSku,
+                    Name = link.Name,
+                    Description = link.Description,
+                    PackingUnit = null,
+                    LastSyncedAt = link.LastSyncedAt,
+                    IsActive = link.IsActive,
+                })
+                .ToList(),
+        };
     }
 }

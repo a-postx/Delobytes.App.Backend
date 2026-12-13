@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
@@ -26,7 +27,7 @@ public class ProductRepositorySearchTests
     private readonly Guid _tenantId = Guid.NewGuid();
 
     [Fact]
-    public async Task GetPagedAsync_SearchMatchesNameFragmentInDifferentCase()
+    public async Task GetListPageAsync_SearchMatchesNameFragmentInDifferentCase()
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
@@ -42,7 +43,7 @@ public class ProductRepositorySearchTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act: the stored name is "Blue Widget", the term arrives in lower case.
-        (int totalCount, IReadOnlyList<Product> items) = await repository.GetPagedAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
             null,
             null,
             null,
@@ -57,7 +58,7 @@ public class ProductRepositorySearchTests
     }
 
     [Fact]
-    public async Task GetPagedAsync_SearchMatchesProductCodeFragment()
+    public async Task GetListPageAsync_SearchMatchesProductCodeFragment()
     {
         // Arrange: Product.Code is searchable together with name and SKU.
         string databaseName = Guid.NewGuid().ToString();
@@ -73,7 +74,7 @@ public class ProductRepositorySearchTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<Product> items) = await repository.GetPagedAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
             null,
             null,
             null,
@@ -88,7 +89,7 @@ public class ProductRepositorySearchTests
     }
 
     [Fact]
-    public async Task GetPagedAsync_SearchMatchesSkuFragmentInDifferentCase()
+    public async Task GetListPageAsync_SearchMatchesSkuFragmentInDifferentCase()
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
@@ -104,7 +105,7 @@ public class ProductRepositorySearchTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act: the stored SKU is upper case, the term is lower case.
-        (int totalCount, IReadOnlyList<Product> items) = await repository.GetPagedAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
             null,
             null,
             null,
@@ -119,7 +120,7 @@ public class ProductRepositorySearchTests
     }
 
     [Fact]
-    public async Task GetPagedAsync_SearchMatchesWhenOnlySkuContainsTheTerm()
+    public async Task GetListPageAsync_SearchMatchesWhenOnlySkuContainsTheTerm()
     {
         // Arrange: the name has nothing in common with the term, only the SKU does --
         // this is the "Name OR Sku" half of the contract.
@@ -136,7 +137,7 @@ public class ProductRepositorySearchTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<Product> items) = await repository.GetPagedAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
             null,
             null,
             null,
@@ -151,7 +152,7 @@ public class ProductRepositorySearchTests
     }
 
     [Fact]
-    public async Task GetPagedAsync_SearchWithSurroundingWhitespace_MatchesTrimmedTerm()
+    public async Task GetListPageAsync_SearchWithSurroundingWhitespace_MatchesTrimmedTerm()
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
@@ -167,7 +168,7 @@ public class ProductRepositorySearchTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act: user typed trailing/leading spaces around the term.
-        (int totalCount, IReadOnlyList<Product> items) = await repository.GetPagedAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
             null,
             null,
             null,
@@ -186,7 +187,7 @@ public class ProductRepositorySearchTests
     [InlineData("   ")]
     [InlineData("\t")]
     [InlineData(null)]
-    public async Task GetPagedAsync_BlankSearch_DoesNotFilter(string? search)
+    public async Task GetListPageAsync_BlankSearch_DoesNotFilter(string? search)
     {
         // Arrange: an empty or whitespace-only term must behave exactly like a missing parameter.
         string databaseName = Guid.NewGuid().ToString();
@@ -201,7 +202,7 @@ public class ProductRepositorySearchTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<Product> items) = await repository.GetPagedAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
             null,
             null,
             null,
@@ -216,7 +217,7 @@ public class ProductRepositorySearchTests
     }
 
     [Fact]
-    public async Task GetPagedAsync_SearchTermLongerThanNameColumn_IsTruncatedTo200Characters()
+    public async Task GetListPageAsync_SearchTermLongerThanNameColumn_IsTruncatedTo200Characters()
     {
         // Arrange: a term capped at the name column length (200) matches a 200-character name;
         // the same term with extra trailing characters must behave identically, which only holds
@@ -235,7 +236,7 @@ public class ProductRepositorySearchTests
         string overlongSearch = new string('a', 200) + "ZZZ";
 
         // Act
-        (int totalCount, IReadOnlyList<Product> _) = await repository.GetPagedAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> _) = await repository.GetListPageAsync(
             null,
             null,
             null,
@@ -249,7 +250,7 @@ public class ProductRepositorySearchTests
     }
 
     [Fact]
-    public async Task GetPagedAsync_NoMatch_ReturnsEmptyResultAndZeroTotalCount()
+    public async Task GetListPageAsync_NoMatch_ReturnsEmptyResultAndZeroTotalCount()
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
@@ -264,7 +265,7 @@ public class ProductRepositorySearchTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<Product> items) = await repository.GetPagedAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
             null,
             null,
             null,
@@ -279,7 +280,7 @@ public class ProductRepositorySearchTests
     }
 
     [Fact]
-    public async Task GetPagedAsync_SearchAndStatus_AreCombinedWithAnd()
+    public async Task GetListPageAsync_SearchAndStatus_AreCombinedWithAnd()
     {
         // Arrange: the term matches three products, but only one of them is Archived --
         // status must keep filtering the search results, not replace the filter.
@@ -298,7 +299,7 @@ public class ProductRepositorySearchTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<Product> items) = await repository.GetPagedAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
             ProductStatus.Archived,
             null,
             null,
@@ -314,7 +315,7 @@ public class ProductRepositorySearchTests
     }
 
     [Fact]
-    public async Task GetPagedAsync_SearchWithPaging_CountsFilteredRowsAndPagesTheFilteredSet()
+    public async Task GetListPageAsync_SearchWithPaging_CountsFilteredRowsAndPagesTheFilteredSet()
     {
         // Arrange: five rows match the search out of eight; paging must be applied after the
         // filter, so TotalCount reports 5 and page 2 of size 2 holds rows 3 and 4 of the match.
@@ -339,7 +340,7 @@ public class ProductRepositorySearchTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act: skip 2, take 2 out of the filtered set.
-        (int totalCount, IReadOnlyList<Product> items) = await repository.GetPagedAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
             null,
             skip: 2,
             take: 2,
@@ -411,7 +412,7 @@ public class ProductRepositorySearchTests
     }
 
     [Fact]
-    public async Task GetPagedAsync_SearchMatchingOnlyChannelName_DoesNotMatch()
+    public async Task GetListPageAsync_SearchMatchingOnlyChannelName_DoesNotMatch()
     {
         // Arrange: the channel's copy of the name is separate data; the catalogue search covers
         // the product's own code, name and SKU.
@@ -437,7 +438,7 @@ public class ProductRepositorySearchTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act
-        (int totalCount, _) = await repository.GetPagedAsync(
+        (int totalCount, _) = await repository.GetListPageAsync(
             null,
             null,
             null,

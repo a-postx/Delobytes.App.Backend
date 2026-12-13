@@ -14,6 +14,9 @@ namespace Delobytes.App.Backend.Catalog.Domain.Entities;
 /// </remarks>
 public class ProductPhoto : ITenantScoped, IAuditableEntity, IRowVersionedEntity, IPhotoRow
 {
+    /// <summary>The size variant the product list renders.</summary>
+    public const string ThumbnailSizeVariant = "thumbnail";
+
     public Guid Id { get; set; }
 
     public Guid ProductId { get; set; }

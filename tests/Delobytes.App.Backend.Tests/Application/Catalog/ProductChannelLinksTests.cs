@@ -133,25 +133,24 @@ public class ProductChannelLinksTests
     [Fact]
     public async Task GetProducts_MapsChannelLinksPerProduct_WithoutMixingThemUp()
     {
-        // Arrange
+        // Arrange: the list read model carries the link identities of each product.
         Guid wbChannelId = Guid.NewGuid();
-        Product linkedProduct = BuildProduct(name: "Linked product");
-        linkedProduct.ChannelProducts.Add(new ChannelProduct
+        ProductListRow linkedRow = BuildListRow(name: "Linked product");
+        linkedRow.ChannelLinks.Add(new ProductListChannelLinkRow
         {
-            Id = Guid.NewGuid(),
-            ProductId = linkedProduct.Id,
+            ProductId = linkedRow.Id,
             ChannelId = wbChannelId,
-            Channel = BuildChannel(wbChannelId, "Wildberries", "wildberries"),
+            ChannelName = "Wildberries",
+            ChannelCode = "wildberries",
             ExternalProductId = "111",
             IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow,
         });
 
-        Product manualProduct = BuildProduct(name: "Manual product");
+        ProductListRow manualRow = BuildListRow(name: "Manual product");
 
-        // The list query now goes through GetPagedAsync; TotalCount mirrors the returned slice.
+        // TotalCount mirrors the returned slice.
         _repositoryMock
-            .Setup(r => r.GetPagedAsync(
+            .Setup(r => r.GetListPageAsync(
                 It.IsAny<ProductStatus?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
@@ -160,7 +159,7 @@ public class ProductChannelLinksTests
                 It.IsAny<CancellationToken>(),
                 It.IsAny<string?>(),
                 It.IsAny<bool>()))
-            .ReturnsAsync((2, new List<Product> { linkedProduct, manualProduct }));
+            .ReturnsAsync((2, new List<ProductListRow> { linkedRow, manualRow }));
 
         GetProductsQueryHandler handler = new GetProductsQueryHandler(_repositoryMock.Object, _photoServiceMock.Object);
 
@@ -170,12 +169,12 @@ public class ProductChannelLinksTests
         // Assert
         response.Items.Should().HaveCount(2);
 
-        ProductItem linkedItem = response.Items.Should().ContainSingle(i => i.Id == linkedProduct.Id).Which;
+        ProductItem linkedItem = response.Items.Should().ContainSingle(i => i.Id == linkedRow.Id).Which;
         linkedItem.ChannelLinks.Should().ContainSingle();
         linkedItem.ChannelLinks![0].ChannelCode.Should().Be("wildberries");
         linkedItem.ChannelLinks[0].ExternalProductId.Should().Be("111");
 
-        ProductItem manualItem = response.Items.Should().ContainSingle(i => i.Id == manualProduct.Id).Which;
+        ProductItem manualItem = response.Items.Should().ContainSingle(i => i.Id == manualRow.Id).Which;
         manualItem.ChannelLinks.Should().BeEmpty();
     }
 
@@ -185,30 +184,28 @@ public class ProductChannelLinksTests
         // Arrange: the same product can be sold on several marketplaces at once.
         Guid wbChannelId = Guid.NewGuid();
         Guid ozonChannelId = Guid.NewGuid();
-        Product product = BuildProduct();
-        product.ChannelProducts.Add(new ChannelProduct
+        ProductListRow row = BuildListRow();
+        row.ChannelLinks.Add(new ProductListChannelLinkRow
         {
-            Id = Guid.NewGuid(),
-            ProductId = product.Id,
+            ProductId = row.Id,
             ChannelId = wbChannelId,
-            Channel = BuildChannel(wbChannelId, "Wildberries", "wildberries"),
+            ChannelName = "Wildberries",
+            ChannelCode = "wildberries",
             ExternalProductId = "111",
             IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow,
         });
-        product.ChannelProducts.Add(new ChannelProduct
+        row.ChannelLinks.Add(new ProductListChannelLinkRow
         {
-            Id = Guid.NewGuid(),
-            ProductId = product.Id,
+            ProductId = row.Id,
             ChannelId = ozonChannelId,
-            Channel = BuildChannel(ozonChannelId, "Ozon", "ozon"),
+            ChannelName = "Ozon",
+            ChannelCode = "ozon",
             ExternalProductId = "222",
             IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow,
         });
 
         _repositoryMock
-            .Setup(r => r.GetPagedAsync(
+            .Setup(r => r.GetListPageAsync(
                 It.IsAny<ProductStatus?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
@@ -217,7 +214,7 @@ public class ProductChannelLinksTests
                 It.IsAny<CancellationToken>(),
                 It.IsAny<string?>(),
                 It.IsAny<bool>()))
-            .ReturnsAsync((1, new List<Product> { product }));
+            .ReturnsAsync((1, new List<ProductListRow> { row }));
 
         GetProductsQueryHandler handler = new GetProductsQueryHandler(_repositoryMock.Object, _photoServiceMock.Object);
 
@@ -226,6 +223,18 @@ public class ProductChannelLinksTests
 
         // Assert
         response.Items.Should().ContainSingle().Which.ChannelLinks.Should().HaveCount(2);
+    }
+
+    private static ProductListRow BuildListRow(string? name = null)
+    {
+        return new ProductListRow
+        {
+            Id = Guid.NewGuid(),
+            Code = "P-" + Guid.NewGuid().ToString("N")[..6],
+            Sku = "SKU-" + Guid.NewGuid().ToString("N")[..8],
+            Name = name ?? "Test product",
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
     }
 
     private static Product BuildProduct(string? name = null)

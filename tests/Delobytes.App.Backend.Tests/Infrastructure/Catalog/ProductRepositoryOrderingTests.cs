@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
@@ -26,7 +27,7 @@ public class ProductRepositoryOrderingTests
     private readonly Guid _tenantId = Guid.NewGuid();
 
     [Fact]
-    public async Task GetPagedAsync_SortByUpdatedAtDescending_OrdersByLastModificationWithCreatedAtFallback()
+    public async Task GetListPageAsync_SortByUpdatedAtDescending_OrdersByLastModificationWithCreatedAtFallback()
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
@@ -52,7 +53,7 @@ public class ProductRepositoryOrderingTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<Product> items) = await repository.GetPagedAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
             null,
             null,
             null,
@@ -66,7 +67,7 @@ public class ProductRepositoryOrderingTests
     }
 
     [Fact]
-    public async Task GetPagedAsync_SortByUpdatedAtAscending_PutsNeverEditedProductsByCreationMoment()
+    public async Task GetListPageAsync_SortByUpdatedAtAscending_PutsNeverEditedProductsByCreationMoment()
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
@@ -87,7 +88,7 @@ public class ProductRepositoryOrderingTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act
-        (int _, IReadOnlyList<Product> items) = await repository.GetPagedAsync(
+        (int _, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
             null,
             null,
             null,
@@ -100,7 +101,7 @@ public class ProductRepositoryOrderingTests
     }
 
     [Fact]
-    public async Task GetPagedAsync_UnknownSortKey_FallsBackToName()
+    public async Task GetListPageAsync_UnknownSortKey_FallsBackToName()
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
@@ -116,7 +117,7 @@ public class ProductRepositoryOrderingTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act
-        (int _, IReadOnlyList<Product> items) = await repository.GetPagedAsync(
+        (int _, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
             null,
             null,
             null,
@@ -129,7 +130,7 @@ public class ProductRepositoryOrderingTests
     }
 
     [Fact]
-    public async Task GetPagedAsync_SortByCode_OrdersByProductCode()
+    public async Task GetListPageAsync_SortByCode_OrdersByProductCode()
     {
         // Arrange: names and codes order differently, so the assertion cannot be satisfied by the
         // default name ordering.
@@ -148,7 +149,7 @@ public class ProductRepositoryOrderingTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act
-        (int _, IReadOnlyList<Product> items) = await repository.GetPagedAsync(
+        (int _, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
             null,
             null,
             null,

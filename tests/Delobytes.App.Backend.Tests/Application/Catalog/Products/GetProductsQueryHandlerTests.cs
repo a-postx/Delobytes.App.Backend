@@ -3,7 +3,6 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
-using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using FluentAssertions;
 using Moq;
@@ -15,7 +14,8 @@ namespace Delobytes.App.Backend.Tests.Application.Catalog.Products;
 /// Tests for GetProductsQueryHandler.
 /// Validates the mandatory paging contract: a null page serves the first page with the default
 /// size, a supplied page drives Skip/Take and clamping, sortBy/sortDir resolve through the handler
-/// before reaching the repository, and status/search/includeCounts are passed through.
+/// before reaching the repository, and status/search/includeCounts are passed through. The handler
+/// also maps the list read model: a single thumbnail, channel link identities and no barcodes.
 /// </summary>
 public class GetProductsQueryHandlerTests
 {
@@ -30,7 +30,7 @@ public class GetProductsQueryHandlerTests
         _handler = new GetProductsQueryHandler(_repositoryMock.Object, _photoServiceMock.Object);
 
         _repositoryMock
-            .Setup(r => r.GetPagedAsync(
+            .Setup(r => r.GetListPageAsync(
                 It.IsAny<ProductStatus?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
@@ -39,7 +39,7 @@ public class GetProductsQueryHandlerTests
                 It.IsAny<CancellationToken>(),
                 It.IsAny<string?>(),
                 It.IsAny<bool>()))
-            .ReturnsAsync((0, new List<Product>()));
+            .ReturnsAsync((0, new List<ProductListRow>()));
 
         _repositoryMock
             .Setup(r => r.GetStatusCountsAsync(
@@ -52,9 +52,9 @@ public class GetProductsQueryHandlerTests
     public async Task Handle_NoPage_ServesFirstPageInsteadOfTheWholeCatalog()
     {
         // Arrange: the default page size is 50, so an omitted page must still bound the response.
-        List<Product> products = new() { BuildProduct(), BuildProduct(), BuildProduct() };
+        List<ProductListRow> rows = new() { BuildRow(), BuildRow(), BuildRow() };
         _repositoryMock
-            .Setup(r => r.GetPagedAsync(
+            .Setup(r => r.GetListPageAsync(
                 null,
                 0,
                 50,
@@ -63,7 +63,7 @@ public class GetProductsQueryHandlerTests
                 It.IsAny<CancellationToken>(),
                 It.IsAny<string?>(),
                 It.IsAny<bool>()))
-            .ReturnsAsync((products.Count, products));
+            .ReturnsAsync((rows.Count, rows));
 
         // Act
         GetProductsResponse response = await _handler.Handle(new GetProductsQuery(), CancellationToken.None);
@@ -75,7 +75,7 @@ public class GetProductsQueryHandlerTests
         response.PageSize.Should().Be(50);
 
         _repositoryMock.Verify(
-            r => r.GetPagedAsync(
+            r => r.GetListPageAsync(
                 null,
                 0,
                 50,
@@ -98,7 +98,7 @@ public class GetProductsQueryHandlerTests
 
         // Assert
         _repositoryMock.Verify(
-            r => r.GetPagedAsync(
+            r => r.GetListPageAsync(
                 null,
                 10,
                 10,
@@ -125,7 +125,7 @@ public class GetProductsQueryHandlerTests
         // Assert
         response.PageSize.Should().Be(expectedPageSize);
         _repositoryMock.Verify(
-            r => r.GetPagedAsync(
+            r => r.GetListPageAsync(
                 null,
                 0,
                 expectedPageSize,
@@ -151,7 +151,7 @@ public class GetProductsQueryHandlerTests
         // Assert
         response.Page.Should().Be(1);
         _repositoryMock.Verify(
-            r => r.GetPagedAsync(
+            r => r.GetListPageAsync(
                 null,
                 0,
                 50,
@@ -180,7 +180,7 @@ public class GetProductsQueryHandlerTests
         await _handler.Handle(query, CancellationToken.None);
 
         _repositoryMock.Verify(
-            r => r.GetPagedAsync(
+            r => r.GetListPageAsync(
                 It.IsAny<ProductStatus?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
@@ -207,7 +207,7 @@ public class GetProductsQueryHandlerTests
         await _handler.Handle(query, CancellationToken.None);
 
         _repositoryMock.Verify(
-            r => r.GetPagedAsync(
+            r => r.GetListPageAsync(
                 It.IsAny<ProductStatus?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
@@ -270,7 +270,7 @@ public class GetProductsQueryHandlerTests
 
         // Assert
         _repositoryMock.Verify(
-            r => r.GetPagedAsync(
+            r => r.GetListPageAsync(
                 ProductStatus.Archived,
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
@@ -296,7 +296,7 @@ public class GetProductsQueryHandlerTests
         await _handler.Handle(query, CancellationToken.None);
 
         _repositoryMock.Verify(
-            r => r.GetPagedAsync(
+            r => r.GetListPageAsync(
                 It.IsAny<ProductStatus?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
@@ -313,35 +313,26 @@ public class GetProductsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ProductWithCodeAndChannelLink_ProjectsCodeAndChannelFieldsWithNullUnit()
+    public async Task Handle_ListRow_MapsChannelLinkIdentityWithoutBarcodes()
     {
         Guid channelId = Guid.NewGuid();
-
-        Product product = BuildProduct();
-        product.Code = "P-000042";
-        product.ChannelProducts.Add(new ChannelProduct
+        ProductListRow row = BuildRow();
+        row.Code = "P-000042";
+        row.ChannelLinks.Add(new ProductListChannelLinkRow
         {
-            Id = Guid.NewGuid(),
-            ProductId = product.Id,
+            ProductId = row.Id,
             ChannelId = channelId,
+            ChannelName = "Ozon",
+            ChannelCode = "ozon",
             ExternalProductId = "1088660899",
             ExternalSku = "квр-10",
             Name = "Channel name",
             Description = "Channel description",
             IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow,
-            Channel = new Channel
-            {
-                Id = channelId,
-                Name = "Ozon",
-                Code = "ozon",
-                IsActive = true,
-                CreatedAt = DateTimeOffset.UtcNow,
-            },
         });
 
         _repositoryMock
-            .Setup(r => r.GetPagedAsync(
+            .Setup(r => r.GetListPageAsync(
                 null,
                 0,
                 50,
@@ -350,14 +341,17 @@ public class GetProductsQueryHandlerTests
                 It.IsAny<CancellationToken>(),
                 null,
                 false))
-            .ReturnsAsync((1, new List<Product> { product }));
+            .ReturnsAsync((1, new List<ProductListRow> { row }));
 
         GetProductsResponse response = await _handler.Handle(new GetProductsQuery(), CancellationToken.None);
 
         ProductItem item = response.Items.Should().ContainSingle().Subject;
         item.Code.Should().Be("P-000042");
+        item.Barcodes.Should().BeNull("the list renders no barcodes and does not read them");
 
         ProductChannelLinkDto link = item.ChannelLinks.Should().ContainSingle().Subject;
+        link.ChannelName.Should().Be("Ozon");
+        link.ChannelCode.Should().Be("ozon");
         link.Name.Should().Be("Channel name");
         link.Description.Should().Be("Channel description");
         link.ExternalProductId.Should().Be("1088660899");
@@ -367,11 +361,111 @@ public class GetProductsQueryHandlerTests
         link.Photos.Should().BeNull("the list does not load channel galleries");
     }
 
-    private static Product BuildProduct()
+    [Fact]
+    public async Task Handle_ListRowWithThumbnail_MapsOnePhotoWithPublicUrl()
     {
-        return new Product
+        // Arrange: the read model carries the storage key; the handler builds the public URL.
+        ProductListRow row = BuildRow();
+        ProductListPhotoRow thumbnail = new()
+        {
+            ProductId = row.Id,
+            Id = Guid.NewGuid(),
+            DisplayOrder = 1,
+            SizeVariant = "thumbnail",
+            StorageKey = "product-photos/tenant/product/thumb.webp",
+            Width = 240,
+            Height = 320,
+        };
+        row.Thumbnail = thumbnail;
+
+        _photoServiceMock
+            .Setup(s => s.GetPublicUrl(thumbnail.StorageKey))
+            .Returns("https://storage.example/product-photos/tenant/product/thumb.webp");
+
+        _repositoryMock
+            .Setup(r => r.GetListPageAsync(
+                It.IsAny<ProductStatus?>(),
+                It.IsAny<int?>(),
+                It.IsAny<int?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
+                It.IsAny<CancellationToken>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>()))
+            .ReturnsAsync((1, new List<ProductListRow> { row }));
+
+        // Act
+        GetProductsResponse response = await _handler.Handle(new GetProductsQuery(), CancellationToken.None);
+
+        // Assert
+        ProductPhotoDto photo = response.Items.Should().ContainSingle().Subject.Photos.Should().ContainSingle().Subject;
+        photo.Id.Should().Be(row.Thumbnail.Id);
+        photo.DisplayOrder.Should().Be(1);
+        photo.SizeVariant.Should().Be("thumbnail");
+        photo.Url.Should().Be("https://storage.example/product-photos/tenant/product/thumb.webp");
+        photo.Width.Should().Be(240);
+        photo.Height.Should().Be(320);
+    }
+
+    [Fact]
+    public async Task Handle_ListRowWithoutThumbnail_ReturnsEmptyPhotoList()
+    {
+        // Arrange: no thumbnail means "no picture", not a null collection.
+        _repositoryMock
+            .Setup(r => r.GetListPageAsync(
+                It.IsAny<ProductStatus?>(),
+                It.IsAny<int?>(),
+                It.IsAny<int?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
+                It.IsAny<CancellationToken>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>()))
+            .ReturnsAsync((1, new List<ProductListRow> { BuildRow() }));
+
+        // Act
+        GetProductsResponse response = await _handler.Handle(new GetProductsQuery(), CancellationToken.None);
+
+        // Assert
+        response.Items.Should().ContainSingle().Which.Photos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_WorkRateCoverageFlag_IsTakenFromTheReadModel()
+    {
+        // The repository resolves the flag for the page; the handler must not re-read the rates.
+        ProductListRow covered = BuildRow();
+        covered.HasActiveWorkRate = true;
+        ProductListRow uncovered = BuildRow();
+
+        _repositoryMock
+            .Setup(r => r.GetListPageAsync(
+                It.IsAny<ProductStatus?>(),
+                It.IsAny<int?>(),
+                It.IsAny<int?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
+                It.IsAny<CancellationToken>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>()))
+            .ReturnsAsync((2, new List<ProductListRow> { covered, uncovered }));
+
+        // Act
+        GetProductsResponse response = await _handler.Handle(
+            new GetProductsQuery { IncludeWorkRateCoverage = true },
+            CancellationToken.None);
+
+        // Assert
+        response.Items.Should().Contain(i => i.Id == covered.Id && i.HasActiveWorkRate);
+        response.Items.Should().Contain(i => i.Id == uncovered.Id && !i.HasActiveWorkRate);
+    }
+
+    private static ProductListRow BuildRow()
+    {
+        return new ProductListRow
         {
             Id = Guid.NewGuid(),
+            Code = "P-" + Guid.NewGuid().ToString("N")[..6],
             Sku = "SKU-" + Guid.NewGuid().ToString("N")[..8],
             Name = "Test product",
             CreatedAt = DateTimeOffset.UtcNow,

@@ -40,7 +40,9 @@ public interface IProductRepository
     public Task<Product?> GetWithChannelProductsByIdAsync(Guid id, CancellationToken ct);
 
     /// <summary>
-    /// Returns one page of products together with the total count of matching rows.
+    /// Returns one page of the product list together with the total count of matching rows. Rows are
+    /// projected and read without tracking: the list renders a card, a thumbnail and the identities
+    /// of the channel links, so it never materialises the product graph or its canonical barcodes.
     /// </summary>
     /// <param name="status">Status filter; null means "all statuses".</param>
     /// <param name="skip">Rows to skip; null or negative means none. Applied after ordering.</param>
@@ -55,11 +57,10 @@ public interface IProductRepository
     /// The term is trimmed and truncated to 200 characters; null, empty or whitespace-only means
     /// "no filter". Paging is applied after this filter, so the returned total count describes the
     /// filtered set.</param>
-    /// <param name="includeWorkRateCoverage">When true, the work rate versions of each returned
-    /// product are loaded as well, so the caller can tell whether the product is covered by an
-    /// active rate. Off by default: it costs an extra collection include per product.</param>
-    /// <returns>The unpaged total count and the requested slice of products.</returns>
-    public Task<(int TotalCount, IReadOnlyList<Product> Items)> GetPagedAsync(
+    /// <param name="includeWorkRateCoverage">When true, every returned row reports whether the
+    /// product has an active work rate. Off by default: it costs one extra query for the page.</param>
+    /// <returns>The unpaged total count and the requested slice of list rows.</returns>
+    public Task<(int TotalCount, IReadOnlyList<ProductListRow> Items)> GetListPageAsync(
         ProductStatus? status,
         int? skip,
         int? take,
