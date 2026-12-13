@@ -125,7 +125,7 @@ public class TenantSettingsProviderTests
             new DateOnly(2026, 1, 1));
 
         history[1].RatePercent.Should().Be(15m);
-        history[1].Vat.Should().Be(VatType.TwentyTwo);
+        history[1].Vat.Should().Be(VatType.Seven);
         history[1].Regime.Should().Be(TaxRegime.UsnIncome);
     }
 
@@ -156,7 +156,7 @@ public class TenantSettingsProviderTests
             TenantId = tenantId,
             Regime = TaxRegime.UsnIncome,
             RatePercent = ratePercent,
-            Vat = VatType.TwentyTwo,
+            Vat = VatType.Seven,
             ValidFrom = validFrom,
             CreatedAt = DateTimeOffset.UtcNow,
         };

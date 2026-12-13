@@ -111,6 +111,7 @@ public class CreateTenantTaxProfileCommandValidatorTests
     }
 
     [Theory]
+    [InlineData(4)] // 22%: возвратный НДС вне области упрощённого учёта, значение больше не объявлено
     [InlineData(0)]
     [InlineData(5)]
     [InlineData(-1)]

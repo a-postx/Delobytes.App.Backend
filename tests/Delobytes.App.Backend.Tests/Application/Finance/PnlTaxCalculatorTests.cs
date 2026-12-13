@@ -16,7 +16,6 @@ public class PnlTaxCalculatorTests
     [InlineData(VatType.None, 0)]
     [InlineData(VatType.Five, 5)]
     [InlineData(VatType.Seven, 7)]
-    [InlineData(VatType.TwentyTwo, 22)]
     public void VatRate_ReturnsTheRateOfTheMode(VatType vat, int expected)
     {
         PnlTaxCalculator.VatRate(vat).Should().Be(expected);
@@ -26,7 +25,6 @@ public class PnlTaxCalculatorTests
     [InlineData(VatType.None, 0)]
     [InlineData(VatType.Five, 4.7619047619047619047619047619)]
     [InlineData(VatType.Seven, 6.5420560747663551401869158879)]
-    [InlineData(VatType.TwentyTwo, 18.032786885245901639344262295)]
     public void EstimatedVat_IsTheContainedShareOfTheGrossBase(VatType vat, decimal expected)
     {
         decimal? vatAmount = PnlTaxCalculator.EstimatedVat(100m, vat);

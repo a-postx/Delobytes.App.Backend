@@ -20,7 +20,6 @@ public static class PnlTaxCalculator
             VatType.None => 0m,
             VatType.Five => 5m,
             VatType.Seven => 7m,
-            VatType.TwentyTwo => 22m,
             _ => 0m,
         };
     }

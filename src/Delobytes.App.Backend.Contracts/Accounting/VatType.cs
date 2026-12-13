@@ -13,7 +13,4 @@ public enum VatType
 
     /// <summary>7%</summary>
     Seven = 3,
-
-    /// <summary>22%</summary>
-    TwentyTwo = 4,
 }
