@@ -242,11 +242,21 @@ public class SetProductCostBasisCommandHandler
             throw new AppException(ErrorCodes.Common.ValidationFailed);
         }
 
+        // The whole composition is validated from one batch read rather than one read per line: the
+        // switch already holds a transaction open, and sequential lookups make that window grow with
+        // the number of lines.
+        List<Guid> componentIds = items
+            .Select(item => item.ComponentId)
+            .Distinct()
+            .ToList();
+
+        IReadOnlyList<Component> components = await _componentRepository.GetByIdsAsync(componentIds, cancellationToken);
+
+        Dictionary<Guid, Component> componentsById = components.ToDictionary(component => component.Id);
+
         foreach (SetProductCostBasisItem item in items)
         {
-            Component? component = await _componentRepository.GetByIdAsync(item.ComponentId, cancellationToken);
-
-            if (component == null)
+            if (!componentsById.TryGetValue(item.ComponentId, out Component? component))
             {
                 throw new AppException(CatalogErrorCodes.BomComponentNotFound);
             }

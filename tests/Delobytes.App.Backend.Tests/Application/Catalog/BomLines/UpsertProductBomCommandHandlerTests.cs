@@ -40,16 +40,17 @@ public class UpsertProductBomCommandHandlerTests
             .ReturnsAsync(1);
 
         _componentRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(
-                It.IsAny<Guid>(),
+            .Setup(repository => repository.GetByIdsAsync(
+                It.IsAny<IReadOnlyList<Guid>>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(
-                (Guid id, CancellationToken _) => new Component
+            .ReturnsAsync((IReadOnlyList<Guid> ids, CancellationToken _) => ids
+                .Select(id => new Component
                 {
                     Id = id,
                     Name = "Component",
                     IsActive = true,
-                });
+                })
+                .ToList());
 
         _handler = new UpsertProductBomCommandHandler(
             _bomLineRepositoryMock.Object,
@@ -99,8 +100,13 @@ public class UpsertProductBomCommandHandlerTests
         Guid componentId = Guid.NewGuid();
 
         _componentRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(componentId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Component { Id = componentId, Name = "Архивный", IsActive = false });
+            .Setup(repository => repository.GetByIdsAsync(
+                It.Is<IReadOnlyList<Guid>>(ids => ids.Contains(componentId)),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Component>
+            {
+                new Component { Id = componentId, Name = "Архивный", IsActive = false },
+            });
 
         UpsertProductBomCommand command = new UpsertProductBomCommand
         {

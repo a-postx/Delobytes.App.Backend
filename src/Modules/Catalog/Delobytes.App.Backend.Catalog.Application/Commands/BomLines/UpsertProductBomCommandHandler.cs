@@ -59,11 +59,20 @@ public class UpsertProductBomCommandHandler : IRequestHandler<UpsertProductBomCo
             throw new AppException(ErrorCodes.Common.ValidationFailed);
         }
 
+        // One round trip for the whole composition instead of one per line: a 150-line replace used
+        // to hold the transaction open for 150 sequential reads.
+        List<Guid> componentIds = request.Lines
+            .Select(item => item.ComponentId)
+            .Distinct()
+            .ToList();
+
+        IReadOnlyList<Component> components = await _componentRepository.GetByIdsAsync(componentIds, cancellationToken);
+
+        Dictionary<Guid, Component> componentsById = components.ToDictionary(component => component.Id);
+
         foreach (UpsertProductBomItem item in request.Lines)
         {
-            Component? component = await _componentRepository.GetByIdAsync(item.ComponentId, cancellationToken);
-
-            if (component == null)
+            if (!componentsById.TryGetValue(item.ComponentId, out Component? component))
             {
                 throw new AppException(CatalogErrorCodes.BomComponentNotFound);
             }

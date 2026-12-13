@@ -46,6 +46,14 @@ public class SetProductCostBasisCommandHandlerTests
             .Setup(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
 
+        _componentRepositoryMock
+            .Setup(repository => repository.GetByIdsAsync(
+                It.IsAny<IReadOnlyList<Guid>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<Guid> ids, CancellationToken _) => ids
+                .Select(id => new Component { Id = id, Name = "Ткань", IsActive = true })
+                .ToList());
+
         _handler = new SetProductCostBasisCommandHandler(
             _productRepositoryMock.Object,
             _bomLineRepositoryMock.Object,
@@ -181,8 +189,13 @@ public class SetProductCostBasisCommandHandlerTests
         SetupOpenFigure(null);
 
         _componentRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(componentId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Component { Id = componentId, Name = "Ткань", IsActive = true });
+            .Setup(repository => repository.GetByIdsAsync(
+                It.IsAny<IReadOnlyList<Guid>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Component>
+            {
+                new Component { Id = componentId, Name = "Ткань", IsActive = true },
+            });
 
         await _handler.Handle(
             new SetProductCostBasisCommand
@@ -256,8 +269,13 @@ public class SetProductCostBasisCommandHandlerTests
         SetupOpenFigure(existing);
 
         _componentRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(componentId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Component { Id = componentId, Name = "Ткань", IsActive = true });
+            .Setup(repository => repository.GetByIdsAsync(
+                It.IsAny<IReadOnlyList<Guid>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Component>
+            {
+                new Component { Id = componentId, Name = "Ткань", IsActive = true },
+            });
 
         BomLine? captured = null;
 
@@ -310,8 +328,13 @@ public class SetProductCostBasisCommandHandlerTests
         SetupOpenFigure(existing);
 
         _componentRepositoryMock
-            .Setup(repository => repository.GetByIdAsync(componentId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Component { Id = componentId, Name = "Архивный", IsActive = false });
+            .Setup(repository => repository.GetByIdsAsync(
+                It.IsAny<IReadOnlyList<Guid>>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Component>
+            {
+                new Component { Id = componentId, Name = "Архивный", IsActive = false },
+            });
 
         Func<Task> action = () => _handler.Handle(
             new SetProductCostBasisCommand
