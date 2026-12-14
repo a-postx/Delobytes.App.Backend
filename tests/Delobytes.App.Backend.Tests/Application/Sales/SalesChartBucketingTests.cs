@@ -10,113 +10,12 @@ using Xunit;
 namespace Delobytes.App.Backend.Tests.Application.Sales;
 
 /// <summary>
-/// Tests for SalesChartBucketing. The class is the only place where order-line facts become a
-/// chart series, so these tests pin the three things the widget depends on: the tenant-local
-/// day a fact belongs to, the adaptive/explicit bucket sizing, and the contiguous zero-filled
-/// series with Monday/1st bucket starts.
+/// Tests for SalesChartBucketing. The class is the only place where daily order totals become a
+/// chart series, so these tests pin the two things the widget depends on: the adaptive/explicit
+/// bucket sizing, and the contiguous zero-filled series with Monday/1st bucket starts.
 /// </summary>
 public class SalesChartBucketingTests
 {
-    private static readonly TimeZoneInfo TenantZonePlus3 = TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
-    private static readonly TimeZoneInfo TenantZoneMinus5 = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
-
-    [Fact]
-    public void GroupByLocalDay_FactLateUtcEvening_LandsOnNextDayForAheadZone()
-    {
-        // Arrange: 2026-01-05T23:30Z is still 2026-01-05 in UTC, but already 2026-01-06 at UTC+3.
-        List<OrderLineFact> facts = new() { Fact(new DateTimeOffset(2026, 1, 5, 23, 30, 0, TimeSpan.Zero)) };
-
-        // Act
-        IReadOnlyList<OrderDailyTotal> daily = SalesChartBucketing.GroupByLocalDay(facts, TenantZonePlus3);
-
-        // Assert
-        daily.Should().ContainSingle().Which.Day.Should().Be(new DateOnly(2026, 1, 6));
-    }
-
-    [Fact]
-    public void GroupByLocalDay_FactLateUtcEvening_StaysOnSameDayForBehindZone()
-    {
-        // Arrange: the same instant is 18:30 on 2026-01-05 at UTC-5.
-        List<OrderLineFact> facts = new() { Fact(new DateTimeOffset(2026, 1, 5, 23, 30, 0, TimeSpan.Zero)) };
-
-        // Act
-        IReadOnlyList<OrderDailyTotal> daily = SalesChartBucketing.GroupByLocalDay(facts, TenantZoneMinus5);
-
-        // Assert
-        daily.Should().ContainSingle().Which.Day.Should().Be(new DateOnly(2026, 1, 5));
-    }
-
-    [Fact]
-    public void GroupByLocalDay_NullUnitPrice_ContributesZeroAmountButStillCountsQuantity()
-    {
-        // Arrange
-        List<OrderLineFact> facts = new()
-        {
-            Fact(new DateTimeOffset(2026, 1, 5, 10, 0, 0, TimeSpan.Zero), quantity: 1, unitPrice: null),
-        };
-
-        // Act
-        IReadOnlyList<OrderDailyTotal> daily = SalesChartBucketing.GroupByLocalDay(facts, TenantZonePlus3);
-
-        // Assert
-        daily.Should().ContainSingle();
-        daily[0].Quantity.Should().Be(1);
-        daily[0].Amount.Should().Be(0m);
-        daily[0].OrderCount.Should().Be(1);
-    }
-
-    [Fact]
-    public void GroupByLocalDay_MultipleFactsSameDay_SumsQuantityAndUnitPriceTimesQuantity()
-    {
-        // Arrange: 2 x 100.50 + 3 x 50.25 = 351.75 on one local day.
-        List<OrderLineFact> facts = new()
-        {
-            Fact(new DateTimeOffset(2026, 1, 5, 8, 0, 0, TimeSpan.Zero), quantity: 2, unitPrice: 100.50m),
-            Fact(new DateTimeOffset(2026, 1, 5, 9, 0, 0, TimeSpan.Zero), quantity: 3, unitPrice: 50.25m),
-        };
-
-        // Act
-        IReadOnlyList<OrderDailyTotal> daily = SalesChartBucketing.GroupByLocalDay(facts, TenantZonePlus3);
-
-        // Assert
-        daily.Should().ContainSingle();
-        daily[0].Quantity.Should().Be(5);
-        daily[0].Amount.Should().Be(351.75m);
-        daily[0].OrderCount.Should().Be(2);
-    }
-
-    [Fact]
-    public void GroupByLocalDay_MultipleLinesSameOrder_CountsOrderOnce()
-    {
-        // Arrange: two lines of the same order must count as a single order.
-        Guid orderId = Guid.NewGuid();
-        List<OrderLineFact> facts = new()
-        {
-            Fact(new DateTimeOffset(2026, 1, 5, 8, 0, 0, TimeSpan.Zero), quantity: 1, unitPrice: 100m, orderId: orderId),
-            Fact(new DateTimeOffset(2026, 1, 5, 9, 0, 0, TimeSpan.Zero), quantity: 1, unitPrice: 50m, orderId: orderId),
-        };
-
-        // Act
-        IReadOnlyList<OrderDailyTotal> daily = SalesChartBucketing.GroupByLocalDay(facts, TenantZonePlus3);
-
-        // Assert
-        daily.Should().ContainSingle();
-        daily[0].Quantity.Should().Be(2);
-        daily[0].OrderCount.Should().Be(1);
-    }
-
-    [Fact]
-    public void GroupByLocalDay_EmptyInput_ReturnsEmptyList()
-    {
-        // Act
-        IReadOnlyList<OrderDailyTotal> daily = SalesChartBucketing.GroupByLocalDay(
-            new List<OrderLineFact>(),
-            TenantZonePlus3);
-
-        // Assert
-        daily.Should().BeEmpty();
-    }
-
     [Theory]
     [InlineData(31, ChartGranularity.Day)]
     [InlineData(32, ChartGranularity.Week)]
@@ -398,21 +297,6 @@ public class SalesChartBucketingTests
         points[0].Quantity.Should().Be(1);
         points[0].Amount.Should().Be(10m);
         points[0].OrderCount.Should().Be(1);
-    }
-
-    private static OrderLineFact Fact(
-        DateTimeOffset orderDate,
-        int quantity = 1,
-        decimal? unitPrice = 100m,
-        Guid? orderId = null)
-    {
-        return new OrderLineFact
-        {
-            OrderId = orderId ?? Guid.NewGuid(),
-            OrderDate = orderDate,
-            Quantity = quantity,
-            UnitPrice = unitPrice,
-        };
     }
 
     private static OrderDailyTotal Total(DateOnly day, int quantity, decimal amount, int orderCount = 1)

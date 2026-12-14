@@ -43,13 +43,14 @@ public class GetOrdersChartQueryHandlerTests
             .ReturnsAsync(new TenantAccountingSettings { Currency = Currency, TimeZoneId = TenantTimeZoneId });
 
         _repositoryMock
-            .Setup(r => r.GetLineFactsAsync(
+            .Setup(r => r.GetDailyTotalsAsync(
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<string>(),
                 It.IsAny<Guid?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyList<OrderLineFact>)new List<OrderLineFact>());
+            .ReturnsAsync((IReadOnlyList<OrderDailyTotal>)new List<OrderDailyTotal>());
     }
 
     [Fact]
@@ -155,11 +156,12 @@ public class GetOrdersChartQueryHandlerTests
         response.ChannelId.Should().Be(channelId);
 
         _repositoryMock.Verify(
-            r => r.GetLineFactsAsync(
+            r => r.GetDailyTotalsAsync(
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<string>(),
                 channelId,
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -177,11 +179,12 @@ public class GetOrdersChartQueryHandlerTests
         response.ChannelId.Should().BeNull();
 
         _repositoryMock.Verify(
-            r => r.GetLineFactsAsync(
+            r => r.GetDailyTotalsAsync(
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<string>(),
                 (Guid?)null,
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -201,11 +204,12 @@ public class GetOrdersChartQueryHandlerTests
         DateTimeOffset expectedToUtcExclusive = new(2026, 1, 11, 14, 0, 0, TimeSpan.Zero);
 
         _repositoryMock.Verify(
-            r => r.GetLineFactsAsync(
+            r => r.GetDailyTotalsAsync(
                 expectedFromUtc,
                 expectedToUtcExclusive,
                 It.IsAny<string>(),
                 It.IsAny<Guid?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -299,11 +303,12 @@ public class GetOrdersChartQueryHandlerTests
 
         // Assert
         _repositoryMock.Verify(
-            r => r.GetLineFactsAsync(
+            r => r.GetDailyTotalsAsync(
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<string>(),
                 It.IsAny<Guid?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -361,11 +366,12 @@ public class GetOrdersChartQueryHandlerTests
         response.Currency.Should().Be("USD");
 
         _repositoryMock.Verify(
-            r => r.GetLineFactsAsync(
+            r => r.GetDailyTotalsAsync(
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<DateTimeOffset>(),
                 "USD",
                 It.IsAny<Guid?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -387,36 +393,37 @@ public class GetOrdersChartQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_FactsGiven_BucketsInTenantLocalDaysAndSumsTotals()
+    public async Task Handle_DailyTotalsGiven_FillsTheMatchingPointsAndSumsTotals()
     {
-        // Arrange: 2026-01-05T23:30Z is 2026-01-06 in UTC+10, so the quantity must land on the
-        // second point, not the first; 2 x 100.50 makes the day total 201.00.
-        List<OrderLineFact> facts = new()
+        // Arrange: the repository already resolved the tenant-local day, so the handler only has
+        // to place each total into its point and sum the series.
+        List<OrderDailyTotal> daily = new()
         {
-            new OrderLineFact
+            new OrderDailyTotal
             {
-                OrderId = Guid.NewGuid(),
-                OrderDate = new DateTimeOffset(2026, 1, 5, 23, 30, 0, TimeSpan.Zero),
+                Day = new DateOnly(2026, 1, 6),
                 Quantity = 2,
-                UnitPrice = 100.50m,
+                Amount = 201.00m,
+                OrderCount = 1,
             },
-            new OrderLineFact
+            new OrderDailyTotal
             {
-                OrderId = Guid.NewGuid(),
-                OrderDate = new DateTimeOffset(2026, 1, 7, 23, 30, 0, TimeSpan.Zero),
+                Day = new DateOnly(2026, 1, 8),
                 Quantity = 1,
-                UnitPrice = null,
+                Amount = 0m,
+                OrderCount = 1,
             },
         };
 
         _repositoryMock
-            .Setup(r => r.GetLineFactsAsync(
+            .Setup(r => r.GetDailyTotalsAsync(
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<string>(),
                 It.IsAny<Guid?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyList<OrderLineFact>)facts);
+            .ReturnsAsync((IReadOnlyList<OrderDailyTotal>)daily);
 
         GetOrdersChartQueryHandler handler = BuildHandler();
 
@@ -432,7 +439,7 @@ public class GetOrdersChartQueryHandlerTests
         response.Points[1].Amount.Should().Be(201.00m);
         response.Points[1].OrderCount.Should().Be(1);
 
-        // The null-priced unit still counts as ordered; it contributes nothing to the amount.
+        // A zero-amount day still counts as ordered.
         response.Points[3].PeriodStart.Should().Be(new DateOnly(2026, 1, 8));
         response.Points[3].Quantity.Should().Be(1);
         response.Points[3].Amount.Should().Be(0m);
@@ -444,26 +451,25 @@ public class GetOrdersChartQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_MultipleLinesSameOrder_CountsOrderOnceInTotals()
+    public async Task Handle_DailyTotalsGiven_SumsTotalsAcrossTheSeries()
     {
-        // Arrange: two lines of the same order must contribute a single order to the totals,
-        // even though they add to quantity and amount separately.
-        Guid orderId = Guid.NewGuid();
-        DateTimeOffset orderDate = new(2026, 1, 6, 10, 0, 0, TimeSpan.Zero);
-        List<OrderLineFact> facts = new()
+        // Arrange: the per-day distinct order count is additive because an order has a single
+        // placement date, so the handler can simply sum the daily totals.
+        List<OrderDailyTotal> daily = new()
         {
-            new OrderLineFact { OrderId = orderId, OrderDate = orderDate, Quantity = 1, UnitPrice = 100m },
-            new OrderLineFact { OrderId = orderId, OrderDate = orderDate, Quantity = 1, UnitPrice = 50m },
+            new OrderDailyTotal { Day = new DateOnly(2026, 1, 6), Quantity = 1, Amount = 100m, OrderCount = 1 },
+            new OrderDailyTotal { Day = new DateOnly(2026, 1, 6), Quantity = 1, Amount = 50m, OrderCount = 0 },
         };
 
         _repositoryMock
-            .Setup(r => r.GetLineFactsAsync(
+            .Setup(r => r.GetDailyTotalsAsync(
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<DateTimeOffset>(),
                 It.IsAny<string>(),
                 It.IsAny<Guid?>(),
+                It.IsAny<string>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyList<OrderLineFact>)facts);
+            .ReturnsAsync((IReadOnlyList<OrderDailyTotal>)daily);
 
         GetOrdersChartQueryHandler handler = BuildHandler();
 
@@ -474,6 +480,27 @@ public class GetOrdersChartQueryHandlerTests
         response.Totals.Quantity.Should().Be(2);
         response.Totals.Amount.Should().Be(150m);
         response.Totals.OrderCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_TenantTimeZoneGiven_PassesItsIanaIdToRepository()
+    {
+        // Arrange: the repository resolves the local day in SQL, which needs the IANA id.
+        GetOrdersChartQueryHandler handler = BuildHandler();
+
+        // Act
+        await handler.Handle(new GetOrdersChartQuery(), CancellationToken.None);
+
+        // Assert
+        _repositoryMock.Verify(
+            r => r.GetDailyTotalsAsync(
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<string>(),
+                It.IsAny<Guid?>(),
+                TenantTimeZoneId,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]

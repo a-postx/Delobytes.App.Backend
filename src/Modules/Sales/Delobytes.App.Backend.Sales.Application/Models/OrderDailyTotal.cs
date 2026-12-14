@@ -1,8 +1,8 @@
 namespace Delobytes.App.Backend.Sales.Application.Models;
 
 /// <summary>
-/// One tenant-local calendar day after grouping <see cref="OrderLineFact"/> rows. The unit the
-/// bucketing step rolls up into day/week/month buckets.
+/// One tenant-local calendar day of aggregated order statistics. Produced by the repository in
+/// SQL and rolled up into the chart's day/week/month buckets.
 /// </summary>
 public class OrderDailyTotal
 {

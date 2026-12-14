@@ -108,7 +108,8 @@ public class OrdersChartPoint
 
 /// <summary>
 /// Resolves the period defaults in the tenant's time zone, reads the tenant currency, asks the
-/// repository for the flat order-line facts of the resulting UTC window and buckets them in memory.
+/// repository for the per-day totals of the resulting UTC window and rolls them up into the
+/// requested buckets.
 /// </summary>
 public class GetOrdersChartQueryHandler : IRequestHandler<GetOrdersChartQuery, GetOrdersChartResponse>
 {
@@ -155,14 +156,14 @@ public class GetOrdersChartQueryHandler : IRequestHandler<GetOrdersChartQuery, G
         DateTimeOffset fromUtc = TenantTimeZones.StartOfDayUtc(from, timeZone);
         DateTimeOffset toUtcExclusive = TenantTimeZones.StartOfDayUtc(to.AddDays(1), timeZone);
 
-        IReadOnlyList<OrderLineFact> facts = await _repository.GetLineFactsAsync(
+        IReadOnlyList<OrderDailyTotal> dailyTotals = await _repository.GetDailyTotalsAsync(
             fromUtc,
             toUtcExclusive,
             settings.Currency,
             request.ChannelId,
+            settings.TimeZoneId,
             cancellationToken);
 
-        IReadOnlyList<OrderDailyTotal> dailyTotals = SalesChartBucketing.GroupByLocalDay(facts, timeZone);
         List<OrdersChartPoint> points = SalesChartBucketing.BuildSeries(dailyTotals, from, to, granularity).ToList();
 
         return new GetOrdersChartResponse

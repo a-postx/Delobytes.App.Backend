@@ -4,39 +4,14 @@ using Delobytes.App.Backend.Sales.Application.Queries.Orders;
 namespace Delobytes.App.Backend.Sales.Application.Services;
 
 /// <summary>
-/// Pure, deterministic bucketing of order-line facts into the orders chart series. No EF Core,
-/// no HTTP, no ambient clock: the tenant time zone is always supplied by the caller.
+/// Pure, deterministic bucketing of daily order totals into the orders chart series. No EF Core,
+/// no HTTP, no ambient clock: the tenant time zone is resolved by the repository that produces the
+/// daily totals.
 /// </summary>
 public static class SalesChartBucketing
 {
     private const int AdaptiveDayThresholdDays = 31;
     private const int AdaptiveWeekThresholdDays = 120;
-
-    /// <summary>
-    /// Converts each fact's UTC <see cref="OrderLineFact.OrderDate"/> to the tenant-local
-    /// calendar day and sums <see cref="OrderLineFact.Quantity"/> and
-    /// <c>UnitPrice * Quantity</c> per day. A null <see cref="OrderLineFact.UnitPrice"/>
-    /// contributes 0 to the amount but the line still counts towards the quantity. The number
-    /// of distinct <see cref="OrderLineFact.OrderId"/> values per day is also counted so the
-    /// caller can derive the average order amount.
-    /// </summary>
-    /// <param name="facts">Flat per-line facts, already filtered by currency and cancellation.</param>
-    /// <param name="timeZone">Tenant IANA time zone used to resolve the local calendar day.</param>
-    public static IReadOnlyList<OrderDailyTotal> GroupByLocalDay(
-        IReadOnlyList<OrderLineFact> facts,
-        TimeZoneInfo timeZone)
-    {
-        return facts
-            .GroupBy(fact => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(fact.OrderDate, timeZone).DateTime))
-            .Select(group => new OrderDailyTotal
-            {
-                Day = group.Key,
-                Quantity = group.Sum(fact => fact.Quantity),
-                Amount = group.Sum(fact => (fact.UnitPrice ?? 0m) * fact.Quantity),
-                OrderCount = group.Select(fact => fact.OrderId).Distinct().Count(),
-            })
-            .ToList();
-    }
 
     /// <summary>
     /// Picks a granularity from the range length when the client did not choose one:
