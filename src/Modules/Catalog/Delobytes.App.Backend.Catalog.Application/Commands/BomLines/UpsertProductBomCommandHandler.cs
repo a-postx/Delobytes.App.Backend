@@ -101,7 +101,6 @@ public class UpsertProductBomCommandHandler : IRequestHandler<UpsertProductBomCo
         }
 
         IReadOnlyList<BomLine> open = await _repository.GetOpenByProductIdAsync(request.ProductId, cancellationToken);
-        DateTimeOffset now = DateTimeOffset.UtcNow;
 
         // The whole composition is replaced, so every open version ends today. Closing is dated
         // rather than flagged: a component dropped from the composition must stop being charged from
@@ -111,7 +110,6 @@ public class UpsertProductBomCommandHandler : IRequestHandler<UpsertProductBomCo
         foreach (BomLine line in open)
         {
             line.CloseAt(today);
-            line.UpdatedAt = now;
         }
 
         foreach (UpsertProductBomItem item in request.Lines)
@@ -122,8 +120,7 @@ public class UpsertProductBomCommandHandler : IRequestHandler<UpsertProductBomCo
                 ProductId = request.ProductId,
                 ComponentId = item.ComponentId,
                 Quantity = item.Quantity,
-                ValidFrom = today,
-                CreatedAt = now
+                ValidFrom = today
             });
         }
 

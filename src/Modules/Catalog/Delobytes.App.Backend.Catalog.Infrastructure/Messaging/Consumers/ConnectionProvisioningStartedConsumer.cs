@@ -54,7 +54,6 @@ public class ConnectionProvisioningStartedConsumer : IConsumer<ConnectionProvisi
                 Name = message.ChannelName,
                 IsCustom = false,
                 IsActive = true,
-                CreatedAt = DateTimeOffset.UtcNow,
             });
 
             try

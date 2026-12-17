@@ -55,7 +55,8 @@ public class ConnectChannelCommandHandlerTests
             _connectionRepo.Object,
             _validatorFactory.Object,
             _apiClientFactory.Object,
-            _eventPublisher.Object);
+            _eventPublisher.Object,
+            TimeProvider.System);
     }
 
     private static ConnectChannelCommand BuildCommand(string code = "wildberries", Dictionary<string, string>? settings = null)

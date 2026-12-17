@@ -57,6 +57,7 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
     private readonly ITenantMembershipRepository _membershipRepository;
     private readonly IUserRepository _userRepository;
     private readonly IJwtTokenService _jwtTokenService;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AcceptInvitationCommandHandler"/> class.
@@ -65,12 +66,14 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
         IInvitationRepository invitationRepository,
         ITenantMembershipRepository membershipRepository,
         IUserRepository userRepository,
-        IJwtTokenService jwtTokenService)
+        IJwtTokenService jwtTokenService,
+        TimeProvider timeProvider)
     {
         _invitationRepository = invitationRepository;
         _membershipRepository = membershipRepository;
         _userRepository = userRepository;
         _jwtTokenService = jwtTokenService;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -83,7 +86,9 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
             throw new AppException(IdentityErrorCodes.InvitationAlreadyAccepted);
         }
 
-        if (invitation.ExpiresAt < DateTimeOffset.UtcNow)
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+
+        if (invitation.ExpiresAt < now)
         {
             throw new AppException(IdentityErrorCodes.InvitationExpired);
         }
@@ -117,14 +122,14 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
             UserId = request.UserId,
             TenantId = invitation.TenantId,
             Role = invitation.Role,
-            CreatedAt = DateTimeOffset.UtcNow,
+            CreatedAt = now,
             IsActive = true,
         };
 
         _membershipRepository.Add(membership);
 
         invitation.IsAccepted = true;
-        invitation.AcceptedAt = DateTimeOffset.UtcNow;
+        invitation.AcceptedAt = now;
         invitation.AcceptedByUserId = request.UserId;
 
         await _membershipRepository.SaveChangesAsync(cancellationToken);

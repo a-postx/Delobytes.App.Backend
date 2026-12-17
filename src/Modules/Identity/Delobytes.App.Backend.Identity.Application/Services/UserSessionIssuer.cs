@@ -13,6 +13,7 @@ public class UserSessionIssuer : IUserSessionIssuer
     private readonly IUserRepository _userRepository;
     private readonly ITenantMembershipRepository _membershipRepository;
     private readonly IJwtTokenService _jwtTokenService;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UserSessionIssuer"/> class.
@@ -20,11 +21,13 @@ public class UserSessionIssuer : IUserSessionIssuer
     public UserSessionIssuer(
         IUserRepository userRepository,
         ITenantMembershipRepository membershipRepository,
-        IJwtTokenService jwtTokenService)
+        IJwtTokenService jwtTokenService,
+        TimeProvider timeProvider)
     {
         _userRepository = userRepository;
         _membershipRepository = membershipRepository;
         _jwtTokenService = jwtTokenService;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -33,7 +36,7 @@ public class UserSessionIssuer : IUserSessionIssuer
         IReadOnlyList<TenantMembership> memberships = await _membershipRepository
             .GetActiveByUserAsync(user.Id, cancellationToken);
 
-        user.LastLoginAt = DateTimeOffset.UtcNow;
+        user.LastLoginAt = _timeProvider.GetUtcNow();
 
         if (memberships.Count == 0)
         {

@@ -28,7 +28,8 @@ public class GetActiveTenantTaxProfileQueryHandlerTests
 
         _handler = new GetActiveTenantTaxProfileQueryHandler(
             _taxProfileRepositoryMock.Object,
-            _tenantRepositoryMock.Object);
+            _tenantRepositoryMock.Object,
+            TimeProvider.System);
     }
 
     private static Tenant BuildTenant(Guid tenantId, string timeZone = "Europe/Moscow") => new Tenant

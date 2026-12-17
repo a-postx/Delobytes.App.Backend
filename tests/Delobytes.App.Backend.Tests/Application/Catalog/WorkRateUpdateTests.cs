@@ -73,7 +73,6 @@ public class WorkRateUpdateTests
 
         // Assert
         existing.IsActive.Should().BeFalse();
-        existing.UpdatedAt.Should().NotBeNull();
 
         _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -83,7 +82,6 @@ public class WorkRateUpdateTests
     {
         // Arrange
         WorkRate existing = BuildWorkRate(isActive: false);
-        existing.UpdatedAt = DateTimeOffset.UtcNow.AddDays(-10);
 
         _repoMock
             .Setup(r => r.GetByIdAsync(existing.Id, It.IsAny<CancellationToken>()))
@@ -102,14 +100,11 @@ public class WorkRateUpdateTests
             IsActive = true,
         };
 
-        DateTimeOffset beforeUpdate = DateTimeOffset.UtcNow;
-
         // Act
         await handler.Handle(command, CancellationToken.None);
 
         // Assert
         existing.IsActive.Should().BeTrue();
-        existing.UpdatedAt.Should().BeOnOrAfter(beforeUpdate);
 
         _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -140,42 +135,6 @@ public class WorkRateUpdateTests
         _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact]
-    public async Task UpdateWorkRate_IdempotentUpdate_StillUpdatesTimestamp()
-    {
-        // Arrange
-        WorkRate existing = BuildWorkRate(isActive: true);
-        DateTimeOffset oldUpdatedAt = DateTimeOffset.UtcNow.AddHours(-1);
-        existing.UpdatedAt = oldUpdatedAt;
-
-        _repoMock
-            .Setup(r => r.GetByIdAsync(existing.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(existing);
-
-        _repoMock
-            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
-
-        UpdateWorkRateCommandHandler handler = BuildHandler();
-
-        UpdateWorkRateCommand command = new UpdateWorkRateCommand
-        {
-            Id = existing.Id,
-            Name = existing.Name,
-            IsActive = true,
-        };
-
-        DateTimeOffset beforeCall = DateTimeOffset.UtcNow;
-
-        // Act
-        await handler.Handle(command, CancellationToken.None);
-
-        // Assert
-        existing.IsActive.Should().BeTrue();
-        existing.UpdatedAt.Should().BeOnOrAfter(beforeCall);
-        existing.UpdatedAt.Should().BeAfter(oldUpdatedAt);
-    }
-
     // ── Update (Name) ────────────────────────────────────────────────────────────
 
     [Fact]
@@ -201,15 +160,12 @@ public class WorkRateUpdateTests
             IsActive = true,
         };
 
-        DateTimeOffset beforeCall = DateTimeOffset.UtcNow;
-
         // Act
         await handler.Handle(command, CancellationToken.None);
 
         // Assert
         existing.Name.Should().Be("Сборщик, 3 разряд");
         existing.IsActive.Should().BeTrue();
-        existing.UpdatedAt.Should().BeOnOrAfter(beforeCall);
 
         _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }

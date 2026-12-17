@@ -51,7 +51,8 @@ public class CreateInvitationCommandHandlerTests
         => new CreateInvitationCommandHandler(
             _invitationRepo.Object,
             _membershipRepo.Object,
-            _userRepo.Object);
+            _userRepo.Object,
+            TimeProvider.System);
 
     // ── Authorization checks ──────────────────────────────────────────────────────────
 

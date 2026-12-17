@@ -137,7 +137,6 @@ public class DeleteBomLineCommandHandlerTests
         line.ValidTo.Should().Be(TenantToday);
         line.IsEffectiveAt(TenantToday.AddDays(-1)).Should().BeTrue();
         line.IsEffectiveAt(TenantToday).Should().BeFalse();
-        line.UpdatedAt.Should().NotBeNull();
 
         _bomLineRepositoryMock.Verify(
             repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),

@@ -53,7 +53,6 @@ public class UpdateSupplierCommandHandler : IRequestHandler<UpdateSupplierComman
         supplier.Phone = request.Phone;
         supplier.Email = request.Email;
         supplier.IsActive = request.IsActive;
-        supplier.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _repository.SaveChangesAsync(cancellationToken);
 

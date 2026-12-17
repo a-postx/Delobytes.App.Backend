@@ -54,7 +54,8 @@ public class ConnectionProvisioningReconcilerTests
 
         return new ConnectionProvisioningReconciler(
             provider.GetRequiredService<IServiceScopeFactory>(),
-            NullLogger<ConnectionProvisioningReconciler>.Instance);
+            NullLogger<ConnectionProvisioningReconciler>.Instance,
+            TimeProvider.System);
     }
 
     private void SetupStaleRows(params StaleProvisioningConnection[] rows)

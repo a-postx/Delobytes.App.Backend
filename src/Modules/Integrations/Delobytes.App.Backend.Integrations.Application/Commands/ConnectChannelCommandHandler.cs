@@ -51,19 +51,22 @@ public class ConnectChannelCommandHandler : IRequestHandler<ConnectChannelComman
     private readonly IApiKeyValidatorFactory _validatorFactory;
     private readonly IChannelApiClientFactory _channelApiClientFactory;
     private readonly IEventPublisher _eventPublisher;
+    private readonly TimeProvider _timeProvider;
 
     public ConnectChannelCommandHandler(
         ISystemChannelTemplateRepository templateRepository,
         IConnectionRepository connectionRepository,
         IApiKeyValidatorFactory validatorFactory,
         IChannelApiClientFactory channelApiClientFactory,
-        IEventPublisher eventPublisher)
+        IEventPublisher eventPublisher,
+        TimeProvider timeProvider)
     {
         _templateRepository = templateRepository;
         _connectionRepository = connectionRepository;
         _validatorFactory = validatorFactory;
         _channelApiClientFactory = channelApiClientFactory;
         _eventPublisher = eventPublisher;
+        _timeProvider = timeProvider;
     }
 
     public async Task<ConnectChannelResponse> Handle(
@@ -122,7 +125,7 @@ public class ConnectChannelCommandHandler : IRequestHandler<ConnectChannelComman
                 + "Укажите Client ID этого кабинета, чтобы подключить другой кабинет, или создайте отдельное подключение.");
         }
 
-        DateTimeOffset now = DateTimeOffset.UtcNow;
+        DateTimeOffset now = _timeProvider.GetUtcNow();
         bool isNew = existing is null;
 
         // ChannelId is minted before the channel exists. Catalog inserts the row with exactly this

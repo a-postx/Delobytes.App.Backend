@@ -159,7 +159,6 @@ public class WorkRateCommandHandlerTests
 
         // Assert
         existing.IsActive.Should().BeFalse();
-        existing.UpdatedAt.Should().NotBeNull();
 
         _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -216,7 +215,6 @@ public class WorkRateCommandHandlerTests
 
         // Assert
         existing.Name.Should().Be("Сборщик, 3 разряд");
-        existing.UpdatedAt.Should().NotBeNull();
 
         _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }

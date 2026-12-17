@@ -183,7 +183,6 @@ public class CreateBomLineCommandHandlerTests
         // Closing at the new version's start is what keeps the intervals adjacent instead of
         // overlapping or leaving a gap: the old quantity applies up to newValidFrom, the new one from it.
         previous.ValidTo.Should().Be(newValidFrom);
-        previous.UpdatedAt.Should().NotBeNull();
 
         addedLine.Should().NotBeNull();
         addedLine!.Id.Should().Be(response.Id);

@@ -46,7 +46,6 @@ public class RestoreComponentCommandHandler : IRequestHandler<RestoreComponentCo
         if (latestPrice != null)
         {
             latestPrice.IsActive = true;
-            latestPrice.UpdatedAt = DateTimeOffset.UtcNow;
         }
 
         await _repository.SaveChangesAsync(cancellationToken);

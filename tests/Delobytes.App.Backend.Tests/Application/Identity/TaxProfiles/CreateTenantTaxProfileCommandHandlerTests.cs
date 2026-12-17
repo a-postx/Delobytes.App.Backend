@@ -29,7 +29,8 @@ public class CreateTenantTaxProfileCommandHandlerTests
 
         _handler = new CreateTenantTaxProfileCommandHandler(
             _taxProfileRepositoryMock.Object,
-            _userContextMock.Object);
+            _userContextMock.Object,
+            TimeProvider.System);
     }
 
     private static TenantTaxProfile BuildProfile(

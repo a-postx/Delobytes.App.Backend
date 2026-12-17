@@ -27,15 +27,18 @@ public class PauseConnectionCommandHandler : IRequestHandler<PauseConnectionComm
     private readonly IConnectionRepository _connectionRepository;
     private readonly IJobScheduleRepository _scheduleRepository;
     private readonly ILogger<PauseConnectionCommandHandler> _logger;
+    private readonly TimeProvider _timeProvider;
 
     public PauseConnectionCommandHandler(
         IConnectionRepository connectionRepository,
         IJobScheduleRepository scheduleRepository,
-        ILogger<PauseConnectionCommandHandler> logger)
+        ILogger<PauseConnectionCommandHandler> logger,
+        TimeProvider timeProvider)
     {
         _connectionRepository = connectionRepository;
         _scheduleRepository = scheduleRepository;
         _logger = logger;
+        _timeProvider = timeProvider;
     }
 
     public async Task Handle(PauseConnectionCommand request, CancellationToken cancellationToken)
@@ -53,7 +56,7 @@ public class PauseConnectionCommandHandler : IRequestHandler<PauseConnectionComm
         }
 
         connection.Status = ConnectionStatus.Inactive;
-        connection.UpdatedAt = DateTimeOffset.UtcNow;
+        connection.UpdatedAt = _timeProvider.GetUtcNow();
 
         await _connectionRepository.SaveChangesAsync(cancellationToken);
 

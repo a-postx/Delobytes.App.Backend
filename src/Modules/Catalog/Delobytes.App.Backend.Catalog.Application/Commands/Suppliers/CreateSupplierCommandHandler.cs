@@ -46,7 +46,6 @@ public class CreateSupplierCommandHandler : IRequestHandler<CreateSupplierComman
             Phone = request.Phone,
             Email = request.Email,
             IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow,
         };
 
         _repository.Add(supplier);

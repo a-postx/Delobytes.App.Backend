@@ -27,7 +27,8 @@ public class PauseConnectionCommandHandlerTests
         return new PauseConnectionCommandHandler(
             _connectionRepo.Object,
             _scheduleRepo.Object,
-            NullLogger<PauseConnectionCommandHandler>.Instance);
+            NullLogger<PauseConnectionCommandHandler>.Instance,
+            TimeProvider.System);
     }
 
     private static Connection BuildConnection(ConnectionStatus status)

@@ -84,7 +84,6 @@ public class DeleteProductWorkRateCommandHandlerTests
 
         rate.Status.Should().Be(ProductWorkRateStatus.Removed);
         rate.RemovedFrom.Should().Be(today);
-        rate.UpdatedAt.Should().NotBeNull();
 
         _repositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }

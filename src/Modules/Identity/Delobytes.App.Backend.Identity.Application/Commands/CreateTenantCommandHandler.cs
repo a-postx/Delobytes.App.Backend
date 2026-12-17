@@ -58,6 +58,7 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
     private readonly ITenantMembershipRepository _membershipRepository;
     private readonly IJwtTokenService _jwtTokenService;
     private readonly MultitenancyOptions _options;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateTenantCommandHandler"/> class.
@@ -67,13 +68,15 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
         ITenantRepository tenantRepository,
         ITenantMembershipRepository membershipRepository,
         IJwtTokenService jwtTokenService,
-        IOptions<MultitenancyOptions> options)
+        IOptions<MultitenancyOptions> options,
+        TimeProvider timeProvider)
     {
         _userRepository = userRepository;
         _tenantRepository = tenantRepository;
         _membershipRepository = membershipRepository;
         _jwtTokenService = jwtTokenService;
         _options = options.Value;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -105,11 +108,13 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
             }
         }
 
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+
         Tenant tenant = new Tenant
         {
             Id = EntityId.New(),
             Name = request.TenantName,
-            CreatedAt = DateTimeOffset.UtcNow,
+            CreatedAt = now,
             IsActive = true,
             MaxBackgroundJobsParallelism = _options.DefaultMaxBackgroundJobsParallelism,
         };
@@ -122,7 +127,7 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
             UserId = request.UserId,
             TenantId = tenant.Id,
             Role = Role.Administrator,
-            CreatedAt = DateTimeOffset.UtcNow,
+            CreatedAt = now,
             IsActive = true,
         };
 

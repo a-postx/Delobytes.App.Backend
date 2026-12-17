@@ -354,7 +354,6 @@ public class ComponentCommandHandlerTests
         // Assert
         existing.IsActive.Should().BeFalse();
         activePrice.IsActive.Should().BeFalse();
-        activePrice.UpdatedAt.Should().NotBeNull();
 
         // Deactivation must never rewrite ValidFrom — history ordering stays intact.
         activePrice.ValidFrom.Should().Be(originalValidFrom);
@@ -552,7 +551,6 @@ public class ComponentCommandHandlerTests
         // Assert
         existing.IsActive.Should().BeTrue();
         latestPrice.IsActive.Should().BeTrue();
-        latestPrice.UpdatedAt.Should().NotBeNull();
 
         // Restoring must never rewrite ValidFrom.
         latestPrice.ValidFrom.Should().Be(originalValidFrom);
@@ -627,7 +625,6 @@ public class ComponentCommandHandlerTests
 
         // The previous version is deactivated, never overwritten in place.
         oldPrice.IsActive.Should().BeFalse();
-        oldPrice.UpdatedAt.Should().NotBeNull();
         oldPrice.ValidFrom.Should().Be(oldValidFrom);
         oldPrice.PricePerUnit.Should().Be(12.50m);
 

@@ -28,17 +28,20 @@ public class ResumeConnectionCommandHandler : IRequestHandler<ResumeConnectionCo
     private readonly IJobScheduleRepository _scheduleRepository;
     private readonly IEventPublisher _eventPublisher;
     private readonly ILogger<ResumeConnectionCommandHandler> _logger;
+    private readonly TimeProvider _timeProvider;
 
     public ResumeConnectionCommandHandler(
         IConnectionRepository connectionRepository,
         IJobScheduleRepository scheduleRepository,
         IEventPublisher eventPublisher,
-        ILogger<ResumeConnectionCommandHandler> logger)
+        ILogger<ResumeConnectionCommandHandler> logger,
+        TimeProvider timeProvider)
     {
         _connectionRepository = connectionRepository;
         _scheduleRepository = scheduleRepository;
         _eventPublisher = eventPublisher;
         _logger = logger;
+        _timeProvider = timeProvider;
     }
 
     public async Task Handle(ResumeConnectionCommand request, CancellationToken cancellationToken)
@@ -73,7 +76,7 @@ public class ResumeConnectionCommandHandler : IRequestHandler<ResumeConnectionCo
         connection.Status = channelMustBeProvisioned
             ? ConnectionStatus.Provisioning
             : ConnectionStatus.Active;
-        connection.UpdatedAt = DateTimeOffset.UtcNow;
+        connection.UpdatedAt = _timeProvider.GetUtcNow();
 
         await _connectionRepository.SaveChangesAsync(cancellationToken);
 

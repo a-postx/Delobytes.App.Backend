@@ -61,7 +61,6 @@ public class DeleteProductDirectCostCommandHandler
         // A version withdrawn on the day it was meant to start gets an empty interval instead of an
         // inverted one, exactly as BomLine and ProductWorkRate do.
         cost.CloseAt(today);
-        cost.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _repository.SaveChangesAsync(cancellationToken);
 

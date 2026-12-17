@@ -40,6 +40,7 @@ public class OAuthCallbackCommandHandler : IRequestHandler<OAuthCallbackCommand,
     private readonly IReadOnlyDictionary<OAuthProviderKind, IOAuthProvider> _providers;
     private readonly IUserRepository _userRepository;
     private readonly IUserSessionIssuer _sessionIssuer;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="OAuthCallbackCommandHandler"/> class.
@@ -47,11 +48,13 @@ public class OAuthCallbackCommandHandler : IRequestHandler<OAuthCallbackCommand,
     public OAuthCallbackCommandHandler(
         IEnumerable<IOAuthProvider> providers,
         IUserRepository userRepository,
-        IUserSessionIssuer sessionIssuer)
+        IUserSessionIssuer sessionIssuer,
+        TimeProvider timeProvider)
     {
         _providers = providers.ToDictionary(p => p.Kind);
         _userRepository = userRepository;
         _sessionIssuer = sessionIssuer;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -92,6 +95,8 @@ public class OAuthCallbackCommandHandler : IRequestHandler<OAuthCallbackCommand,
                 }
             }
 
+            DateTimeOffset now = _timeProvider.GetUtcNow();
+
             user = new User
             {
                 Id = EntityId.New(),
@@ -99,13 +104,13 @@ public class OAuthCallbackCommandHandler : IRequestHandler<OAuthCallbackCommand,
                 IdentityProvider = provider.IdentityProviderName,
                 Email = userInfo.Email,
                 NormalizedEmail = EmailNormalizer.Normalize(userInfo.Email),
-                CreatedAt = DateTimeOffset.UtcNow,
+                CreatedAt = now,
                 IsActive = true,
 
                 // The provider verified the address before issuing the profile, so asking the
                 // user to confirm it again would only add noise.
                 EmailConfirmed = true,
-                EmailConfirmedAt = DateTimeOffset.UtcNow,
+                EmailConfirmedAt = now,
             };
 
             _userRepository.Add(user);

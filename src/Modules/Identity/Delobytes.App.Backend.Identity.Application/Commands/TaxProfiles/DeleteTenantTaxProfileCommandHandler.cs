@@ -40,16 +40,19 @@ public class DeleteTenantTaxProfileCommandHandler : IRequestHandler<DeleteTenant
 {
     private readonly ITenantTaxProfileRepository _taxProfileRepository;
     private readonly ITenantRepository _tenantRepository;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DeleteTenantTaxProfileCommandHandler"/> class.
     /// </summary>
     public DeleteTenantTaxProfileCommandHandler(
         ITenantTaxProfileRepository taxProfileRepository,
-        ITenantRepository tenantRepository)
+        ITenantRepository tenantRepository,
+        TimeProvider timeProvider)
     {
         _taxProfileRepository = taxProfileRepository;
         _tenantRepository = tenantRepository;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -77,7 +80,7 @@ public class DeleteTenantTaxProfileCommandHandler : IRequestHandler<DeleteTenant
 
         // Дата тенанта, а не UTC: иначе ставка, срок действия которой наступил в 00:30
         // по Москве 1 января, ещё числилась бы "будущей" по UTC (21:30 31 декабря).
-        DateOnly tenantToday = TenantTimeZones.DateAt(DateTimeOffset.UtcNow, TenantTimeZones.Resolve(tenant.TimeZone));
+        DateOnly tenantToday = TenantTimeZones.DateAt(_timeProvider.GetUtcNow(), TenantTimeZones.Resolve(tenant.TimeZone));
 
         // Последнюю версию, которая уже вступила в силу, удалять нельзя: она могла
         // попасть в уже посчитанные отчёты, и её исчезновение задним числом эти отчёты

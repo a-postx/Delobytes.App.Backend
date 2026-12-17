@@ -45,7 +45,6 @@ public class UpdateWorkRateCommandHandler : IRequestHandler<UpdateWorkRateComman
 
         workRate.Name = request.Name;
         workRate.IsActive = request.IsActive;
-        workRate.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _repository.SaveChangesAsync(cancellationToken);
 

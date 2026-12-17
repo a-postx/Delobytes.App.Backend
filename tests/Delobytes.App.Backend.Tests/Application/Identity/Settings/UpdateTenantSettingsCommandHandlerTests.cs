@@ -17,7 +17,7 @@ public class UpdateTenantSettingsCommandHandlerTests
     public UpdateTenantSettingsCommandHandlerTests()
     {
         _tenantRepositoryMock = new Mock<ITenantRepository>();
-        _handler = new UpdateTenantSettingsCommandHandler(_tenantRepositoryMock.Object);
+        _handler = new UpdateTenantSettingsCommandHandler(_tenantRepositoryMock.Object, TimeProvider.System);
     }
 
     private static Tenant BuildTenant(Guid tenantId) => new Tenant

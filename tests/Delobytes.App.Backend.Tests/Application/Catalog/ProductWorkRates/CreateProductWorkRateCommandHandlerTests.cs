@@ -137,7 +137,6 @@ public class CreateProductWorkRateCommandHandlerTests
         await handler.Handle(command, CancellationToken.None);
 
         previousRate.Status.Should().Be(ProductWorkRateStatus.Superseded);
-        previousRate.UpdatedAt.Should().NotBeNull();
 
         _repositoryMock.Verify(
             r => r.Add(It.Is<ProductWorkRate>(rate => rate.Status == ProductWorkRateStatus.Active && rate.ValidFrom == new DateOnly(2026, 6, 1))),
@@ -298,7 +297,6 @@ public class CreateProductWorkRateCommandHandlerTests
 
         removedRate.Status.Should().Be(ProductWorkRateStatus.Removed);
         removedRate.RemovedFrom.Should().Be(removedFrom);
-        removedRate.UpdatedAt.Should().BeNull();
 
         _repositoryMock.Verify(
             r => r.Add(It.Is<ProductWorkRate>(rate => rate.Status == ProductWorkRateStatus.Active)),

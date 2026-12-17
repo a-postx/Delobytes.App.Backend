@@ -31,7 +31,8 @@ public class DeleteTenantTaxProfileCommandHandlerTests
         _tenantRepositoryMock = new Mock<ITenantRepository>();
         _handler = new DeleteTenantTaxProfileCommandHandler(
             _taxProfileRepositoryMock.Object,
-            _tenantRepositoryMock.Object);
+            _tenantRepositoryMock.Object,
+            TimeProvider.System);
     }
 
     private static TenantTaxProfile BuildProfile(Guid tenantId, DateOnly validFrom) => new TenantTaxProfile

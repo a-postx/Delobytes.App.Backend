@@ -54,7 +54,6 @@ public class DeleteBomLineCommandHandler : IRequestHandler<DeleteBomLineCommand,
         // for every earlier date. A version withdrawn on the day it was meant to start gets an empty
         // interval instead of an inverted one.
         line.CloseAt(today);
-        line.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _repository.SaveChangesAsync(cancellationToken);
 

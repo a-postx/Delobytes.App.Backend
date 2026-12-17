@@ -87,7 +87,8 @@ public class CreateProductCommandHandlerCodeTests
             repositoryMock.Object,
             schemeProvider,
             allocator,
-            new FakeCatalogTransactionFactory());
+            new FakeCatalogTransactionFactory(),
+            TimeProvider.System);
 
         // Act
         Func<Task> act = () => handler.Handle(BuildCommand("SKU-001"), CancellationToken.None);
@@ -113,7 +114,8 @@ public class CreateProductCommandHandlerCodeTests
             BuildRepositoryMock(added).Object,
             new FakeNumberingSchemeProvider(),
             new FakeNumberAllocator(),
-            new FakeCatalogTransactionFactory());
+            new FakeCatalogTransactionFactory(),
+            TimeProvider.System);
     }
 
     private static Mock<IProductRepository> BuildRepositoryMock(List<Product> added)

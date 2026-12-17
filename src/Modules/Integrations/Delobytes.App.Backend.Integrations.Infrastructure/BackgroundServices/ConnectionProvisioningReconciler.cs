@@ -29,13 +29,16 @@ public sealed class ConnectionProvisioningReconciler : BackgroundService
 
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<ConnectionProvisioningReconciler> _logger;
+    private readonly TimeProvider _timeProvider;
 
     public ConnectionProvisioningReconciler(
         IServiceScopeFactory scopeFactory,
-        ILogger<ConnectionProvisioningReconciler> logger)
+        ILogger<ConnectionProvisioningReconciler> logger,
+        TimeProvider timeProvider)
     {
         _scopeFactory = scopeFactory;
         _logger = logger;
+        _timeProvider = timeProvider;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -70,7 +73,7 @@ public sealed class ConnectionProvisioningReconciler : BackgroundService
         IEventPublisher publisher = scope.ServiceProvider.GetRequiredService<IEventPublisher>();
         ITenantContextSetter tenantContext = scope.ServiceProvider.GetRequiredService<ITenantContextSetter>();
 
-        DateTimeOffset now = DateTimeOffset.UtcNow;
+        DateTimeOffset now = _timeProvider.GetUtcNow();
 
         List<StaleProvisioningConnection> stale = await repository
             .GetStaleProvisioningAsync(now - RepublishAfter, cancellationToken);

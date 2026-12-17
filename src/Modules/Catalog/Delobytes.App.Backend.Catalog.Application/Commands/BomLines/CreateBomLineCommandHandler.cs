@@ -66,7 +66,6 @@ public class CreateBomLineCommandHandler : IRequestHandler<CreateBomLineCommand,
         }
 
         IReadOnlyList<BomLine> open = await _repository.GetOpenByProductIdAsync(request.ProductId, cancellationToken);
-        DateTimeOffset now = DateTimeOffset.UtcNow;
         BomLine? previous = open.FirstOrDefault(b => b.ComponentId == request.ComponentId);
 
         if (previous != null)
@@ -81,7 +80,6 @@ public class CreateBomLineCommandHandler : IRequestHandler<CreateBomLineCommand,
             }
 
             previous.CloseAt(request.ValidFrom);
-            previous.UpdatedAt = now;
         }
 
         BomLine line = new BomLine
@@ -90,8 +88,7 @@ public class CreateBomLineCommandHandler : IRequestHandler<CreateBomLineCommand,
             ProductId = request.ProductId,
             ComponentId = request.ComponentId,
             Quantity = request.Quantity,
-            ValidFrom = request.ValidFrom,
-            CreatedAt = now
+            ValidFrom = request.ValidFrom
         };
 
         _repository.Add(line);

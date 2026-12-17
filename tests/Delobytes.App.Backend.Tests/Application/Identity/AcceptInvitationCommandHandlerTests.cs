@@ -34,7 +34,8 @@ public class AcceptInvitationCommandHandlerTests
             _invitationRepo.Object,
             _membershipRepo.Object,
             _userRepo.Object,
-            _jwtService.Object);
+            _jwtService.Object,
+            TimeProvider.System);
 
     private static AcceptInvitationCommand BuildCommand(string token, Guid userId)
         => new AcceptInvitationCommand

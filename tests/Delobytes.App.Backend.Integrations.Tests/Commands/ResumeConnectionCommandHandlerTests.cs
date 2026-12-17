@@ -34,7 +34,8 @@ public class ResumeConnectionCommandHandlerTests
             _connectionRepo.Object,
             _scheduleRepo.Object,
             _eventPublisher.Object,
-            NullLogger<ResumeConnectionCommandHandler>.Instance);
+            NullLogger<ResumeConnectionCommandHandler>.Instance,
+            TimeProvider.System);
     }
 
     private static Connection BuildConnection(ConnectionStatus status)

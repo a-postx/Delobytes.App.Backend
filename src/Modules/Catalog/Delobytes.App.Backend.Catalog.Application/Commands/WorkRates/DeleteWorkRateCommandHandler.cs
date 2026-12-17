@@ -36,7 +36,6 @@ public class DeleteWorkRateCommandHandler : IRequestHandler<DeleteWorkRateComman
         }
 
         workRate.IsActive = false;
-        workRate.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _repository.SaveChangesAsync(cancellationToken);
 

@@ -37,7 +37,6 @@ public class DeleteSupplierCommandHandler : IRequestHandler<DeleteSupplierComman
 
         // Soft delete — deactivate rather than remove so existing references remain intact
         supplier.IsActive = false;
-        supplier.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _repository.SaveChangesAsync(cancellationToken);
 

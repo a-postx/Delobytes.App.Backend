@@ -75,6 +75,7 @@ public class CreateInvitationCommandHandler : IRequestHandler<CreateInvitationCo
     private readonly IInvitationRepository _invitationRepository;
     private readonly ITenantMembershipRepository _membershipRepository;
     private readonly IUserRepository _userRepository;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateInvitationCommandHandler"/> class.
@@ -82,11 +83,13 @@ public class CreateInvitationCommandHandler : IRequestHandler<CreateInvitationCo
     public CreateInvitationCommandHandler(
         IInvitationRepository invitationRepository,
         ITenantMembershipRepository membershipRepository,
-        IUserRepository userRepository)
+        IUserRepository userRepository,
+        TimeProvider timeProvider)
     {
         _invitationRepository = invitationRepository;
         _membershipRepository = membershipRepository;
         _userRepository = userRepository;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -122,6 +125,7 @@ public class CreateInvitationCommandHandler : IRequestHandler<CreateInvitationCo
         }
 
         string token = Guid.NewGuid().ToString();
+        DateTimeOffset now = _timeProvider.GetUtcNow();
 
         Invitation invitation = new Invitation
         {
@@ -130,8 +134,7 @@ public class CreateInvitationCommandHandler : IRequestHandler<CreateInvitationCo
             Email = request.Email,
             Role = request.Role,
             Token = token,
-            CreatedAt = DateTimeOffset.UtcNow,
-            ExpiresAt = DateTimeOffset.UtcNow.AddDays(7),
+            ExpiresAt = now.AddDays(7),
             IsAccepted = false,
         };
 

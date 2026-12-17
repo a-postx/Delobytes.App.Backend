@@ -21,7 +21,8 @@ public class UserSessionIssuerTests
         => new UserSessionIssuer(
             _userRepository.Object,
             _membershipRepository.Object,
-            _jwtTokenService.Object);
+            _jwtTokenService.Object,
+            TimeProvider.System);
 
     private static User BuildUser(Guid? lastActiveTenantId = null)
         => new User

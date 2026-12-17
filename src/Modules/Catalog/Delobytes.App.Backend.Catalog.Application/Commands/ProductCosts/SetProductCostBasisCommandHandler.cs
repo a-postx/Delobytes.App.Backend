@@ -91,7 +91,6 @@ public class SetProductCostBasisCommandHandler
         // ValidFrom of a new version is the tenant calendar date, not the UTC one: a switch made at
         // 01:00 in Samara belongs to the local working day, not to the previous UTC date.
         DateOnly today = await _tenantTimeService.GetTodayAsync(cancellationToken);
-        DateTimeOffset now = DateTimeOffset.UtcNow;
 
         List<BomLine> openComposition = (await _bomLineRepository.GetOpenByProductIdAsync(product.Id, cancellationToken)).ToList();
         ProductDirectCost? openFigure = await _directCostRepository.GetOpenByProductIdAsync(product.Id, cancellationToken);
@@ -108,16 +107,14 @@ public class SetProductCostBasisCommandHandler
             foreach (BomLine line in openComposition)
             {
                 line.CloseAt(today);
-                line.UpdatedAt = now;
             }
 
             if (openFigure != null && openFigure.ValidFrom != today)
             {
                 openFigure.CloseAt(today);
-                openFigure.UpdatedAt = now;
             }
 
-            Guid figureId = ApplyDirectCost(product.Id, openFigure, request.DirectCostPerUnit.Value, today, now);
+            Guid figureId = ApplyDirectCost(product.Id, openFigure, request.DirectCostPerUnit.Value, today);
 
             // One SaveChanges for both bases: the scope shares one CatalogDbContext, and splitting
             // it would let a failure leave the composition closed with no figure entered.
@@ -142,7 +139,6 @@ public class SetProductCostBasisCommandHandler
             openFigure,
             request.Lines,
             today,
-            now,
             cancellationToken);
     }
 
@@ -157,7 +153,6 @@ public class SetProductCostBasisCommandHandler
         ProductDirectCost? openFigure,
         List<SetProductCostBasisItem>? lines,
         DateOnly today,
-        DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         bool willHaveComposition = openComposition.Count > 0 || lines is { Count: > 0 };
@@ -175,12 +170,11 @@ public class SetProductCostBasisCommandHandler
         if (openFigure != null)
         {
             openFigure.CloseAt(today);
-            openFigure.UpdatedAt = now;
         }
 
         if (lines is { Count: > 0 })
         {
-            await WriteCompositionAsync(productId, lines, today, now, cancellationToken);
+            await WriteCompositionAsync(productId, lines, today, cancellationToken);
         }
 
         await _bomLineRepository.SaveChangesAsync(cancellationToken);
@@ -203,13 +197,11 @@ public class SetProductCostBasisCommandHandler
         Guid productId,
         ProductDirectCost? openFigure,
         decimal amountPerUnit,
-        DateOnly today,
-        DateTimeOffset now)
+        DateOnly today)
     {
         if (openFigure != null && openFigure.ValidFrom == today)
         {
             openFigure.AmountPerUnit = amountPerUnit;
-            openFigure.UpdatedAt = now;
 
             return openFigure.Id;
         }
@@ -220,7 +212,6 @@ public class SetProductCostBasisCommandHandler
             ProductId = productId,
             AmountPerUnit = amountPerUnit,
             ValidFrom = today,
-            CreatedAt = now,
         };
 
         _directCostRepository.Add(cost);
@@ -274,7 +265,6 @@ public class SetProductCostBasisCommandHandler
         Guid productId,
         List<SetProductCostBasisItem> items,
         DateOnly today,
-        DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         // Mirrors UpsertProductBomCommandHandler. Closing twice is harmless: an already closed row
@@ -284,7 +274,6 @@ public class SetProductCostBasisCommandHandler
         foreach (BomLine line in open)
         {
             line.CloseAt(today);
-            line.UpdatedAt = now;
         }
 
         foreach (SetProductCostBasisItem item in items)
@@ -296,7 +285,6 @@ public class SetProductCostBasisCommandHandler
                 ComponentId = item.ComponentId,
                 Quantity = item.Quantity,
                 ValidFrom = today,
-                CreatedAt = now,
             });
         }
     }

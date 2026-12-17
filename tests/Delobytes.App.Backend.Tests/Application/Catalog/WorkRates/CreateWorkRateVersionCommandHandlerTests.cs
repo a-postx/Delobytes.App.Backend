@@ -174,7 +174,6 @@ public class CreateWorkRateVersionCommandHandlerTests
         // Assert
 
         oldVersion.IsActive.Should().BeFalse();
-        oldVersion.UpdatedAt.Should().NotBeNull();
     }
 
     [Fact]
@@ -260,43 +259,6 @@ public class CreateWorkRateVersionCommandHandlerTests
 
         _versionRepoMock.Verify(r => r.Add(It.IsAny<WorkRateVersion>()), Times.Once);
         _versionRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    [Fact]
-    public async Task CreateWorkRateVersion_TouchesParentUpdatedAt()
-    {
-        // Arrange
-        WorkRate workRate = BuildWorkRate();
-        DateTimeOffset originalUpdatedAt = DateTimeOffset.UtcNow.AddDays(-5);
-        workRate.UpdatedAt = originalUpdatedAt;
-
-        _workRateRepoMock
-            .Setup(r => r.GetByIdAsync(workRate.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(workRate);
-
-        _versionRepoMock
-            .Setup(r => r.GetActiveByWorkRateIdAsync(workRate.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync((WorkRateVersion?)null);
-
-        _versionRepoMock
-            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
-
-        CreateWorkRateVersionCommandHandler handler = BuildHandler();
-
-        CreateWorkRateVersionCommand command = new CreateWorkRateVersionCommand
-        {
-            WorkRateId = workRate.Id,
-            DailyWage = 3500m,
-            ValidFrom = new DateOnly(2026, 4, 1),
-        };
-
-        // Act
-        await handler.Handle(command, CancellationToken.None);
-
-        // Assert
-        workRate.UpdatedAt.Should().NotBeNull();
-        workRate.UpdatedAt.Should().BeAfter(originalUpdatedAt);
     }
 
     [Fact]

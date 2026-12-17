@@ -61,7 +61,6 @@ public class DeleteProductWorkRateCommandHandler : IRequestHandler<DeleteProduct
 
         rate.Status = ProductWorkRateStatus.Removed;
         rate.RemovedFrom = removedFrom;
-        rate.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _repository.SaveChangesAsync(cancellationToken);
 

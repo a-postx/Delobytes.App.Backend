@@ -56,13 +56,15 @@ public class UpdateTenantLegalEntityResponse
 public class UpdateTenantLegalEntityCommandHandler : IRequestHandler<UpdateTenantLegalEntityCommand, UpdateTenantLegalEntityResponse>
 {
     private readonly ITenantRepository _tenantRepository;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UpdateTenantLegalEntityCommandHandler"/> class.
     /// </summary>
-    public UpdateTenantLegalEntityCommandHandler(ITenantRepository tenantRepository)
+    public UpdateTenantLegalEntityCommandHandler(ITenantRepository tenantRepository, TimeProvider timeProvider)
     {
         _tenantRepository = tenantRepository;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -72,7 +74,7 @@ public class UpdateTenantLegalEntityCommandHandler : IRequestHandler<UpdateTenan
 
         tenant.LegalName = request.LegalName;
         tenant.Inn = request.Inn;
-        tenant.UpdatedAt = DateTimeOffset.UtcNow;
+        tenant.UpdatedAt = _timeProvider.GetUtcNow();
 
         _tenantRepository.Update(tenant);
         await _tenantRepository.SaveChangesAsync(cancellationToken);

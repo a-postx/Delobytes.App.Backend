@@ -52,8 +52,6 @@ public class CreateComponentCommandHandler : IRequestHandler<CreateComponentComm
 
     public async Task<CreateComponentResponse> Handle(CreateComponentCommand request, CancellationToken cancellationToken)
     {
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-
         // Created here because the price row below is keyed by it before the component is tracked.
         Component component = new Component
         {
@@ -74,7 +72,6 @@ public class CreateComponentCommandHandler : IRequestHandler<CreateComponentComm
             SupplierId = request.SupplierId,
             ValidFrom = request.ValidFrom,
             IsActive = true,
-            CreatedAt = now,
         };
 
         _repository.Add(component);

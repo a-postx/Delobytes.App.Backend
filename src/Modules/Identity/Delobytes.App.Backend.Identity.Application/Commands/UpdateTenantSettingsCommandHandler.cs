@@ -46,14 +46,17 @@ public class UpdateTenantSettingsResponse
 public class UpdateTenantSettingsCommandHandler : IRequestHandler<UpdateTenantSettingsCommand, UpdateTenantSettingsResponse>
 {
     private readonly ITenantRepository _tenantRepository;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UpdateTenantSettingsCommandHandler"/> class.
     /// </summary>
     /// <param name="tenantRepository">Репозиторий тенантов.</param>
-    public UpdateTenantSettingsCommandHandler(ITenantRepository tenantRepository)
+    /// <param name="timeProvider">Источник времени.</param>
+    public UpdateTenantSettingsCommandHandler(ITenantRepository tenantRepository, TimeProvider timeProvider)
     {
         _tenantRepository = tenantRepository;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -69,7 +72,7 @@ public class UpdateTenantSettingsCommandHandler : IRequestHandler<UpdateTenantSe
         // следующего запуска. Расхождение ограничено одним интервалом расписания и
         // сознательно принято — пересчёт требовал бы записи в чужие агрегаты из Identity.
         tenant.TimeZone = request.TimeZone.Trim();
-        tenant.UpdatedAt = DateTimeOffset.UtcNow;
+        tenant.UpdatedAt = _timeProvider.GetUtcNow();
 
         _tenantRepository.Update(tenant);
         await _tenantRepository.SaveChangesAsync(cancellationToken);

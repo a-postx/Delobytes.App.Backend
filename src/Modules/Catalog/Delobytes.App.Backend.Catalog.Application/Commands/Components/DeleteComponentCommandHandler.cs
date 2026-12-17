@@ -61,8 +61,6 @@ public class DeleteComponentCommandHandler : IRequestHandler<DeleteComponentComm
             }
         }
 
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-
         // Soft delete — mark as inactive
         component.IsActive = false;
 
@@ -72,7 +70,6 @@ public class DeleteComponentCommandHandler : IRequestHandler<DeleteComponentComm
         if (activePrice != null)
         {
             activePrice.IsActive = false;
-            activePrice.UpdatedAt = now;
         }
 
         await _repository.SaveChangesAsync(cancellationToken);

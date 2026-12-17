@@ -151,7 +151,8 @@ public class ProductCommandHandlerBarcodeTypeTests
             repositoryMock.Object,
             new FakeNumberingSchemeProvider(),
             new FakeNumberAllocator(),
-            new FakeCatalogTransactionFactory());
+            new FakeCatalogTransactionFactory(),
+            TimeProvider.System);
     }
 
     private static Product BuildProductWithBarcode()

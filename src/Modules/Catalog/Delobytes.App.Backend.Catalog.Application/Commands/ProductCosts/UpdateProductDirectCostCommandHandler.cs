@@ -64,7 +64,6 @@ public class UpdateProductDirectCostCommandHandler
         // In place, not a new version: the user is correcting today's figure, not asserting that it
         // was different yesterday. A genuine change of figure is a new version via the basis switch.
         cost.AmountPerUnit = request.AmountPerUnit;
-        cost.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _repository.SaveChangesAsync(cancellationToken);
 

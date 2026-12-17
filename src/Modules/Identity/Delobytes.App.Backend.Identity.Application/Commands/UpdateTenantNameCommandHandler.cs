@@ -46,13 +46,15 @@ public class UpdateTenantNameResponse
 public class UpdateTenantNameCommandHandler : IRequestHandler<UpdateTenantNameCommand, UpdateTenantNameResponse>
 {
     private readonly ITenantRepository _tenantRepository;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UpdateTenantNameCommandHandler"/> class.
     /// </summary>
-    public UpdateTenantNameCommandHandler(ITenantRepository tenantRepository)
+    public UpdateTenantNameCommandHandler(ITenantRepository tenantRepository, TimeProvider timeProvider)
     {
         _tenantRepository = tenantRepository;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -61,7 +63,7 @@ public class UpdateTenantNameCommandHandler : IRequestHandler<UpdateTenantNameCo
         Domain.Entities.Tenant? tenant = await _tenantRepository.FindByIdAsync(request.TenantId, cancellationToken) ?? throw new AppException(IdentityErrorCodes.TenantNotFound, $"Пространство с ID {request.TenantId} не найдено.");
 
         tenant.Name = request.Name;
-        tenant.UpdatedAt = DateTimeOffset.UtcNow;
+        tenant.UpdatedAt = _timeProvider.GetUtcNow();
 
         _tenantRepository.Update(tenant);
         await _tenantRepository.SaveChangesAsync(cancellationToken);

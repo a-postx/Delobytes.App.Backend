@@ -17,15 +17,18 @@ public class ChannelProvisionedConsumer : IConsumer<ChannelProvisionedEvent>
     private readonly IConnectionRepository _connectionRepository;
     private readonly IEventPublisher _eventPublisher;
     private readonly ILogger<ChannelProvisionedConsumer> _logger;
+    private readonly TimeProvider _timeProvider;
 
     public ChannelProvisionedConsumer(
         IConnectionRepository connectionRepository,
         IEventPublisher eventPublisher,
-        ILogger<ChannelProvisionedConsumer> logger)
+        ILogger<ChannelProvisionedConsumer> logger,
+        TimeProvider timeProvider)
     {
         _connectionRepository = connectionRepository;
         _eventPublisher = eventPublisher;
         _logger = logger;
+        _timeProvider = timeProvider;
     }
 
     public async Task Consume(ConsumeContext<ChannelProvisionedEvent> context)
@@ -45,7 +48,7 @@ public class ChannelProvisionedConsumer : IConsumer<ChannelProvisionedEvent>
         if (connection.Status == ConnectionStatus.Provisioning)
         {
             connection.Status = ConnectionStatus.Active;
-            connection.UpdatedAt = DateTimeOffset.UtcNow;
+            connection.UpdatedAt = _timeProvider.GetUtcNow();
 
             await _connectionRepository.SaveChangesAsync(context.CancellationToken);
         }

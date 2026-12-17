@@ -63,12 +63,9 @@ public class CreateProductWorkRateCommandHandler : IRequestHandler<CreateProduct
         // removal the user asked for.
         ProductWorkRate? activeRate = await _repository.GetActiveByProductIdAsync(request.ProductId, cancellationToken);
 
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-
         if (activeRate != null)
         {
             activeRate.Status = ProductWorkRateStatus.Superseded;
-            activeRate.UpdatedAt = now;
         }
 
         ProductWorkRate rate = new ProductWorkRate
@@ -79,7 +76,6 @@ public class CreateProductWorkRateCommandHandler : IRequestHandler<CreateProduct
             AssemblyRatePerDay = request.AssemblyRatePerDay,
             ValidFrom = request.ValidFrom,
             Status = ProductWorkRateStatus.Active,
-            CreatedAt = now,
         };
 
         // The supersede and the insert commit in the same SaveChangesAsync call: with RowVersion

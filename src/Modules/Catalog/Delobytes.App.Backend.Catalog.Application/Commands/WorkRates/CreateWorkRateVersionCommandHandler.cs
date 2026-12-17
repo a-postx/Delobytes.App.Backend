@@ -56,13 +56,10 @@ public class CreateWorkRateVersionCommandHandler : IRequestHandler<CreateWorkRat
         IReadOnlyList<Guid> affectedProductIds = await _productWorkRateRepository.GetProductIdsByWorkRateIdAsync(
             request.WorkRateId, cancellationToken);
 
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-
         WorkRateVersion? activeVersion = await _versionRepository.GetActiveByWorkRateIdAsync(workRate.Id, cancellationToken);
         if (activeVersion != null)
         {
             activeVersion.IsActive = false;
-            activeVersion.UpdatedAt = now;
         }
 
         WorkRateVersion version = new WorkRateVersion
@@ -72,12 +69,9 @@ public class CreateWorkRateVersionCommandHandler : IRequestHandler<CreateWorkRat
             DailyWage = request.DailyWage,
             ValidFrom = request.ValidFrom,
             IsActive = true,
-            CreatedAt = now,
         };
 
         _versionRepository.Add(version);
-
-        workRate.UpdatedAt = now;
 
         await _versionRepository.SaveChangesAsync(cancellationToken);
 

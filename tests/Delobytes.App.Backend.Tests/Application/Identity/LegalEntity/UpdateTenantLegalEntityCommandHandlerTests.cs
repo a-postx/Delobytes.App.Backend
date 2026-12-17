@@ -17,7 +17,7 @@ public class UpdateTenantLegalEntityCommandHandlerTests
     public UpdateTenantLegalEntityCommandHandlerTests()
     {
         _tenantRepositoryMock = new Mock<ITenantRepository>();
-        _handler = new UpdateTenantLegalEntityCommandHandler(_tenantRepositoryMock.Object);
+        _handler = new UpdateTenantLegalEntityCommandHandler(_tenantRepositoryMock.Object, TimeProvider.System);
     }
 
     private static Tenant BuildTenant(Guid tenantId) => new Tenant

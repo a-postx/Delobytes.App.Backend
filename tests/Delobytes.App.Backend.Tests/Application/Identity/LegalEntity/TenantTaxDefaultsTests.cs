@@ -43,7 +43,8 @@ public class TenantTaxDefaultsTests
             _tenantRepositoryMock.Object,
             _membershipRepositoryMock.Object,
             _jwtTokenServiceMock.Object,
-            optionsMock.Object);
+            optionsMock.Object,
+            TimeProvider.System);
     }
 
     private void SetupFirstTenantCreation(Guid userId)

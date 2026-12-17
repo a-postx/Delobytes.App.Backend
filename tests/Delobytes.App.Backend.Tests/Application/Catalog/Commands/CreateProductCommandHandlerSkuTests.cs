@@ -71,7 +71,8 @@ public class CreateProductCommandHandlerSkuTests
             repositoryMock.Object,
             new FakeNumberingSchemeProvider(),
             new FakeNumberAllocator(),
-            new FakeCatalogTransactionFactory());
+            new FakeCatalogTransactionFactory(),
+            TimeProvider.System);
     }
 
     private static Mock<IProductRepository> BuildRepositoryMock(List<Product> added, bool skuExists)

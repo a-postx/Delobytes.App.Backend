@@ -65,16 +65,19 @@ public class CreateTenantTaxProfileCommandHandler : IRequestHandler<CreateTenant
 {
     private readonly ITenantTaxProfileRepository _taxProfileRepository;
     private readonly IUserContext _userContext;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateTenantTaxProfileCommandHandler"/> class.
     /// </summary>
     public CreateTenantTaxProfileCommandHandler(
         ITenantTaxProfileRepository taxProfileRepository,
-        IUserContext userContext)
+        IUserContext userContext,
+        TimeProvider timeProvider)
     {
         _taxProfileRepository = taxProfileRepository;
         _userContext = userContext;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -99,7 +102,7 @@ public class CreateTenantTaxProfileCommandHandler : IRequestHandler<CreateTenant
             RatePercent = request.RatePercent,
             Vat = request.Vat,
             ValidFrom = request.ValidFrom,
-            CreatedAt = DateTimeOffset.UtcNow,
+            CreatedAt = _timeProvider.GetUtcNow(),
             CreatedByUserId = _userContext.UserId,
         };
 

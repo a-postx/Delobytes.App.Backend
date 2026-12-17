@@ -32,7 +32,7 @@ public class OAuthCallbackCommandHandlerTests
     }
 
     private OAuthCallbackCommandHandler BuildHandler(params IOAuthProvider[] providers)
-        => new OAuthCallbackCommandHandler(providers, _userRepository.Object, _sessionIssuer.Object);
+        => new OAuthCallbackCommandHandler(providers, _userRepository.Object, _sessionIssuer.Object, TimeProvider.System);
 
     private static OAuthCallbackCommand BuildCommand(
         OAuthProviderKind provider = OAuthProviderKind.Google,

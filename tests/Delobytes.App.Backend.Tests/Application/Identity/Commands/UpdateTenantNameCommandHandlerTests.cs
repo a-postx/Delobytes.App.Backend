@@ -17,7 +17,7 @@ public class UpdateTenantNameCommandHandlerTests
     public UpdateTenantNameCommandHandlerTests()
     {
         _tenantRepositoryMock = new Mock<ITenantRepository>();
-        _handler = new UpdateTenantNameCommandHandler(_tenantRepositoryMock.Object);
+        _handler = new UpdateTenantNameCommandHandler(_tenantRepositoryMock.Object, TimeProvider.System);
     }
 
     [Fact]

@@ -53,7 +53,7 @@ public class ProductLifecycleTests
         // Arrange
         Product product = BuildProduct(ProductStatus.Active);
         Mock<IProductRepository> repositoryMock = BuildRepositoryMock(product);
-        ArchiveProductCommandHandler handler = new ArchiveProductCommandHandler(repositoryMock.Object);
+        ArchiveProductCommandHandler handler = new ArchiveProductCommandHandler(repositoryMock.Object, TimeProvider.System);
 
         // Act
         await handler.Handle(
@@ -81,7 +81,7 @@ public class ProductLifecycleTests
         Product product = BuildProduct(ProductStatus.Archived);
         DateTimeOffset original = product.ArchivedAt!.Value;
         Mock<IProductRepository> repositoryMock = BuildRepositoryMock(product);
-        ArchiveProductCommandHandler handler = new ArchiveProductCommandHandler(repositoryMock.Object);
+        ArchiveProductCommandHandler handler = new ArchiveProductCommandHandler(repositoryMock.Object, TimeProvider.System);
 
         // Act
         await handler.Handle(
@@ -99,7 +99,7 @@ public class ProductLifecycleTests
         // Arrange
         Product product = BuildProduct(ProductStatus.Deleted);
         Mock<IProductRepository> repositoryMock = BuildRepositoryMock(product);
-        ArchiveProductCommandHandler handler = new ArchiveProductCommandHandler(repositoryMock.Object);
+        ArchiveProductCommandHandler handler = new ArchiveProductCommandHandler(repositoryMock.Object, TimeProvider.System);
 
         // Act
         Func<Task> act = () => handler.Handle(

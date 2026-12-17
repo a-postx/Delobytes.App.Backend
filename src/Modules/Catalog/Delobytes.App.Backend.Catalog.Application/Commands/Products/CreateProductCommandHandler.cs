@@ -41,17 +41,20 @@ public class CreateProductCommandHandler : IRequestHandler<CreateProductCommand,
     private readonly INumberingSchemeProvider _numberingSchemes;
     private readonly INumberAllocator _numberAllocator;
     private readonly ICatalogTransactionFactory _transactionFactory;
+    private readonly TimeProvider _timeProvider;
 
     public CreateProductCommandHandler(
         IProductRepository repository,
         INumberingSchemeProvider numberingSchemes,
         INumberAllocator numberAllocator,
-        ICatalogTransactionFactory transactionFactory)
+        ICatalogTransactionFactory transactionFactory,
+        TimeProvider timeProvider)
     {
         _repository = repository;
         _numberingSchemes = numberingSchemes;
         _numberAllocator = numberAllocator;
         _transactionFactory = transactionFactory;
+        _timeProvider = timeProvider;
     }
 
     public async Task<CreateProductResponse> Handle(CreateProductCommand request, CancellationToken cancellationToken)
@@ -105,7 +108,7 @@ public class CreateProductCommandHandler : IRequestHandler<CreateProductCommand,
                     HeightCm = request.PackingUnit.HeightCm,
                     WeightKg = request.PackingUnit.WeightKg,
                     IsActive = true,
-                    CreatedAt = DateTimeOffset.UtcNow,
+                    CreatedAt = _timeProvider.GetUtcNow(),
                 });
             }
 

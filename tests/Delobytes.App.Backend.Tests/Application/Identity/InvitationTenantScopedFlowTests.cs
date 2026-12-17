@@ -109,7 +109,8 @@ public class InvitationTenantScopedFlowTests
         CreateInvitationCommandHandler handler = new CreateInvitationCommandHandler(
             new InvitationRepository(ctx, TimeProvider.System),
             new TenantMembershipRepository(ctx),
-            new UserRepository(ctx));
+            new UserRepository(ctx),
+            TimeProvider.System);
 
         CreateInvitationResponse response = await handler.Handle(
             new CreateInvitationCommand
@@ -143,7 +144,8 @@ public class InvitationTenantScopedFlowTests
         CreateInvitationCommandHandler handler = new CreateInvitationCommandHandler(
             new InvitationRepository(ctx, TimeProvider.System),
             new TenantMembershipRepository(ctx),
-            new UserRepository(ctx));
+            new UserRepository(ctx),
+            TimeProvider.System);
 
         Func<Task> act = () => handler.Handle(
             new CreateInvitationCommand
@@ -175,7 +177,8 @@ public class InvitationTenantScopedFlowTests
             CreateInvitationCommandHandler createHandler = new CreateInvitationCommandHandler(
                 new InvitationRepository(ctx, TimeProvider.System),
                 new TenantMembershipRepository(ctx),
-                new UserRepository(ctx));
+                new UserRepository(ctx),
+            TimeProvider.System);
 
             CreateInvitationResponse created = await createHandler.Handle(
                 new CreateInvitationCommand
@@ -215,7 +218,8 @@ public class InvitationTenantScopedFlowTests
                 new InvitationRepository(ctx, TimeProvider.System),
                 new TenantMembershipRepository(ctx),
                 new UserRepository(ctx),
-                FakeJwt().Object);
+                FakeJwt().Object,
+                TimeProvider.System);
 
             Func<Task<AcceptInvitationResponse>> act = () => acceptHandler.Handle(
                 new AcceptInvitationCommand { Token = token, UserId = inviteeUserId },
@@ -258,7 +262,8 @@ public class InvitationTenantScopedFlowTests
             CreateInvitationCommandHandler createHandler = new CreateInvitationCommandHandler(
                 new InvitationRepository(ctx, TimeProvider.System),
                 new TenantMembershipRepository(ctx),
-                new UserRepository(ctx));
+                new UserRepository(ctx),
+            TimeProvider.System);
 
             CreateInvitationResponse created = await createHandler.Handle(
                 new CreateInvitationCommand
@@ -296,7 +301,8 @@ public class InvitationTenantScopedFlowTests
                 new InvitationRepository(ctx, TimeProvider.System),
                 new TenantMembershipRepository(ctx),
                 new UserRepository(ctx),
-                FakeJwt().Object);
+                FakeJwt().Object,
+                TimeProvider.System);
 
             Func<Task<AcceptInvitationResponse>> act = () => acceptHandler.Handle(
                 new AcceptInvitationCommand { Token = token, UserId = inviteeUserId },
@@ -319,7 +325,8 @@ public class InvitationTenantScopedFlowTests
             CreateInvitationCommandHandler createHandler = new CreateInvitationCommandHandler(
                 new InvitationRepository(ctx, TimeProvider.System),
                 new TenantMembershipRepository(ctx),
-                new UserRepository(ctx));
+                new UserRepository(ctx),
+            TimeProvider.System);
 
             CreateInvitationResponse created = await createHandler.Handle(
                 new CreateInvitationCommand
@@ -379,7 +386,8 @@ public class InvitationTenantScopedFlowTests
             CreateInvitationCommandHandler createHandler = new CreateInvitationCommandHandler(
                 new InvitationRepository(ctx, TimeProvider.System),
                 new TenantMembershipRepository(ctx),
-                new UserRepository(ctx));
+                new UserRepository(ctx),
+            TimeProvider.System);
 
             CreateInvitationResponse created = await createHandler.Handle(
                 new CreateInvitationCommand

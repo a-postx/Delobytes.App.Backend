@@ -34,7 +34,8 @@ public class CreateProductCommandHandlerTransactionTests
             repositoryMock.Object,
             new FakeNumberingSchemeProvider(),
             allocatorMock.Object,
-            transactionFactory);
+            transactionFactory,
+            TimeProvider.System);
 
         // Act
         await handler.Handle(BuildCommand(), CancellationToken.None);
@@ -61,7 +62,8 @@ public class CreateProductCommandHandlerTransactionTests
             repositoryMock.Object,
             new FakeNumberingSchemeProvider(),
             allocatorMock.Object,
-            transactionFactory);
+            transactionFactory,
+            TimeProvider.System);
 
         // Act
         Func<Task> act = () => handler.Handle(BuildCommand(), CancellationToken.None);
@@ -87,7 +89,8 @@ public class CreateProductCommandHandlerTransactionTests
             repositoryMock.Object,
             new FakeNumberingSchemeProvider(),
             new FakeNumberAllocator(),
-            transactionFactory);
+            transactionFactory,
+            TimeProvider.System);
 
         // Act
         Func<Task> act = () => handler.Handle(BuildCommand(), CancellationToken.None);

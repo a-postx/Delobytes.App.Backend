@@ -46,7 +46,8 @@ public class StartProductsImportCommandHandlerTests
             jobRunStarter,
             _jobTypeRegistry.Object,
             _userContext.Object,
-            _logger.Object);
+            _logger.Object,
+            TimeProvider.System);
     }
 
     /// <summary>

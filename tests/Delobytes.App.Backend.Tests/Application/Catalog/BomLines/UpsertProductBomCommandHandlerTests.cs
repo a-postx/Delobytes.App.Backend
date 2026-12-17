@@ -217,7 +217,6 @@ public class UpsertProductBomCommandHandlerTests
         // The previous version ends on the tenant's calendar day, not on the UTC date, and the new
         // versions start on that same day: adjacent half-open intervals, no overlap and no gap.
         previous.ValidTo.Should().Be(TenantToday);
-        previous.UpdatedAt.Should().NotBeNull();
 
         addedLines.Should().HaveCount(2);
         addedLines.Should().OnlyContain(line =>

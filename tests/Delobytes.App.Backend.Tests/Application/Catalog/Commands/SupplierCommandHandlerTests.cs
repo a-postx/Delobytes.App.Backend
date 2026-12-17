@@ -181,7 +181,6 @@ public class SupplierCommandHandlerTests
         existing.Phone.Should().Be("+7 495 999-88-77");
         existing.Email.Should().Be("new@supplier.ru");
         existing.IsActive.Should().BeTrue();
-        existing.UpdatedAt.Should().NotBeNull();
 
         _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -280,7 +279,6 @@ public class SupplierCommandHandlerTests
 
         // Assert
         existing.IsActive.Should().BeFalse();
-        existing.UpdatedAt.Should().NotBeNull();
 
         _repoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -312,7 +310,6 @@ public class SupplierCommandHandlerTests
         // Arrange
         Guid id = Guid.NewGuid();
         Supplier existing = BuildSupplier(id, isActive: false);
-        existing.UpdatedAt = DateTimeOffset.UtcNow.AddDays(-1);
 
         _repoMock
             .Setup(r => r.GetByIdAsync(id, It.IsAny<CancellationToken>()))
@@ -325,15 +322,12 @@ public class SupplierCommandHandlerTests
         DeleteSupplierCommandHandler handler =
             new DeleteSupplierCommandHandler(_repoMock.Object);
 
-        DateTimeOffset beforeCall = DateTimeOffset.UtcNow;
-
         // Act
         await handler.Handle(
             new DeleteSupplierCommand { Id = id }, CancellationToken.None);
 
         // Assert
         existing.IsActive.Should().BeFalse();
-        existing.UpdatedAt.Should().BeOnOrAfter(beforeCall);
     }
 
     // ── Queries ────────────────────────────────────────────────────────────────────

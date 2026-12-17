@@ -61,13 +61,10 @@ public class CreateComponentPriceCommandHandler : IRequestHandler<CreateComponen
         IReadOnlyList<Guid> affectedProductIds = await _bomLineRepository.GetProductIdsByComponentIdAsync(
             request.ComponentId, cancellationToken);
 
-        DateTimeOffset now = DateTimeOffset.UtcNow;
-
         ComponentPrice? activePrice = await _priceRepository.GetActiveByComponentIdAsync(component.Id, cancellationToken);
         if (activePrice != null)
         {
             activePrice.IsActive = false;
-            activePrice.UpdatedAt = now;
         }
 
         ComponentPrice price = new ComponentPrice
@@ -79,7 +76,6 @@ public class CreateComponentPriceCommandHandler : IRequestHandler<CreateComponen
             SupplierId = request.SupplierId,
             ValidFrom = request.ValidFrom,
             IsActive = true,
-            CreatedAt = now,
         };
 
         _priceRepository.Add(price);

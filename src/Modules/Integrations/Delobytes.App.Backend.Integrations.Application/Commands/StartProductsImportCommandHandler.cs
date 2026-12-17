@@ -34,6 +34,7 @@ public class StartProductsImportCommandHandler : IRequestHandler<StartProductsIm
     private readonly IChannelJobTypeRegistry _jobTypeRegistry;
     private readonly IUserContext _userContext;
     private readonly ILogger<StartProductsImportCommandHandler> _logger;
+    private readonly TimeProvider _timeProvider;
 
     public StartProductsImportCommandHandler(
         IConnectionRepository connectionRepository,
@@ -43,7 +44,8 @@ public class StartProductsImportCommandHandler : IRequestHandler<StartProductsIm
         JobRunStarter jobRunStarter,
         IChannelJobTypeRegistry jobTypeRegistry,
         IUserContext userContext,
-        ILogger<StartProductsImportCommandHandler> logger)
+        ILogger<StartProductsImportCommandHandler> logger,
+        TimeProvider timeProvider)
     {
         _connectionRepository = connectionRepository;
         _jobRunRepository = jobRunRepository;
@@ -53,6 +55,7 @@ public class StartProductsImportCommandHandler : IRequestHandler<StartProductsIm
         _jobTypeRegistry = jobTypeRegistry;
         _userContext = userContext;
         _logger = logger;
+        _timeProvider = timeProvider;
     }
 
     public async Task<StartProductsImportResponse> Handle(
@@ -122,7 +125,7 @@ public class StartProductsImportCommandHandler : IRequestHandler<StartProductsIm
                     ConnectionId = request.ConnectionId,
                     JobType = productsJobType,
                     LastChangedAt = null,
-                    LastSuccessAt = DateTimeOffset.UtcNow.AddDays(-30),
+                    LastSuccessAt = _timeProvider.GetUtcNow().AddDays(-30),
                     LastJobRunId = null,
                 },
                 cancellationToken);

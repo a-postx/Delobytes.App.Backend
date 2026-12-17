@@ -22,10 +22,12 @@ public class ArchiveProductResponse
 public class ArchiveProductCommandHandler : IRequestHandler<ArchiveProductCommand, ArchiveProductResponse>
 {
     private readonly IProductRepository _repository;
+    private readonly TimeProvider _timeProvider;
 
-    public ArchiveProductCommandHandler(IProductRepository repository)
+    public ArchiveProductCommandHandler(IProductRepository repository, TimeProvider timeProvider)
     {
         _repository = repository;
+        _timeProvider = timeProvider;
     }
 
     public async Task<ArchiveProductResponse> Handle(ArchiveProductCommand request, CancellationToken cancellationToken)
@@ -44,7 +46,7 @@ public class ArchiveProductCommandHandler : IRequestHandler<ArchiveProductComman
         //
         // A repeated archive changes nothing: ArchivedAt records when the product actually left the
         // active catalogue and must keep its first value.
-        product.TryArchive(DateTimeOffset.UtcNow);
+        product.TryArchive(_timeProvider.GetUtcNow());
 
         await _repository.SaveChangesAsync(cancellationToken);
 

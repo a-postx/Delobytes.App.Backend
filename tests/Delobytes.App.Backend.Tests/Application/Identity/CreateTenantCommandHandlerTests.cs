@@ -41,7 +41,8 @@ public class CreateTenantCommandHandlerTests
             _tenantRepo.Object,
             _membershipRepo.Object,
             _jwtService.Object,
-            _options.Object);
+            _options.Object,
+            TimeProvider.System);
 
     private static CreateTenantCommand BuildCommand(Guid userId, string tenantName = "New Tenant", Guid? currentTenantId = null)
         => new CreateTenantCommand

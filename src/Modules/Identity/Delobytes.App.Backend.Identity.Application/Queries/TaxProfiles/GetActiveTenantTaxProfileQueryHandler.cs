@@ -65,16 +65,19 @@ public class GetActiveTenantTaxProfileQueryHandler : IRequestHandler<GetActiveTe
 {
     private readonly ITenantTaxProfileRepository _taxProfileRepository;
     private readonly ITenantRepository _tenantRepository;
+    private readonly TimeProvider _timeProvider;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="GetActiveTenantTaxProfileQueryHandler"/> class.
     /// </summary>
     public GetActiveTenantTaxProfileQueryHandler(
         ITenantTaxProfileRepository taxProfileRepository,
-        ITenantRepository tenantRepository)
+        ITenantRepository tenantRepository,
+        TimeProvider timeProvider)
     {
         _taxProfileRepository = taxProfileRepository;
         _tenantRepository = tenantRepository;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -87,7 +90,7 @@ public class GetActiveTenantTaxProfileQueryHandler : IRequestHandler<GetActiveTe
         // Дата берётся в часовом поясе тенанта, а не по UTC: заказ, сделанный в 00:30 по
         // Москве 1 января, приходит как 21:30 UTC 31 декабря и должен получить профиль
         // нового года, а не предыдущего.
-        DateTimeOffset moment = request.At ?? DateTimeOffset.UtcNow;
+        DateTimeOffset moment = request.At ?? _timeProvider.GetUtcNow();
         DateOnly date = TenantTimeZones.DateAt(moment, TenantTimeZones.Resolve(tenant.TimeZone));
 
         TenantTaxProfile? profile = await _taxProfileRepository.GetAtDateAsync(request.TenantId, date, cancellationToken);

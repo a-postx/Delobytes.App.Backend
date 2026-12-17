@@ -44,7 +44,6 @@ public class CreateWorkRateCommandHandler : IRequestHandler<CreateWorkRateComman
             Id = EntityId.New(),
             Name = request.Name,
             IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow,
         };
 
         WorkRateVersion version = new WorkRateVersion
@@ -54,7 +53,6 @@ public class CreateWorkRateCommandHandler : IRequestHandler<CreateWorkRateComman
             DailyWage = request.DailyWage,
             ValidFrom = request.ValidFrom,
             IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow,
         };
 
         _repository.Add(workRate);

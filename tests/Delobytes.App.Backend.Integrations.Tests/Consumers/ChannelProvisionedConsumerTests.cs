@@ -40,7 +40,8 @@ public class ChannelProvisionedConsumerTests
         return new ChannelProvisionedConsumer(
             _connectionRepo.Object,
             _eventPublisher.Object,
-            NullLogger<ChannelProvisionedConsumer>.Instance);
+            NullLogger<ChannelProvisionedConsumer>.Instance,
+            TimeProvider.System);
     }
 
     private static Connection BuildConnection(ConnectionStatus status)
