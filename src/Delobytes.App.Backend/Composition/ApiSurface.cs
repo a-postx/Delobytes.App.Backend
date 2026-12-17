@@ -21,7 +21,7 @@ internal static class ApiSurface
                 {
                     Dictionary<string, string[]> errors = context.ModelState
                         .Where(entry => entry.Value is { Errors.Count: > 0 })
-                        .GroupBy(entry => ErrorFieldNames.ToCamelCase(entry.Key))
+                        .GroupBy(entry => ErrorFieldNames.ToCamelCase(entry.Key), StringComparer.Ordinal)
                         .ToDictionary(
                             group => group.Key,
                             group => group
@@ -29,7 +29,7 @@ internal static class ApiSurface
                                 .Select(error => string.IsNullOrEmpty(error.ErrorMessage)
                                     ? ErrorCodes.Common.ValidationFailed.DefaultMessage
                                     : error.ErrorMessage)
-                                .ToArray());
+                                .ToArray(), StringComparer.Ordinal);
 
                     ErrorResponse body = ErrorResponse.FromCode(ErrorCodes.Common.ValidationFailed, errors: errors);
 

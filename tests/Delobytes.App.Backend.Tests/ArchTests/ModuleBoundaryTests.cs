@@ -8,6 +8,7 @@ using ArchUnitNET.Loader;
 using ArchUnitNET.xUnitV3;
 using Xunit;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
+using ReflectionAssembly = System.Reflection.Assembly;
 
 namespace Delobytes.App.Backend.Tests.ArchTests;
 
@@ -20,11 +21,22 @@ public class ModuleBoundaryTests
 {
     private const string RootNamespace = "Delobytes.App.Backend";
 
-    private static readonly string[] ModuleNames = { "Catalog", "Finance", "Identity", "Integrations", "Sales" };
+    private static readonly string[] ModuleLayers = { "Api", "Application", "Domain", "Infrastructure", "Contracts" };
+
+    private static readonly ReflectionAssembly[] Assemblies = ProductAssemblies();
+
+    private static readonly string[] ModuleNames = DeriveModuleNames(Assemblies);
 
     private static readonly Architecture Model = new ArchLoader()
-        .LoadAssemblies(ProductAssemblies())
+        .LoadAssemblies(Assemblies)
         .Build();
+
+    [Fact]
+    public void ModuleNames_AreDerivedFromProductAssemblies()
+    {
+        Assert.NotEmpty(ModuleNames);
+        Assert.Contains("Notifications", ModuleNames);
+    }
 
     [Fact]
     public void ModuleInternals_DoNotDependOnOtherModules()
@@ -99,10 +111,25 @@ public class ModuleBoundaryTests
     private static string ModuleContractsPattern(params string[] modules)
         => $@"^{RootNamespace}\.({string.Join("|", modules)})\.Contracts(\..*)?$";
 
-    private static System.Reflection.Assembly[] ProductAssemblies()
+    private static ReflectionAssembly[] ProductAssemblies()
     {
         return Directory.GetFiles(AppContext.BaseDirectory, $"{RootNamespace}*.dll")
-            .Select(System.Reflection.Assembly.LoadFrom)
+            .Select(ReflectionAssembly.LoadFrom)
+            .ToArray();
+    }
+
+    private static string[] DeriveModuleNames(ReflectionAssembly[] assemblies)
+    {
+        int rootSegments = RootNamespace.Split('.').Length;
+
+        return assemblies
+            .Select(a => a.GetName().Name?.Split('.') ?? Array.Empty<string>())
+            .Where(parts => parts.Length >= rootSegments + 2
+                && string.Equals(string.Join(".", parts, 0, rootSegments), RootNamespace, StringComparison.Ordinal)
+                && ModuleLayers.Contains(parts[rootSegments + 1], StringComparer.Ordinal))
+            .Select(parts => parts[rootSegments])
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(m => m, StringComparer.Ordinal)
             .ToArray();
     }
 }
