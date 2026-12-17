@@ -1,8 +1,11 @@
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Finance.Application.Expectation;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
-namespace Delobytes.App.Backend.BackgroundServices;
+namespace Delobytes.App.Backend.Finance.Infrastructure.BackgroundServices;
 
 /// <summary>
 /// Periodic sweep of the expected-document open items. Discovers the tenants that have a document

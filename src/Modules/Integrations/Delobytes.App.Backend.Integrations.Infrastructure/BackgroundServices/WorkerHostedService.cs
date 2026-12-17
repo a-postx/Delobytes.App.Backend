@@ -6,10 +6,12 @@ using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Application.Options;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
-using Delobytes.App.Backend.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Delobytes.App.Backend.BackgroundServices;
+namespace Delobytes.App.Backend.Integrations.Infrastructure.BackgroundServices;
 
 /// <summary>
 /// Ticks on a fixed interval and, for every active tenant, dispatches as many Pending
@@ -109,7 +111,7 @@ public class WorkerHostedService : BackgroundService
     {
         using IServiceScope scope = _scopeFactory.CreateScope();
 
-        MessageTenantContext tenantContext = scope.ServiceProvider.GetRequiredService<MessageTenantContext>();
+        ITenantContextSetter tenantContext = scope.ServiceProvider.GetRequiredService<ITenantContextSetter>();
         tenantContext.SetTenantId(tenantId);
 
         try

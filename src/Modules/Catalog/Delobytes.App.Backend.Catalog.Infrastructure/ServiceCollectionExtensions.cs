@@ -14,10 +14,12 @@ using Delobytes.App.Backend.Catalog.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Repositories;
 using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Contracts.Modules;
 using Delobytes.App.Backend.Persistence;
 using FluentValidation;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -33,8 +35,12 @@ public static class ServiceCollectionExtensions
     /// </summary>
     /// <param name="services">Service collection.</param>
     /// <param name="connectionString">Connection string.</param>
+    /// <param name="configuration">Application configuration, or null to treat background jobs as enabled.</param>
     /// <returns>The same <see cref="IServiceCollection"/> for chaining.</returns>
-    public static IServiceCollection AddCatalogInfrastructure(this IServiceCollection services, string? connectionString)
+    public static IServiceCollection AddCatalogInfrastructure(
+        this IServiceCollection services,
+        string? connectionString,
+        IConfiguration? configuration = null)
     {
         if (connectionString == null)
         {
@@ -102,7 +108,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ProductOrdersCheckCompletedConsumer>();
         services.AddScoped<ChannelProductReconciliationService>();
 
-        services.AddHostedService<ProductPhotoGarbageCollector>();
+        services.AddModuleHostedService<ProductPhotoGarbageCollector>(configuration);
 
         return services;
     }

@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Contracts.Accounting;
+using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Application.Models;
@@ -6,11 +7,13 @@ using Delobytes.App.Backend.Integrations.Application.Options;
 using Delobytes.App.Backend.Integrations.Application.SalesChannels;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
-using Delobytes.App.Backend.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NCrontab;
 
-namespace Delobytes.App.Backend.BackgroundServices;
+namespace Delobytes.App.Backend.Integrations.Infrastructure.BackgroundServices;
 
 /// <summary>
 /// Ticks on a fixed interval and, for every due <see cref="JobSchedule"/> across every tenant,
@@ -108,7 +111,7 @@ public class SchedulerHostedService : BackgroundService
     {
         using IServiceScope scope = _scopeFactory.CreateScope();
 
-        MessageTenantContext tenantContext = scope.ServiceProvider.GetRequiredService<MessageTenantContext>();
+        ITenantContextSetter tenantContext = scope.ServiceProvider.GetRequiredService<ITenantContextSetter>();
         tenantContext.SetTenantId(schedule.TenantId);
 
         try

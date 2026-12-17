@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Delobytes.App.Backend.BackgroundServices;
 using Delobytes.App.Backend.Contracts.Accounting;
+using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Extensions;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
@@ -13,8 +13,8 @@ using Delobytes.App.Backend.Integrations.Application.Options;
 using Delobytes.App.Backend.Integrations.Application.SalesChannels;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
+using Delobytes.App.Backend.Integrations.Infrastructure.BackgroundServices;
 using Delobytes.App.Backend.Integrations.Infrastructure.SalesChannels;
-using Delobytes.App.Backend.Services;
 using Delobytes.Testing;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,7 +24,7 @@ using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
 
-namespace Delobytes.App.Backend.Tests.BackgroundServices;
+namespace Delobytes.App.Backend.Integrations.Tests.BackgroundServices;
 
 /// <summary>
 /// Tests SchedulerHostedService: per tick it must turn each due JobSchedule into a Pending
@@ -41,7 +41,7 @@ public partial class SchedulerHostedServiceTests
     private readonly Mock<IJobRunRepository> _jobRunRepositoryMock = new Mock<IJobRunRepository>();
     private readonly Mock<IConnectionRepository> _connectionRepositoryMock = new Mock<IConnectionRepository>();
     private readonly Mock<ITenantSettingsProvider> _tenantSettingsProviderMock = new Mock<ITenantSettingsProvider>();
-    private readonly MessageTenantContext _tenantContext = new MessageTenantContext();
+    private readonly StubTenantContextSetter _tenantContext = new StubTenantContextSetter();
 
     public SchedulerHostedServiceTests()
     {
@@ -589,7 +589,7 @@ public partial class SchedulerHostedServiceTests
         services.AddSingleton(_jobRunRepositoryMock.Object);
         services.AddSingleton(_connectionRepositoryMock.Object);
         services.AddSingleton(_tenantSettingsProviderMock.Object);
-        services.AddSingleton(_tenantContext);
+        services.AddSingleton<ITenantContextSetter>(_tenantContext);
         services.AddSingleton<JobRunStarter>(new JobRunStarter(
             _jobRunRepositoryMock.Object,
             TimeProvider.System,

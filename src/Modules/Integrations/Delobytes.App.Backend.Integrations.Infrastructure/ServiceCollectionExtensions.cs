@@ -1,5 +1,6 @@
 using System.Reflection;
 using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Contracts.Modules;
 using Delobytes.App.Backend.Integrations.Application.Finance;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Interfaces.Repositories;
@@ -144,8 +145,12 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IEndpointResolver, EndpointResolver>();
 
         // Repairs connections whose Channel never appeared; see the class remarks for why this exists
-        // instead of a transactional outbox.
-        services.AddHostedService<ConnectionProvisioningReconciler>();
+        // instead of a transactional outbox. All module background jobs honour Background:Enabled.
+        services.AddModuleHostedService<ConnectionProvisioningReconciler>(configuration);
+        services.AddModuleHostedService<SchedulerHostedService>(configuration);
+        services.AddModuleHostedService<WorkerHostedService>(configuration);
+        services.AddModuleHostedService<WatchdogHostedService>(configuration);
+        services.AddModuleHostedService<RawApiResponseCleanupHostedService>(configuration);
 
         // AsyncLocal-ambient контекст текущего JobRun; читается RawApiResponseCaptureHandler,
         // чтобы привязать перехваченный сырой ответ к задаче синхронизации, которая его вызвала.

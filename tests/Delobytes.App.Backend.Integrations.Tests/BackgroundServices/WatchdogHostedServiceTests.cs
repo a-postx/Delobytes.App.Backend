@@ -3,15 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Delobytes.App.Backend.BackgroundServices;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Options;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
+using Delobytes.App.Backend.Integrations.Infrastructure.BackgroundServices;
 using Delobytes.App.Backend.Integrations.Infrastructure.Persistence;
 using Delobytes.App.Backend.Integrations.Infrastructure.Persistence.Repositories;
-using Delobytes.App.Backend.Services;
 using Delobytes.Testing;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +19,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
-namespace Delobytes.App.Backend.Tests.BackgroundServices;
+namespace Delobytes.App.Backend.Integrations.Tests.BackgroundServices;
 
 /// <summary>
 /// Tests WatchdogHostedService: on each tick it must fail every Running JobRun that stayed
@@ -33,7 +32,7 @@ public class WatchdogHostedServiceTests : IDisposable
     private readonly Guid _tenantId = Guid.NewGuid();
     private readonly Guid _otherTenantId = Guid.NewGuid();
     private readonly Guid _connectionId = Guid.NewGuid();
-    private readonly MessageTenantContext _tenantContext = new MessageTenantContext();
+    private readonly StubTenantContextSetter _tenantContext = new StubTenantContextSetter();
     private readonly Mock<IJobTypeConfigurationRepository> _jobTypeConfigurationRepositoryMock = new Mock<IJobTypeConfigurationRepository>();
     private readonly DbContextOptions<IntegrationsDbContext> _options;
     private readonly IntegrationsDbContext _context;
@@ -468,7 +467,7 @@ public class WatchdogHostedServiceTests : IDisposable
     private WatchdogHostedService BuildWatchdog(IJobRunRepository jobRunRepository, double intervalMinutes = 5)
     {
         ServiceCollection services = new ServiceCollection();
-        services.AddSingleton(_tenantContext);
+        services.AddSingleton<ITenantContextSetter>(_tenantContext);
         services.AddSingleton<ITenantContext>(_tenantContext);
         services.AddSingleton(_context);
         services.AddSingleton(jobRunRepository);

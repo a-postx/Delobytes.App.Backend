@@ -1,4 +1,3 @@
-using Delobytes.App.Backend.BackgroundServices;
 using Delobytes.App.Backend.Contracts.Secrets;
 using Delobytes.App.Backend.Extensions;
 using Delobytes.App.Backend.Infrastructure;
@@ -21,19 +20,8 @@ internal static class InfrastructureComposition
 
         builder.Services.AddMessaging(useInMemoryTransport ? null : secrets.MessageBusConnectionString);
 
-        // Separate IHostedServices: the scheduler only creates Pending JobRun rows per cron
-        // schedule, the worker is the sole place that enforces per-tenant parallelism and
-        // publishes the event that actually triggers the orchestration consumer.
-        if (builder.Configuration.GetValue("Background:Enabled", true))
-        {
-            builder.Services.AddHostedService<SchedulerHostedService>();
-            builder.Services.AddHostedService<WorkerHostedService>();
-            builder.Services.AddHostedService<WatchdogHostedService>();
-            builder.Services.AddHostedService<RawApiResponseCleanupHostedService>();
-            builder.Services.AddHostedService<ExpectationAgingHostedService>();
-            builder.Services.AddHostedService<EmailDispatchHostedService>();
-        }
-
+        // Background jobs are registered by each module's infrastructure extension, next to the
+        // logic they drive; ModuleBackgroundServiceExtensions gates them by Background:Enabled.
         return builder;
     }
 }

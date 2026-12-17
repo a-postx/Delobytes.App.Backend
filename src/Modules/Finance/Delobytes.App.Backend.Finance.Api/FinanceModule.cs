@@ -22,5 +22,5 @@ public sealed class FinanceModule : IModule
 
     /// <inheritdoc/>
     public void AddInfrastructure(IServiceCollection services, ModuleContext context) =>
-        services.AddFinanceInfrastructure(context.Secrets.ConnectionString);
+        services.AddFinanceInfrastructure(context.Secrets.ConnectionString, context.Configuration);
 }

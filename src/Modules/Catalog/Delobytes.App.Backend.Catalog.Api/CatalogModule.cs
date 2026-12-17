@@ -22,5 +22,5 @@ public sealed class CatalogModule : IModule
 
     /// <inheritdoc/>
     public void AddInfrastructure(IServiceCollection services, ModuleContext context) =>
-        services.AddCatalogInfrastructure(context.Secrets.ConnectionString);
+        services.AddCatalogInfrastructure(context.Secrets.ConnectionString, context.Configuration);
 }

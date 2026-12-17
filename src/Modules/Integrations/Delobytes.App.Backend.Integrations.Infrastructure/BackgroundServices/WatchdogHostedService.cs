@@ -1,12 +1,15 @@
+using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Options;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
 using Delobytes.App.Backend.Integrations.Infrastructure.Persistence;
-using Delobytes.App.Backend.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Delobytes.App.Backend.BackgroundServices;
+namespace Delobytes.App.Backend.Integrations.Infrastructure.BackgroundServices;
 
 /// <summary>
 /// Ticks on a fixed interval and transitions to Failed every job run that got stuck: a Running
@@ -185,7 +188,7 @@ public class WatchdogHostedService : BackgroundService
     {
         using IServiceScope scope = _scopeFactory.CreateScope();
 
-        MessageTenantContext tenantContext = scope.ServiceProvider.GetRequiredService<MessageTenantContext>();
+        ITenantContextSetter tenantContext = scope.ServiceProvider.GetRequiredService<ITenantContextSetter>();
         tenantContext.SetTenantId(stuckJob.TenantId);
 
         try

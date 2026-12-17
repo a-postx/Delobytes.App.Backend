@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Delobytes.App.Backend.BackgroundServices;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Tenancy;
@@ -13,18 +12,17 @@ using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Application.Options;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
+using Delobytes.App.Backend.Integrations.Infrastructure.BackgroundServices;
 using Delobytes.App.Backend.Integrations.Infrastructure.SalesChannels;
-using Delobytes.App.Backend.Services;
 using Delobytes.Testing;
 using FluentAssertions;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
 
-namespace Delobytes.App.Backend.Tests.BackgroundServices;
+namespace Delobytes.App.Backend.Integrations.Tests.BackgroundServices;
 
 /// <summary>
 /// Tests WorkerHostedService: it fans out over tenants, dispatches at most
@@ -40,7 +38,7 @@ public partial class WorkerHostedServiceTests
     private readonly Mock<IJobRunRepository> _jobRunRepositoryMock = new Mock<IJobRunRepository>();
     private readonly Mock<ITenantSettingsProvider> _tenantSettingsProviderMock = new Mock<ITenantSettingsProvider>();
     private readonly Mock<IEventPublisher> _eventPublisherMock = new Mock<IEventPublisher>();
-    private readonly MessageTenantContext _tenantContext = new MessageTenantContext();
+    private readonly StubTenantContextSetter _tenantContext = new StubTenantContextSetter();
 
     public WorkerHostedServiceTests()
     {
@@ -412,16 +410,11 @@ public partial class WorkerHostedServiceTests
         services.AddSingleton(_jobRunRepositoryMock.Object);
         services.AddSingleton(_tenantSettingsProviderMock.Object);
         services.AddSingleton(_eventPublisherMock.Object);
-        services.AddSingleton(_tenantContext);
+        services.AddSingleton<ITenantContextSetter>(_tenantContext);
 
-        // Real registrations (not mocks): ProcessTenantAsync resolves ICorrelationScope to open
-        // a chain per JobRun dispatch, same as the production container wires it up.
-        Mock<IHttpContextAccessor> httpContextAccessorMock = new Mock<IHttpContextAccessor>();
-        httpContextAccessorMock.SetupGet(a => a.HttpContext).Returns((HttpContext?)null);
-        services.AddSingleton(httpContextAccessorMock.Object);
-        services.AddScoped<CorrelationContext>();
-        services.AddScoped<ICorrelationContext>(sp => sp.GetRequiredService<CorrelationContext>());
-        services.AddScoped<ICorrelationScope, CorrelationScope>();
+        // ProcessTenantAsync resolves ICorrelationScope to open a chain per JobRun dispatch; the
+        // worker does not surface the correlation id, so a no-op scope is enough here.
+        services.AddScoped<ICorrelationScope, TestCorrelationScope>();
 
         ServiceProvider provider = services.BuildServiceProvider();
 
@@ -489,5 +482,20 @@ public partial class WorkerHostedServiceTests
         await RunSingleTickAsync(worker);
 
         _eventPublisherMock.Verify(p => p.PublishAsync(It.Is<OrdersImportRequestedEvent>(e => e.JobRunId == pending.Id), It.IsAny<CancellationToken>()), Times.Once);
+    }
+}
+
+internal sealed class TestCorrelationScope : ICorrelationScope
+{
+    public IDisposable BeginNew()
+    {
+        return new NoopHandle();
+    }
+
+    private sealed class NoopHandle : IDisposable
+    {
+        public void Dispose()
+        {
+        }
     }
 }

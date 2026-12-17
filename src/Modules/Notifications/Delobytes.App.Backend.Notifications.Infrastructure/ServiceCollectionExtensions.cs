@@ -1,8 +1,10 @@
+using Delobytes.App.Backend.Contracts.Modules;
 using Delobytes.App.Backend.Contracts.Notifications;
 using Delobytes.App.Backend.Notifications.Application.Interfaces;
 using Delobytes.App.Backend.Notifications.Application.Options;
 using Delobytes.App.Backend.Notifications.Application.Processors;
 using Delobytes.App.Backend.Notifications.Application.Templates;
+using Delobytes.App.Backend.Notifications.Infrastructure.BackgroundServices;
 using Delobytes.App.Backend.Notifications.Infrastructure.Messaging;
 using Delobytes.App.Backend.Notifications.Infrastructure.Outbox;
 using Delobytes.App.Backend.Notifications.Infrastructure.Persistence;
@@ -79,6 +81,8 @@ public static class ServiceCollectionExtensions
             // reasoning used for the in-memory transport.
             services.AddScoped<IEmailSender, NoopEmailSender>();
         }
+
+        services.AddModuleHostedService<EmailDispatchHostedService>(configuration);
 
         return services;
     }

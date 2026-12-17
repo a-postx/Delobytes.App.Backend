@@ -1,8 +1,11 @@
 using Delobytes.App.Backend.Notifications.Application.Options;
 using Delobytes.App.Backend.Notifications.Application.Processors;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace Delobytes.App.Backend.BackgroundServices;
+namespace Delobytes.App.Backend.Notifications.Infrastructure.BackgroundServices;
 
 /// <summary>
 /// Periodic dispatcher pass over the email outbox. Outbox rows are user-scoped rather than
