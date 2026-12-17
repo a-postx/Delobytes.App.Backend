@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Identity.Application.Services;
 using FluentValidation;
 
 namespace Delobytes.App.Backend.Identity.Application.Commands;
@@ -20,7 +21,8 @@ public class UpdateTenantLegalEntityCommandValidator : AbstractValidator<UpdateT
             .When(x => x.LegalName != null);
 
         RuleFor(x => x.Inn)
-            .MaximumLength(12)
+            .Must(InnCheck.IsValid)
+            .WithMessage("ИНН должен состоять из 10 или 12 цифр и иметь верную контрольную сумму.")
             .When(x => x.Inn != null);
     }
 }

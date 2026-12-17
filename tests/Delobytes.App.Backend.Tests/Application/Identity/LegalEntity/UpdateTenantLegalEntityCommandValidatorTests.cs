@@ -20,7 +20,7 @@ public class UpdateTenantLegalEntityCommandValidatorTests
     {
         TenantId = Guid.NewGuid(),
         LegalName = "ООО «Ромашка»",
-        Inn = "7712345678",
+        Inn = "7712345671",
     };
 
     private static bool HasErrorFor(ValidationResult result, string propertyName) =>
@@ -73,9 +73,9 @@ public class UpdateTenantLegalEntityCommandValidatorTests
     }
 
     [Theory]
-    [InlineData("7712345678")]
-    [InlineData("771234567890")]
-    public void Validate_InnWithinMaximumLength_IsValid(string inn)
+    [InlineData("7712345671")]
+    [InlineData("771234567859")]
+    public void Validate_ValidTenOrTwelveDigitInn_IsValid(string inn)
     {
         // Arrange
         UpdateTenantLegalEntityCommand command = BuildValidCommand();
@@ -88,12 +88,19 @@ public class UpdateTenantLegalEntityCommandValidatorTests
         result.IsValid.Should().BeTrue();
     }
 
-    [Fact]
-    public void Validate_InnLongerThanTwelveCharacters_IsInvalid()
+    [Theory]
+    [InlineData("7712345678")]
+    [InlineData("771234567890")]
+    [InlineData("771234567")]
+    [InlineData("77123456785")]
+    [InlineData("77123456785a")]
+    [InlineData("7712345678590")]
+    [InlineData("")]
+    public void Validate_InvalidInn_IsInvalid(string inn)
     {
         // Arrange
         UpdateTenantLegalEntityCommand command = BuildValidCommand();
-        command.Inn = new string('7', 13);
+        command.Inn = inn;
 
         // Act
         ValidationResult result = _validator.Validate(command);
