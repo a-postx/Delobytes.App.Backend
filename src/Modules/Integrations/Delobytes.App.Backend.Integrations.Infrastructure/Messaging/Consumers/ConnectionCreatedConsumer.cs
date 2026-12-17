@@ -1,7 +1,6 @@
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
 using MassTransit;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using static MassTransit.Monitoring.Performance.BuiltInCounters;
@@ -16,8 +15,6 @@ namespace Delobytes.App.Backend.Integrations.Infrastructure.Messaging.Consumers;
 /// </summary>
 public class ConnectionCreatedConsumer : IConsumer<ConnectionCreatedEvent>
 {
-    private const string UniqueViolationSqlState = "23505";
-
     private readonly ConnectionScheduleProvisioner _scheduleProvisioner;
     private readonly ILogger<ConnectionCreatedConsumer> _logger;
 
@@ -56,7 +53,16 @@ public class ConnectionCreatedConsumer : IConsumer<ConnectionCreatedEvent>
 
     private static bool IsUniqueViolation(Exception exception)
     {
-        return exception is DbUpdateException { InnerException: PostgresException { SqlState: UniqueViolationSqlState } }
-            || exception is PostgresException { SqlState: UniqueViolationSqlState };
+        // EF wraps the provider exception, and a multi-statement batch can nest it deeper, so the
+        // whole chain is walked rather than checking only the immediate InnerException.
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

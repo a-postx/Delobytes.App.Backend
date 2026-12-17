@@ -50,7 +50,7 @@ public sealed class EmailOutbox : IEmailOutbox
         {
             await _context.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex) when (IsDuplicateKey(ex))
+        catch (Exception ex) when (IsUniqueViolation(ex))
         {
             // A concurrent or repeated enqueue with the same DedupeKey is idempotent.
             _context.Entry(message).State = EntityState.Detached;
@@ -62,9 +62,18 @@ public sealed class EmailOutbox : IEmailOutbox
         return JsonDocument.Parse(JsonSerializer.Serialize(data));
     }
 
-    private static bool IsDuplicateKey(DbUpdateException exception)
+    private static bool IsUniqueViolation(Exception exception)
     {
-        return exception.InnerException is Npgsql.PostgresException pg
-            && pg.SqlState == "23505";
+        // EF wraps the provider exception, and a multi-statement batch can nest it deeper, so the
+        // whole chain is walked rather than checking only the immediate InnerException.
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

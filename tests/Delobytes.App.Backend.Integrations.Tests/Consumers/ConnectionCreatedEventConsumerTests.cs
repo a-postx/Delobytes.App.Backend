@@ -313,6 +313,27 @@ public class ConnectionCreatedEventConsumerTests
     }
 
     [Fact]
+    public async Task Consume_NestedUniqueViolationFromConcurrentInsert_IsAbsorbed()
+    {
+        Connection connection = BuildConnection("ozon");
+        SetupConnection(connection);
+        SetupAddMissingFailure(new DbUpdateException(
+            "duplicate key value violates unique constraint",
+            new InvalidOperationException(
+                "batch failed",
+                new PostgresException(
+                    "duplicate key value violates unique constraint \"IX_JobSchedules_ConnectionId_JobType\"",
+                    "ERROR",
+                    "ERROR",
+                    "23505"))));
+
+        Func<Task> act = () => CreateConsumer().Consume(CreateContext(BuildEvent(connection)));
+
+        await act.Should().NotThrowAsync(
+            "the provider exception may be nested deeper than the immediate InnerException");
+    }
+
+    [Fact]
     public async Task Consume_OtherDatabaseFailure_Propagates()
     {
         Connection connection = BuildConnection("ozon");

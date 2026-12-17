@@ -61,22 +61,29 @@ public class EmailOutboxTests
     /// </summary>
     private sealed class DuplicateKeyContext : InMemoryNotificationsContext
     {
-        public DuplicateKeyContext(DbContextOptions<NotificationsDbContext> options)
+        private readonly bool _nestProviderException;
+
+        public DuplicateKeyContext(DbContextOptions<NotificationsDbContext> options, bool nestProviderException = false)
             : base(options)
         {
+            _nestProviderException = nestProviderException;
         }
 
         public override Task<int> SaveChangesAsync(
             bool acceptAllChangesOnSuccess,
             CancellationToken cancellationToken = default)
         {
-            throw new DbUpdateException(
-                "duplicate key",
-                new PostgresException(
-                    "duplicate key value violates unique constraint \"IX_EmailMessages_DedupeKey\"",
-                    "ERROR",
-                    "ERROR",
-                    "23505"));
+            PostgresException uniqueViolation = new PostgresException(
+                "duplicate key value violates unique constraint \"IX_EmailMessages_DedupeKey\"",
+                "ERROR",
+                "ERROR",
+                "23505");
+
+            Exception inner = _nestProviderException
+                ? new InvalidOperationException("batch failed", uniqueViolation)
+                : uniqueViolation;
+
+            throw new DbUpdateException("duplicate key", inner);
         }
     }
 
@@ -108,6 +115,20 @@ public class EmailOutboxTests
             CancellationToken.None);
 
         await enqueue.Should().NotThrowAsync();
+    }
+
+    [Fact]
+    public async Task EnqueueAsync_NestedDuplicateDedupeKey_IsSwallowed()
+    {
+        using NotificationsDbContext context = new DuplicateKeyContext(CreateOptions(), nestProviderException: true);
+        EmailOutbox outbox = new EmailOutbox(context, new FixedTimeProvider(Now));
+
+        Func<Task> enqueue = () => outbox.EnqueueAsync(
+            Request(EmailPurpose.EmailConfirmation, "dedupe-nested-duplicate"),
+            CancellationToken.None);
+
+        await enqueue.Should().NotThrowAsync(
+            "the provider exception may be nested deeper than the immediate InnerException");
     }
 
     private static EmailRequest Request(EmailPurpose purpose, string dedupeKey)
