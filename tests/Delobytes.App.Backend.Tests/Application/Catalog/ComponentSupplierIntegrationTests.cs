@@ -133,6 +133,17 @@ public class ComponentSupplierIntegrationTests
         response.ActivePrice.Should().NotBeNull();
         response.ActivePrice!.SupplierId.Should().Be(supplierId);
         response.ActivePrice.SupplierName.Should().Be("ООО Поставщик");
+        response.ActivePrice.SupplierShortName.Should().Be("Поставщик");
+    }
+
+    [Theory]
+    [InlineData("ООО \"Кит: Транспортная компания\"", "Кит")]
+    [InlineData("ООО \"БОКСТОР\"", "БОКСТОР")]
+    [InlineData("ИП Иванов И.И.", "Иванов И.И.")]
+    [InlineData("  ", null)]
+    public void SupplierDisplayName_ShortensNames(string fullName, string? expected)
+    {
+        SupplierDisplayName.ToShortName(fullName).Should().Be(expected);
     }
 
     [Fact]

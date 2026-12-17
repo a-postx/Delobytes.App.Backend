@@ -16,6 +16,9 @@ public class ComponentPriceDto
 
     public string? SupplierName { get; set; }
 
+    /// <summary>Compact supplier label for tables; the full name stays in <see cref="SupplierName"/>.</summary>
+    public string? SupplierShortName { get; set; }
+
     /// <summary>Effective date in yyyy-MM-dd format.</summary>
     public string ValidFrom { get; set; } = default!;
 }

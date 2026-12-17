@@ -21,6 +21,7 @@ internal static class ComponentPriceMapper
             Quantity = price.Quantity,
             SupplierId = price.SupplierId,
             SupplierName = price.Supplier?.Name,
+            SupplierShortName = SupplierDisplayName.ToShortName(price.Supplier?.Name),
             ValidFrom = price.ValidFrom.ToString("yyyy-MM-dd"),
         };
     }
