@@ -36,6 +36,7 @@ public class GetProductWorkRatesQueryHandlerTests
             .Setup(r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
                 It.IsAny<string?>(),
@@ -46,6 +47,7 @@ public class GetProductWorkRatesQueryHandlerTests
         _repositoryMock
             .Setup(r => r.GetGroupCountsAsync(
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((0, 0, 0));
 
@@ -66,6 +68,7 @@ public class GetProductWorkRatesQueryHandlerTests
             .Setup(r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 0,
                 25,
                 It.IsAny<string?>(),
@@ -88,6 +91,7 @@ public class GetProductWorkRatesQueryHandlerTests
             r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 0,
                 25,
                 It.IsAny<string?>(),
@@ -110,6 +114,7 @@ public class GetProductWorkRatesQueryHandlerTests
             r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 50,
                 25,
                 It.IsAny<string?>(),
@@ -133,6 +138,7 @@ public class GetProductWorkRatesQueryHandlerTests
             r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 0,
                 25,
                 It.IsAny<string?>(),
@@ -159,6 +165,7 @@ public class GetProductWorkRatesQueryHandlerTests
             r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 0,
                 expectedPageSize,
                 It.IsAny<string?>(),
@@ -184,6 +191,7 @@ public class GetProductWorkRatesQueryHandlerTests
             r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 0,
                 25,
                 It.IsAny<string?>(),
@@ -213,6 +221,7 @@ public class GetProductWorkRatesQueryHandlerTests
             r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
                 It.IsAny<string?>(),
@@ -239,6 +248,7 @@ public class GetProductWorkRatesQueryHandlerTests
             r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
                 sortBy,
@@ -258,6 +268,7 @@ public class GetProductWorkRatesQueryHandlerTests
             r => r.GetPagedByProductAsync(
                 ProductWorkRateGroupFilter.Active,
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
                 It.IsAny<string?>(),
@@ -280,6 +291,7 @@ public class GetProductWorkRatesQueryHandlerTests
             r => r.GetPagedByProductAsync(
                 status,
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
                 It.IsAny<string?>(),
@@ -303,6 +315,7 @@ public class GetProductWorkRatesQueryHandlerTests
             r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 search,
+                It.IsAny<Guid?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
                 It.IsAny<string?>(),
@@ -316,7 +329,7 @@ public class GetProductWorkRatesQueryHandlerTests
     {
         // Arrange
         _repositoryMock
-            .Setup(r => r.GetGroupCountsAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetGroupCountsAsync(It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((5, 2, 6));
 
         GetProductWorkRatesQuery query = new() { IncludeCounts = true };
@@ -343,7 +356,7 @@ public class GetProductWorkRatesQueryHandlerTests
         response.StatusCounts.Should().BeNull();
 
         _repositoryMock.Verify(
-            r => r.GetGroupCountsAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            r => r.GetGroupCountsAsync(It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -357,7 +370,7 @@ public class GetProductWorkRatesQueryHandlerTests
         await _handler.Handle(query, CancellationToken.None);
 
         _repositoryMock.Verify(
-            r => r.GetGroupCountsAsync("widget", It.IsAny<CancellationToken>()),
+            r => r.GetGroupCountsAsync("widget", It.IsAny<Guid?>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -371,6 +384,7 @@ public class GetProductWorkRatesQueryHandlerTests
             .Setup(r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
                 It.IsAny<string?>(),
@@ -400,6 +414,7 @@ public class GetProductWorkRatesQueryHandlerTests
             .Setup(r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
                 It.IsAny<string?>(),
@@ -435,6 +450,7 @@ public class GetProductWorkRatesQueryHandlerTests
             .Setup(r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
                 It.IsAny<string?>(),
@@ -479,6 +495,7 @@ public class GetProductWorkRatesQueryHandlerTests
             .Setup(r => r.GetPagedByProductAsync(
                 It.IsAny<ProductWorkRateGroupFilter>(),
                 It.IsAny<string?>(),
+                It.IsAny<Guid?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
                 It.IsAny<string?>(),
@@ -495,6 +512,34 @@ public class GetProductWorkRatesQueryHandlerTests
         ProductWorkRateDto item = response.Items.Should().ContainSingle().Which;
         item.WorkRateName.Should().Be("Архивная");
         item.WorkRateDailyWage.Should().Be(0m);
+    }
+
+    [Fact]
+    public async Task Handle_ProductIdFilter_IsPassedToTheRepositoryAndTheCounters()
+    {
+        Guid productId = Guid.NewGuid();
+        GetProductWorkRatesQuery query = new() { ProductId = productId, IncludeCounts = true };
+
+        await _handler.Handle(query, CancellationToken.None);
+
+        _repositoryMock.Verify(
+            r => r.GetPagedByProductAsync(
+                It.IsAny<ProductWorkRateGroupFilter>(),
+                It.IsAny<string?>(),
+                productId,
+                It.IsAny<int?>(),
+                It.IsAny<int?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        _repositoryMock.Verify(
+            r => r.GetGroupCountsAsync(
+                It.IsAny<string?>(),
+                productId,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]

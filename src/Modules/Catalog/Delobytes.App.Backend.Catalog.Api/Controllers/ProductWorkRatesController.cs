@@ -32,6 +32,7 @@ public class ProductWorkRatesController : ControllerBase
     [ProducesResponseType(typeof(GetProductWorkRatesResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<GetProductWorkRatesResponse>> GetAll(
         [FromQuery] string? search,
+        [FromQuery] Guid? productId,
         [FromQuery] ProductWorkRateGroupFilter? status,
         [FromQuery] int? page,
         [FromQuery] int? pageSize,
@@ -44,6 +45,7 @@ public class ProductWorkRatesController : ControllerBase
             new GetProductWorkRatesQuery
             {
                 Search = search,
+                ProductId = productId,
                 Status = status ?? ProductWorkRateGroupFilter.Active,
                 Page = page,
                 PageSize = pageSize,

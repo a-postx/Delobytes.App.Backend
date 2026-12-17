@@ -25,6 +25,18 @@ public class GetProductCostResponse
     /// <summary>Gets or sets the assembly labour cost.</summary>
     public decimal LaborCost { get; set; }
 
+    /// <summary>
+    /// Gets or sets the identifier of the product work rate version that produced <see cref="LaborCost"/>.
+    /// Null when the direct-cost basis is in force or no work rate was resolved for the date.
+    /// </summary>
+    public Guid? ProductWorkRateId { get; set; }
+
+    /// <summary>Gets or sets the identifier of the work rate referenced by <see cref="ProductWorkRateId"/>.</summary>
+    public Guid? WorkRateId { get; set; }
+
+    /// <summary>Gets or sets the identifier of the work rate wage version used for the date.</summary>
+    public Guid? WorkRateVersionId { get; set; }
+
     /// <summary>Gets or sets the total cost of one unit.</summary>
     public decimal TotalCost { get; set; }
 

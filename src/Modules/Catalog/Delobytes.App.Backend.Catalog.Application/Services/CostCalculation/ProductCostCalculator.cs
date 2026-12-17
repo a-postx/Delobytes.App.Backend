@@ -248,9 +248,9 @@ public class ProductCostCalculator : ICostCalculator
             }
         }
 
-        decimal laborCost = await CalculateLaborCostAsync(productId, asOf, warnings, ct);
+        LaborResolution labor = await CalculateLaborCostAsync(productId, asOf, warnings, ct);
 
-        return Build(productId, asOf, materialCost, logisticsCost, packagingCost, laborCost, lines, warnings);
+        return Build(productId, asOf, materialCost, logisticsCost, packagingCost, labor.Cost, lines, warnings, labor);
     }
 
     private static CostBreakdown Build(
@@ -261,7 +261,8 @@ public class ProductCostCalculator : ICostCalculator
         decimal packagingCost,
         decimal laborCost,
         IReadOnlyList<CostLine> lines,
-        IReadOnlyList<CostWarning> warnings)
+        IReadOnlyList<CostWarning> warnings,
+        LaborResolution? labor = null)
     {
         // Labour is charged as one worker's full daily wage divided by the number of units that
         // worker assembles in a day, which is what ProductWorkRate.AssemblyRatePerDay expresses.
@@ -274,10 +275,13 @@ public class ProductCostCalculator : ICostCalculator
             laborCost,
             materialCost + logisticsCost + packagingCost + laborCost,
             lines,
-            warnings);
+            warnings,
+            ProductWorkRateId: labor?.ProductWorkRateId,
+            WorkRateId: labor?.WorkRateId,
+            WorkRateVersionId: labor?.WorkRateVersionId);
     }
 
-    private async Task<decimal> CalculateLaborCostAsync(
+    private async Task<LaborResolution> CalculateLaborCostAsync(
         Guid productId,
         DateOnly asOf,
         List<CostWarning> warnings,
@@ -293,7 +297,7 @@ public class ProductCostCalculator : ICostCalculator
                 string.Format(CultureInfo.InvariantCulture, "Норма выработки не задана на дату {0}.", asOf),
                 null));
 
-            return 0m;
+            return LaborResolution.Empty;
         }
 
         // The rate may have been physically removed, which soft-delete should prevent but the
@@ -307,7 +311,11 @@ public class ProductCostCalculator : ICostCalculator
                 string.Format(CultureInfo.InvariantCulture, "Ставка работы не найдена на дату {0}.", asOf),
                 null));
 
-            return 0m;
+            return new LaborResolution(
+                0m,
+                productWorkRate.Id,
+                productWorkRate.WorkRateId,
+                null);
         }
 
         if (productWorkRate.AssemblyRatePerDay <= 0)
@@ -322,9 +330,26 @@ public class ProductCostCalculator : ICostCalculator
                     asOf),
                 null));
 
-            return 0m;
+            return new LaborResolution(
+                0m,
+                productWorkRate.Id,
+                productWorkRate.WorkRateId,
+                version.Id);
         }
 
-        return version.DailyWage / productWorkRate.AssemblyRatePerDay;
+        return new LaborResolution(
+            version.DailyWage / productWorkRate.AssemblyRatePerDay,
+            productWorkRate.Id,
+            productWorkRate.WorkRateId,
+            version.Id);
+    }
+
+    private sealed record LaborResolution(
+        decimal Cost,
+        Guid? ProductWorkRateId,
+        Guid? WorkRateId,
+        Guid? WorkRateVersionId)
+    {
+        public static LaborResolution Empty { get; } = new LaborResolution(0m, null, null, null);
     }
 }

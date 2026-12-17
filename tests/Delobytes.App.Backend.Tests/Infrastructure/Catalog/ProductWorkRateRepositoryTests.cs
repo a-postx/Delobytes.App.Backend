@@ -45,7 +45,7 @@ public class ProductWorkRateRepositoryTests
         ProductWorkRateRepository repository = new ProductWorkRateRepository(readContext);
 
         // Act
-        (int active, int inactive, int all) = await repository.GetGroupCountsAsync(null, CancellationToken.None);
+        (int active, int inactive, int all) = await repository.GetGroupCountsAsync(null, null, CancellationToken.None);
 
         // Assert: the counters describe products, and a product carrying both statuses counts once
         // in each group but only once in "all".
@@ -67,6 +67,53 @@ public class ProductWorkRateRepositoryTests
         (await ProductIdsForAsync(repository, ProductWorkRateGroupFilter.All)).Should().HaveCount(all);
     }
 
+    [Fact]
+    public async Task GetPagedByProductAsync_ProductIdFilter_ReturnsOnlyTheRequestedProduct()
+    {
+        Guid tenantId = Guid.NewGuid();
+        DbContextOptions<CatalogDbContext> options = BuildOptions();
+        WorkRate workRate = BuildWorkRate();
+        Product target = BuildProduct("Целевой");
+        Product other = BuildProduct("Другой");
+
+        using (CatalogDbContext seedContext = BuildContext(options, tenantId))
+        {
+            seedContext.WorkRates.Add(workRate);
+            seedContext.Products.AddRange(target, other);
+            seedContext.ProductWorkRates.AddRange(
+                BuildRate(target, workRate, new DateOnly(2026, 1, 1), ProductWorkRateStatus.Active),
+                BuildRate(other, workRate, new DateOnly(2026, 1, 1), ProductWorkRateStatus.Active));
+
+            await seedContext.SaveChangesAsync();
+        }
+
+        using CatalogDbContext readContext = BuildContext(options, tenantId);
+        ProductWorkRateRepository repository = new ProductWorkRateRepository(readContext);
+
+        (int totalCount, IReadOnlyList<ProductWorkRate> rates) = await repository.GetPagedByProductAsync(
+            ProductWorkRateGroupFilter.All,
+            search: null,
+            productId: target.Id,
+            skipProducts: 0,
+            takeProducts: 50,
+            sortBy: "productName",
+            descending: false,
+            CancellationToken.None);
+
+        totalCount.Should().Be(1);
+        rates.Should().ContainSingle();
+        rates[0].ProductId.Should().Be(target.Id);
+
+        (int active, int inactive, int all) = await repository.GetGroupCountsAsync(
+            null,
+            target.Id,
+            CancellationToken.None);
+
+        active.Should().Be(1);
+        inactive.Should().Be(0);
+        all.Should().Be(1);
+    }
+
     private static async Task<IReadOnlyList<Guid>> ProductIdsForAsync(
         ProductWorkRateRepository repository,
         ProductWorkRateGroupFilter filter)
@@ -74,6 +121,7 @@ public class ProductWorkRateRepositoryTests
         (int _, IReadOnlyList<ProductWorkRate> rates) = await repository.GetPagedByProductAsync(
             filter,
             search: null,
+            productId: null,
             skipProducts: 0,
             takeProducts: 50,
             sortBy: "productName",

@@ -26,6 +26,12 @@ public class GetProductWorkRatesQuery : IRequest<GetProductWorkRatesResponse>
     public string? Search { get; set; }
 
     /// <summary>
+    /// Optional exact product filter: a deep link from a product cost card stays on that product
+    /// instead of matching every SKU containing its text. Null means every product.
+    /// </summary>
+    public Guid? ProductId { get; set; }
+
+    /// <summary>
     /// Group-level status filter. Note that the source is the ProductWorkRates table, so
     /// <see cref="ProductWorkRateGroupFilter.All"/> means "every product that has at least one
     /// version", not "every product in the catalog": a product without any rate version has no
@@ -142,6 +148,7 @@ public class GetProductWorkRatesQueryHandler : IRequestHandler<GetProductWorkRat
         (int totalCount, IReadOnlyList<ProductWorkRate> rates) = await _repository.GetPagedByProductAsync(
             request.Status,
             request.Search,
+            request.ProductId,
             skipProducts,
             takeProducts,
             request.SortBy,
@@ -162,6 +169,7 @@ public class GetProductWorkRatesQueryHandler : IRequestHandler<GetProductWorkRat
             // Counted without the status filter: these are the numbers the filter itself offers.
             (int active, int inactive, int all) = await _repository.GetGroupCountsAsync(
                 request.Search,
+                request.ProductId,
                 cancellationToken);
 
             statusCounts = new ProductWorkRateGroupCounts

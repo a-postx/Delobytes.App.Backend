@@ -15,6 +15,7 @@ public interface IProductWorkRateRepository
     /// <param name="filter">Group-level status filter.</param>
     /// <param name="search">Free-text filter over product name and SKU, trimmed and capped at 200
     /// characters; null, empty or whitespace-only means "no filter".</param>
+    /// <param name="productId">Exact product filter; null means every product.</param>
     /// <param name="skipProducts">Products to skip; null means none. Applied after ordering.</param>
     /// <param name="takeProducts">Products to take; null means no limit. Applied after ordering.</param>
     /// <param name="sortBy">Sort key resolved against a fixed whitelist (productName, updatedAt,
@@ -27,6 +28,7 @@ public interface IProductWorkRateRepository
     public Task<(int TotalCount, IReadOnlyList<ProductWorkRate> Items)> GetPagedByProductAsync(
         ProductWorkRateGroupFilter filter,
         string? search,
+        Guid? productId,
         int? skipProducts,
         int? takeProducts,
         string? sortBy,
@@ -40,9 +42,11 @@ public interface IProductWorkRateRepository
     /// </summary>
     /// <param name="search">Free-text filter over product name and SKU, normalised the same way as
     /// in <see cref="GetPagedByProductAsync"/>.</param>
+    /// <param name="productId">Exact product filter, the same way as in <see cref="GetPagedByProductAsync"/>.</param>
     /// <param name="ct">Cancellation token.</param>
     public Task<(int Active, int Inactive, int All)> GetGroupCountsAsync(
         string? search,
+        Guid? productId,
         CancellationToken ct);
 
     public Task<IReadOnlyList<ProductWorkRate>> GetByProductIdAsync(Guid productId, CancellationToken ct);

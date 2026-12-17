@@ -46,6 +46,9 @@ public class GetProductCostQueryHandlerTests
     {
         // Arrange
         Guid productId = Guid.NewGuid();
+        Guid productWorkRateId = Guid.NewGuid();
+        Guid workRateId = Guid.NewGuid();
+        Guid workRateVersionId = Guid.NewGuid();
         DateOnly asOf = new DateOnly(2026, 3, 15);
 
         CostBreakdown breakdown = new CostBreakdown(
@@ -61,7 +64,10 @@ public class GetProductCostQueryHandlerTests
                 new CostLine(Guid.NewGuid(), "Ткань", ComponentCategory.Material, 2m, 50m, 100m),
                 new CostLine(Guid.NewGuid(), "Доставка", ComponentCategory.Logistics, 1m, 50m, 50m),
             },
-            Warnings: new List<CostWarning>());
+            Warnings: new List<CostWarning>(),
+            ProductWorkRateId: productWorkRateId,
+            WorkRateId: workRateId,
+            WorkRateVersionId: workRateVersionId);
 
         _productRepositoryMock
             .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
@@ -87,6 +93,9 @@ public class GetProductCostQueryHandlerTests
         response.LogisticsCost.Should().Be(50m);
         response.PackagingCost.Should().Be(20m);
         response.LaborCost.Should().Be(30m);
+        response.ProductWorkRateId.Should().Be(productWorkRateId);
+        response.WorkRateId.Should().Be(workRateId);
+        response.WorkRateVersionId.Should().Be(workRateVersionId);
         response.TotalCost.Should().Be(200m);
         response.IsComplete.Should().BeTrue();
         response.Lines.Should().HaveCount(2);

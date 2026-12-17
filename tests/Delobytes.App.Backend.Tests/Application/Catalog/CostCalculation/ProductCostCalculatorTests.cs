@@ -170,6 +170,49 @@ public class ProductCostCalculatorTests
     }
 
     [Fact]
+    public async Task CalculateAsync_WorkRateResolved_ReportsTheIdsUsedForLabour()
+    {
+        Guid productId = Guid.NewGuid();
+        DateOnly asOf = new DateOnly(2026, 3, 1);
+        Guid productWorkRateId = Guid.NewGuid();
+        Guid workRateId = Guid.NewGuid();
+        Guid workRateVersionId = Guid.NewGuid();
+
+        _bomLineRepositoryMock
+            .Setup(repository => repository.GetEffectiveAtAsync(productId, asOf, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<BomLine>());
+
+        _productWorkRateRepositoryMock
+            .Setup(repository => repository.GetEffectiveAtAsync(productId, asOf, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProductWorkRate
+            {
+                Id = productWorkRateId,
+                ProductId = productId,
+                WorkRateId = workRateId,
+                AssemblyRatePerDay = 10,
+                ValidFrom = new DateOnly(2026, 1, 1),
+                Status = ProductWorkRateStatus.Active,
+            });
+
+        _workRateVersionRepositoryMock
+            .Setup(repository => repository.GetEffectiveAtAsync(workRateId, asOf, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new WorkRateVersion
+            {
+                Id = workRateVersionId,
+                WorkRateId = workRateId,
+                DailyWage = 2000m,
+                ValidFrom = new DateOnly(2026, 1, 1),
+                IsActive = true,
+            });
+
+        CostBreakdown breakdown = await _calculator.CalculateAsync(productId, asOf, CancellationToken.None);
+
+        breakdown.ProductWorkRateId.Should().Be(productWorkRateId);
+        breakdown.WorkRateId.Should().Be(workRateId);
+        breakdown.WorkRateVersionId.Should().Be(workRateVersionId);
+    }
+
+    [Fact]
     public async Task CalculateAsync_MissingWorkRate_ReturnsMaterialsWithZeroLabor()
     {
         Guid productId = Guid.NewGuid();

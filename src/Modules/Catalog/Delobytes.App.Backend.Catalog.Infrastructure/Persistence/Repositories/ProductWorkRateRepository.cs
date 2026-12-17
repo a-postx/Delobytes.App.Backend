@@ -23,6 +23,7 @@ public class ProductWorkRateRepository : IProductWorkRateRepository
     public async Task<(int TotalCount, IReadOnlyList<ProductWorkRate> Items)> GetPagedByProductAsync(
         ProductWorkRateGroupFilter filter,
         string? search,
+        Guid? productId,
         int? skipProducts,
         int? takeProducts,
         string? sortBy,
@@ -33,7 +34,9 @@ public class ProductWorkRateRepository : IProductWorkRateRepository
         // name and a collection include translates into SQL the database is free to re-plan, and
         // the group order in the response would then depend on that plan. Here the page of products
         // is decided once, and the versions are read for exactly those products.
-        IQueryable<Product> query = ApplyGroupFilter(ApplySearch(_context.Products.AsNoTracking(), search), filter);
+        IQueryable<Product> query = ApplyGroupFilter(
+            ApplyProductFilter(ApplySearch(_context.Products.AsNoTracking(), search), productId),
+            filter);
 
         int totalCount = await query.CountAsync(ct);
 
@@ -81,12 +84,17 @@ public class ProductWorkRateRepository : IProductWorkRateRepository
         return (totalCount, orderedRates);
     }
 
-    public async Task<(int Active, int Inactive, int All)> GetGroupCountsAsync(string? search, CancellationToken ct)
+    public async Task<(int Active, int Inactive, int All)> GetGroupCountsAsync(
+        string? search,
+        Guid? productId,
+        CancellationToken ct)
     {
         // The counters describe products, not versions: a product with an active and an inactive
         // version is counted once under each. They are derived from the same search-filtered set the
         // list shows, otherwise the filter labels would advertise totals the user cannot reach.
-        IQueryable<Product> query = ApplySearch(_context.Products.AsNoTracking(), search);
+        IQueryable<Product> query = ApplyProductFilter(
+            ApplySearch(_context.Products.AsNoTracking(), search),
+            productId);
 
         // Deliberately three statements rather than one grouped projection: each is a plain COUNT
         // over an EXISTS subquery, which both providers translate predictably, and the counters are
@@ -183,6 +191,16 @@ public class ProductWorkRateRepository : IProductWorkRateRepository
         string lowered = term.ToLowerInvariant();
 
         return query.Where(p => p.Name.ToLower().Contains(lowered) || p.Sku.ToLower().Contains(lowered));
+    }
+
+    private static IQueryable<Product> ApplyProductFilter(IQueryable<Product> query, Guid? productId)
+    {
+        if (!productId.HasValue)
+        {
+            return query;
+        }
+
+        return query.Where(p => p.Id == productId.Value);
     }
 
     private static IQueryable<Product> ApplyGroupFilter(IQueryable<Product> query, ProductWorkRateGroupFilter filter)
