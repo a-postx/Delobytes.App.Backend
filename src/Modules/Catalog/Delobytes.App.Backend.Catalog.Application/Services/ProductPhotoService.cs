@@ -76,6 +76,7 @@ public class ProductPhotoService : IProductPhotoService
                     // row is ever tracked.
                     Id = EntityId.New(),
                     ProductId = product.Id,
+                    GroupId = CreateGroupId(product.Photos, source.DisplayOrder, source.SizeVariant),
                     ExternalId = source.ExternalId,
                     DisplayOrder = source.DisplayOrder,
                     SizeVariant = source.SizeVariant,
@@ -187,6 +188,23 @@ public class ProductPhotoService : IProductPhotoService
 
             await destination.WriteAsync(chunk.AsMemory(0, read), cancellationToken);
         }
+    }
+
+    // The group of a marketplace photo is looked up by its slot so that the thumbnail and large
+    // variants of one photo share a stable logical identifier across imports.
+    private static Guid CreateGroupId(IEnumerable<ProductPhoto> existing, int displayOrder, string sizeVariant)
+    {
+        string suffix = $"_{displayOrder}_";
+
+        ProductPhoto? sibling = existing
+            .Where(p => p.Status != ProductPhotoStatus.Removed
+                        && !string.Equals(p.Source, MarketplacePhotoSources.Manual, StringComparison.Ordinal)
+                        && p.ExternalId.Contains(suffix, StringComparison.Ordinal)
+                        && p.GroupId != Guid.Empty)
+            .OrderByDescending(p => p.CreatedAt)
+            .FirstOrDefault();
+
+        return sibling?.GroupId ?? EntityId.New();
     }
 
     private static string Truncate(string value, int maxLength)
@@ -302,8 +320,11 @@ public class ProductPhotoService : IProductPhotoService
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
 
+        // Manual photos belong to the operator, not to the card: the reconciliation of a marketplace
+        // gallery must never mark them removed just because the card does not declare them.
         List<IPhotoRow> undeclared = rowSet.GetRows()
             .Where(p => p.Status == ProductPhotoStatus.Uploaded
+                        && !string.Equals(p.Source, MarketplacePhotoSources.Manual, StringComparison.Ordinal)
                         && !declaredExternalIds.Contains(p.ExternalId))
             .ToList();
 

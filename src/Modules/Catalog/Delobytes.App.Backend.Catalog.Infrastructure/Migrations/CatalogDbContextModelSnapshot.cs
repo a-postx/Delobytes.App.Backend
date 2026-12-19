@@ -951,6 +951,9 @@ namespace Delobytes.App.Backend.Catalog.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
                     b.Property<int?>("Height")
                         .HasColumnType("integer");
 
@@ -1019,6 +1022,11 @@ namespace Delobytes.App.Backend.Catalog.Infrastructure.Migrations
                     b.HasIndex("TenantId", "ProductId", "DisplayOrder", "SizeVariant")
                         .IsUnique()
                         .HasDatabaseName("IX_ProductPhotos_TenantId_ProductId_DisplayOrder_SizeVariant")
+                        .HasFilter("\"Status\" <> 3");
+
+                    b.HasIndex("TenantId", "ProductId", "GroupId", "SizeVariant")
+                        .IsUnique()
+                        .HasDatabaseName("IX_ProductPhotos_TenantId_ProductId_GroupId_SizeVariant")
                         .HasFilter("\"Status\" <> 3");
 
                     b.ToTable("ProductPhotos", "catalog");

@@ -8,6 +8,9 @@ public class ProductPhotoDto
 {
     public Guid Id { get; set; }
 
+    /// <summary>Logical photo identifier shared by the size variants of one photo.</summary>
+    public Guid GroupId { get; set; }
+
     public int DisplayOrder { get; set; }
 
     public string SizeVariant { get; set; } = default!;

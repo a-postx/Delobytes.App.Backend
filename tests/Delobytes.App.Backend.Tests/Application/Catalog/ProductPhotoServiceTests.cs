@@ -253,6 +253,134 @@ public class ProductPhotoServiceTests
             .Should().Be(1, "a slot has exactly one live version");
     }
 
+    // ---------- GroupId and manual photo protection ----------
+
+    [Fact]
+    public async Task ImportCanonicalPhotosAsync_PairsVariantsOfSameSlotIntoOneGroup()
+    {
+        Product product = BuildProduct();
+        Mock<IObjectStorage> storage = new Mock<IObjectStorage>();
+        ProductPhotoService service = BuildService(storage, ValidWebP, OtherWebP);
+
+        ProductPhotoImportResult result = await service.ImportCanonicalPhotosAsync(
+            product,
+            new[]
+            {
+                BuildSource("123_1_thumbnail", 1, "thumbnail"),
+                BuildSource("123_1_large", 1, "large"),
+            },
+            CancellationToken.None);
+
+        result.Imported.Should().Be(2);
+        product.Photos.Should().HaveCount(2);
+        product.Photos.Select(p => p.GroupId).Distinct().Should().ContainSingle();
+        product.Photos.Should().OnlyContain(p => p.GroupId != Guid.Empty);
+    }
+
+    [Fact]
+    public async Task ImportCanonicalPhotosAsync_ReplacementKeepsTheGroupId()
+    {
+        Product product = BuildProduct();
+        Guid groupId = Guid.NewGuid();
+        ProductPhoto previous = BuildUploadedPhoto(
+            product,
+            "123_1_thumbnail",
+            Sha256Hex(ValidWebP),
+            ProductPhotoKeys.Build(TenantId, product.Id, Sha256Hex(ValidWebP)));
+        previous.GroupId = groupId;
+
+        Mock<IObjectStorage> storage = new Mock<IObjectStorage>();
+        ProductPhotoService service = BuildService(storage, OtherWebP);
+
+        await service.ImportCanonicalPhotosAsync(
+            product,
+            new[] { BuildSource("123_1_thumbnail", 1, "thumbnail") },
+            CancellationToken.None);
+
+        ProductPhoto current = product.Photos
+            .Should().ContainSingle(p => p.Status == ProductPhotoStatus.Uploaded).Subject;
+        previous.Status.Should().Be(ProductPhotoStatus.Removed);
+        current.GroupId.Should().Be(groupId);
+    }
+
+    [Fact]
+    public async Task ImportCanonicalPhotosAsync_DoesNotRemoveManualPhotos()
+    {
+        Product product = BuildProduct();
+        ProductPhoto manual = new ProductPhoto
+        {
+            Id = Guid.NewGuid(),
+            ProductId = product.Id,
+            GroupId = Guid.NewGuid(),
+            DisplayOrder = 1,
+            SizeVariant = "thumbnail",
+            ContentHash = Sha256Hex(ValidWebP),
+            StorageKey = ProductPhotoKeys.Build(TenantId, product.Id, Sha256Hex(ValidWebP)),
+            OriginalFileName = "manual.webp",
+            ContentType = "image/webp",
+            SizeBytes = 64,
+            Source = MarketplacePhotoSources.Manual,
+            ExternalId = "manual:group:thumbnail",
+            Status = ProductPhotoStatus.Uploaded,
+            CreatedAt = DateTimeOffset.UtcNow.AddDays(-1),
+        };
+        product.Photos.Add(manual);
+
+        Mock<IObjectStorage> storage = new Mock<IObjectStorage>();
+        ProductPhotoService service = BuildService(storage, OtherWebP);
+
+        ProductPhotoImportResult result = await service.ImportCanonicalPhotosAsync(
+            product,
+            new[] { BuildSource("123_2_thumbnail", 2, "thumbnail") },
+            CancellationToken.None);
+
+        result.Removed.Should().Be(0);
+        manual.Status.Should().Be(ProductPhotoStatus.Uploaded);
+        manual.RemovedAt.Should().BeNull();
+        product.Photos.Should().Contain(manual);
+    }
+
+    [Fact]
+    public async Task ImportCanonicalPhotosAsync_StillRemovesUndeclaredMarketplacePhotosNextToManualOnes()
+    {
+        Product product = BuildProduct();
+        ProductPhoto marketplace = BuildUploadedPhoto(
+            product,
+            "123_1_thumbnail",
+            Sha256Hex(ValidWebP),
+            ProductPhotoKeys.Build(TenantId, product.Id, Sha256Hex(ValidWebP)));
+        ProductPhoto manual = new ProductPhoto
+        {
+            Id = Guid.NewGuid(),
+            ProductId = product.Id,
+            GroupId = Guid.NewGuid(),
+            DisplayOrder = 3,
+            SizeVariant = "thumbnail",
+            StorageKey = ProductPhotoKeys.Build(TenantId, product.Id, Sha256Hex(OtherWebP)),
+            ContentHash = Sha256Hex(OtherWebP),
+            OriginalFileName = "manual.webp",
+            ContentType = "image/webp",
+            SizeBytes = 64,
+            Source = MarketplacePhotoSources.Manual,
+            ExternalId = "manual:group:thumbnail",
+            Status = ProductPhotoStatus.Uploaded,
+            CreatedAt = DateTimeOffset.UtcNow.AddDays(-1),
+        };
+        product.Photos.Add(manual);
+
+        Mock<IObjectStorage> storage = new Mock<IObjectStorage>();
+        ProductPhotoService service = BuildService(storage, OtherWebP, ValidWebP);
+
+        ProductPhotoImportResult result = await service.ImportCanonicalPhotosAsync(
+            product,
+            new[] { BuildSource("123_2_thumbnail", 2, "thumbnail") },
+            CancellationToken.None);
+
+        result.Removed.Should().Be(1);
+        marketplace.Status.Should().Be(ProductPhotoStatus.Removed);
+        manual.Status.Should().Be(ProductPhotoStatus.Uploaded);
+    }
+
     // ---------- ImportCanonicalPhotosAsync: addition ----------
 
     [Fact]
@@ -956,6 +1084,7 @@ public class ProductPhotoServiceTests
         {
             Id = Guid.NewGuid(),
             ProductId = product.Id,
+            GroupId = Guid.NewGuid(),
             ExternalId = externalId,
             SizeVariant = "thumbnail",
             DisplayOrder = 1,

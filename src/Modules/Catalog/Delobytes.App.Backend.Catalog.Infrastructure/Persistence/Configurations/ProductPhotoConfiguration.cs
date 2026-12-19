@@ -16,6 +16,20 @@ public class ProductPhotoConfiguration : IEntityTypeConfiguration<ProductPhoto>
 
         builder.HasKey(p => p.Id);
 
+        builder.Property(p => p.GroupId)
+            .IsRequired();
+
+        // A group has at most one live row per size variant. The filter keeps a superseded row of
+        // the same variant from blocking its replacement.
+        builder.HasIndex(
+                "TenantId",
+                nameof(ProductPhoto.ProductId),
+                nameof(ProductPhoto.GroupId),
+                nameof(ProductPhoto.SizeVariant))
+            .IsUnique()
+            .HasFilter("\"Status\" <> 3")
+            .HasDatabaseName("IX_ProductPhotos_TenantId_ProductId_GroupId_SizeVariant");
+
         builder.Property(p => p.DisplayOrder)
             .IsRequired();
 

@@ -40,8 +40,13 @@ public class GetProductQueryHandlerTests
     public async Task Handle_ReturnsEveryUploadedCanonicalPhoto()
     {
         Product product = BuildProduct();
-        product.Photos.Add(BuildPhoto(1, "thumbnail", ProductPhotoStatus.Uploaded));
-        product.Photos.Add(BuildPhoto(1, "large", ProductPhotoStatus.Uploaded));
+        Guid groupId = Guid.NewGuid();
+        ProductPhoto first = BuildPhoto(1, "thumbnail", ProductPhotoStatus.Uploaded);
+        first.GroupId = groupId;
+        ProductPhoto large = BuildPhoto(1, "large", ProductPhotoStatus.Uploaded);
+        large.GroupId = groupId;
+        product.Photos.Add(first);
+        product.Photos.Add(large);
         product.Photos.Add(BuildPhoto(2, "thumbnail", ProductPhotoStatus.Uploaded));
 
         _repositoryMock
@@ -57,6 +62,7 @@ public class GetProductQueryHandlerTests
         response.Photos!.Select(p => p.SizeVariant).Should().BeEquivalentTo(
             new[] { "thumbnail", "large", "thumbnail" });
         response.Photos!.Should().OnlyContain(p => p.Url.StartsWith("https://cdn.test/", StringComparison.Ordinal));
+        response.Photos!.Where(p => p.DisplayOrder == 1).Should().OnlyContain(p => p.GroupId == groupId);
     }
 
     [Fact]
@@ -106,6 +112,7 @@ public class GetProductQueryHandlerTests
         return new ProductPhoto
         {
             Id = Guid.NewGuid(),
+            GroupId = Guid.NewGuid(),
             DisplayOrder = displayOrder,
             SizeVariant = sizeVariant,
             StorageKey = "product-photos/" + Guid.NewGuid().ToString("N") + ".webp",

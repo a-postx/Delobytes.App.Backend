@@ -1,6 +1,11 @@
+using Delobytes.App.Backend.Catalog.Application.Commands.ProductPhotos;
 using Delobytes.App.Backend.Catalog.Application.Commands.Products;
+using Delobytes.App.Backend.Catalog.Application.Products;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
+using Delobytes.App.Backend.Catalog.Application.Services;
+using Delobytes.App.Backend.Catalog.Contracts.Errors;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
+using Delobytes.App.Backend.Contracts.Errors;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -134,6 +139,87 @@ public class ProductsController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Uploads a photo into the product's canonical gallery.</summary>
+    [HttpPost("{id:guid}/photos")]
+    [RequestFormLimits(MultipartBodyLengthLimit = ManualProductPhotoService.MaxUploadBytes)]
+    [RequestSizeLimit(ManualProductPhotoService.MaxUploadBytes + (1024 * 1024))]
+    [ProducesResponseType(typeof(ProductPhotosResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ProductPhotosResponse>> UploadPhoto(
+        Guid id,
+        [FromForm] UploadProductPhotoRequest request,
+        CancellationToken cancellationToken)
+    {
+        IFormFile? file = request.File;
+
+        if (file is null || file.Length == 0)
+        {
+            throw new AppException(CatalogErrorCodes.ProductPhotoInvalidImage);
+        }
+
+        if (file.Length > ManualProductPhotoService.MaxUploadBytes)
+        {
+            throw new AppException(CatalogErrorCodes.ProductPhotoTooLarge);
+        }
+
+        using MemoryStream buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, cancellationToken);
+        byte[] content = buffer.ToArray();
+
+        if (content.LongLength > ManualProductPhotoService.MaxUploadBytes)
+        {
+            throw new AppException(CatalogErrorCodes.ProductPhotoTooLarge);
+        }
+
+        ProductPhotosResponse response = await _mediator.Send(
+            new UploadProductPhotoCommand
+            {
+                ProductId = id,
+                FileName = file.FileName,
+                Content = content,
+            },
+            cancellationToken);
+
+        return Ok(response);
+    }
+
+    /// <summary>Removes one logical photo from the product's canonical gallery.</summary>
+    [HttpDelete("{id:guid}/photos/{groupId:guid}")]
+    [ProducesResponseType(typeof(ProductPhotosResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ProductPhotosResponse>> DeletePhoto(
+        Guid id,
+        Guid groupId,
+        CancellationToken cancellationToken)
+    {
+        ProductPhotosResponse response = await _mediator.Send(
+            new DeleteProductPhotoCommand
+            {
+                ProductId = id,
+                GroupId = groupId,
+            },
+            cancellationToken);
+
+        return Ok(response);
+    }
+
+    /// <summary>Reorders the photos of the product's canonical gallery.</summary>
+    [HttpPut("{id:guid}/photos/order")]
+    [ProducesResponseType(typeof(ProductPhotosResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ProductPhotosResponse>> ReorderPhotos(
+        Guid id,
+        [FromBody] ReorderProductPhotosRequest request,
+        CancellationToken cancellationToken)
+    {
+        ProductPhotosResponse response = await _mediator.Send(
+            new ReorderProductPhotosCommand
+            {
+                ProductId = id,
+                GroupIds = request.GroupIds,
+            },
+            cancellationToken);
+
+        return Ok(response);
+    }
+
     /// <summary>Adds the product to archive.</summary>
     [HttpPost("{id:guid}/archive")]
     public async Task<ActionResult> Archive(Guid id, CancellationToken cancellationToken)
@@ -223,4 +309,16 @@ public class UpdateProductRequest
     public List<ProductBarcodeDto>? Barcodes { get; set; }
 
     public PackingUnitDto? PackingUnit { get; set; }
+}
+
+/// <summary>Multipart body of a product photo upload.</summary>
+public class UploadProductPhotoRequest
+{
+    public IFormFile? File { get; set; }
+}
+
+/// <summary>Body of a photo reorder request: every live photo group in the new order.</summary>
+public class ReorderProductPhotosRequest
+{
+    public List<Guid> GroupIds { get; set; } = new List<Guid>();
 }

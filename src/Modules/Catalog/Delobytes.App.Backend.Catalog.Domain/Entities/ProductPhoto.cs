@@ -17,9 +17,18 @@ public class ProductPhoto : ITenantScoped, IAuditableEntity, IRowVersionedEntity
     /// <summary>The size variant the product list renders.</summary>
     public const string ThumbnailSizeVariant = "thumbnail";
 
+    /// <summary>The size variant the product card gallery renders.</summary>
+    public const string LargeSizeVariant = "large";
+
     public Guid Id { get; set; }
 
     public Guid ProductId { get; set; }
+
+    /// <summary>
+    /// Stable identity of the logical photo shared by its size variants. Unlike
+    /// <see cref="DisplayOrder"/> it is never renumbered or reused.
+    /// </summary>
+    public Guid GroupId { get; set; }
 
     /// <summary>Position among the product's photos, 1-based; shared by both size variants.</summary>
     public int DisplayOrder { get; set; }

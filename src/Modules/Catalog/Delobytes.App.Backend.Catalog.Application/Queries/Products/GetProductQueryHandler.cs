@@ -106,6 +106,7 @@ public class GetProductQueryHandler : IRequestHandler<GetProductQuery, GetProduc
                 .Select(ph => new ProductPhotoDto
                 {
                     Id = ph.Id,
+                    GroupId = ph.GroupId,
                     DisplayOrder = ph.DisplayOrder,
                     SizeVariant = ph.SizeVariant,
                     Url = _photoService.GetPublicUrl(ph.StorageKey),

@@ -8,6 +8,7 @@ using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 using Delobytes.App.Backend.Catalog.Contracts.Lookup;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Infrastructure.BackgroundServices;
+using Delobytes.App.Backend.Catalog.Infrastructure.Imaging;
 using Delobytes.App.Backend.Catalog.Infrastructure.Lookup;
 using Delobytes.App.Backend.Catalog.Infrastructure.Messaging;
 using Delobytes.App.Backend.Catalog.Infrastructure.Messaging.Consumers;
@@ -91,6 +92,9 @@ public static class ServiceCollectionExtensions
         });
 
         services.AddScoped<IProductPhotoService, ProductPhotoService>();
+        services.AddSingleton(new ProductImageProcessingOptions());
+        services.AddSingleton<IImageProcessor, SkiaProductImageProcessor>();
+        services.AddScoped<IManualProductPhotoService, ManualProductPhotoService>();
 
         services.AddScoped<IEventPublisher, MassTransitEventPublisher>();
 

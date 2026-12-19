@@ -40,4 +40,7 @@ public static class MarketplacePhotoSources
 {
     /// <summary>Wildberries marketplace.</summary>
     public const string Wildberries = "Wildberries";
+
+    /// <summary>Photo uploaded by an operator through the product card.</summary>
+    public const string Manual = "Manual";
 }

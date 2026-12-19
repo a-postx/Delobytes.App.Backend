@@ -39,4 +39,9 @@ public static class CatalogErrorCodes
     public static readonly ErrorCode ComponentInUse = new ErrorCode("catalog.component.in_use", 409, "Компонент входит в состав товаров. Уберите его из состава и повторите удаление.");
     public static readonly ErrorCode ChannelNotFound = new ErrorCode("catalog.channel.not_found", 404, "Канал продаж не найден.");
     public static readonly ErrorCode ChannelDuplicate = new ErrorCode("catalog.channel.duplicate", 409, "Канал с таким шаблоном, кодом или названием уже существует.");
+    public static readonly ErrorCode ProductPhotoNotFound = new ErrorCode("catalog.product_photo.not_found", 404, "Фотография товара не найдена.");
+    public static readonly ErrorCode ProductPhotoLimitExceeded = new ErrorCode("catalog.product_photo.limit_exceeded", 409, "У товара уже максимальное количество фотографий (30).");
+    public static readonly ErrorCode ProductPhotoTooLarge = new ErrorCode("catalog.product_photo.too_large", 422, "Размер фотографии не должен превышать 10 МБ.");
+    public static readonly ErrorCode ProductPhotoInvalidImage = new ErrorCode("catalog.product_photo.invalid_image", 422, "Файл не является корректным изображением JPEG, PNG или WebP.");
+    public static readonly ErrorCode ProductPhotoInvalidOrder = new ErrorCode("catalog.product_photo.invalid_order", 422, "Порядок фотографий должен содержать все фотографии товара без повторов.");
 }
