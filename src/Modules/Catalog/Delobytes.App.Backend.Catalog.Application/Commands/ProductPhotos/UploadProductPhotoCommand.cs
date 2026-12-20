@@ -22,8 +22,8 @@ public class UploadProductPhotoCommand : IRequest<ProductPhotosResponse>, IRequi
     /// <summary>Gets or sets the uploaded file name.</summary>
     public string FileName { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the uploaded file bytes.</summary>
-    public byte[] Content { get; set; } = Array.Empty<byte>();
+    /// <summary>Gets or sets the stream with the uploaded file contents.</summary>
+    public Stream Content { get; set; } = Stream.Null;
 }
 
 /// <summary>Validates an upload before the image pipeline runs.</summary>
@@ -36,7 +36,10 @@ public class UploadProductPhotoCommandValidator : AbstractValidator<UploadProduc
     {
         RuleFor(x => x.ProductId).NotEmpty();
         RuleFor(x => x.FileName).MaximumLength(255);
-        RuleFor(x => x.Content).NotEmpty();
+        RuleFor(x => x.Content)
+            .NotNull()
+            .Must(content => content is not null && content.CanSeek && content.Length > 0)
+            .WithMessage("Поток файла должен быть непустым и поддерживать позиционирование.");
     }
 }
 

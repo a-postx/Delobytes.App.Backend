@@ -23,11 +23,21 @@ public sealed class SkiaProductImageProcessor : IImageProcessor
 
     /// <inheritdoc/>
     public ImageProcessingResult Process(
-        byte[] source,
+        Stream source,
         int largeMaxDimension,
         int thumbnailMaxDimension,
         int quality)
     {
+        if (source is null)
+        {
+            throw new ArgumentNullException(nameof(source));
+        }
+
+        if (!source.CanSeek)
+        {
+            throw new ArgumentException("Поток изображения должен поддерживать позиционирование.", nameof(source));
+        }
+
         if (source.Length == 0)
         {
             throw new InvalidImageException("Файл пуст.");
@@ -38,8 +48,7 @@ public sealed class SkiaProductImageProcessor : IImageProcessor
             throw new ArgumentOutOfRangeException(nameof(largeMaxDimension), "Некорректные параметры обработки изображения.");
         }
 
-        using MemoryStream stream = new MemoryStream(source, writable: false);
-        using SKCodec? codec = SKCodec.Create(stream);
+        using SKCodec? codec = SKCodec.Create(source);
 
         if (codec is null)
         {
@@ -62,25 +71,95 @@ public sealed class SkiaProductImageProcessor : IImageProcessor
             throw new InvalidImageException("Размеры изображения превышают допустимые пределы.");
         }
 
-        using SKBitmap? decoded = SKBitmap.Decode(codec);
+        using SKBitmap decoded = DecodeScaled(codec, largeMaxDimension);
+
+        SKBitmap? largeBitmap = CreateVariant(decoded, codec.EncodedOrigin, largeMaxDimension);
+        try
+        {
+            SKBitmap largeSource = largeBitmap ?? decoded;
+            ProcessedImage large = EncodeVariant(largeSource, quality);
+
+            SKBitmap? thumbnailBitmap = CreateVariant(largeSource, SKEncodedOrigin.TopLeft, thumbnailMaxDimension);
+            try
+            {
+                ProcessedImage thumbnail = EncodeVariant(thumbnailBitmap ?? largeSource, quality);
+
+                return new ImageProcessingResult
+                {
+                    Large = large,
+                    Thumbnail = thumbnail,
+                };
+            }
+            finally
+            {
+                thumbnailBitmap?.Dispose();
+            }
+        }
+        finally
+        {
+            largeBitmap?.Dispose();
+        }
+    }
+
+    private static SKBitmap DecodeScaled(SKCodec codec, int maxDimension)
+    {
+        SKImageInfo sourceInfo = codec.Info;
+        int longestSide = Math.Max(sourceInfo.Width, sourceInfo.Height);
+        SKImageInfo decodeInfo = sourceInfo;
+
+        if (longestSide > maxDimension)
+        {
+            float desiredScale = (float)maxDimension / longestSide;
+            SKSizeI scaledSize = codec.GetScaledDimensions(desiredScale);
+
+            // JPEG decodes at DCT steps (n/8) and Skia rounds down, so the largest step that still
+            // covers the target is searched to avoid upscaling the decoded bitmap afterwards.
+            if (Math.Max(scaledSize.Width, scaledSize.Height) < maxDimension)
+            {
+                scaledSize = FindSmallestCoveringSize(codec, desiredScale, maxDimension);
+            }
+
+            decodeInfo = sourceInfo.WithSize(scaledSize);
+        }
+
+        SKBitmap? decoded = SKBitmap.Decode(codec, decodeInfo);
+
         if (decoded is null)
         {
             throw new InvalidImageException("Не удалось декодировать изображение.");
         }
 
-        using SKBitmap oriented = ApplyOrientation(decoded, codec.EncodedOrigin);
-
-        return new ImageProcessingResult
-        {
-            Large = EncodeVariant(oriented, largeMaxDimension, quality),
-            Thumbnail = EncodeVariant(oriented, thumbnailMaxDimension, quality),
-        };
+        return decoded;
     }
 
-    private static ProcessedImage EncodeVariant(SKBitmap source, int maxDimension, int quality)
+    private static SKSizeI FindSmallestCoveringSize(SKCodec codec, float desiredScale, int requiredLongestSide)
     {
-        using SKBitmap resized = Resize(source, maxDimension);
-        using SKImage image = SKImage.FromBitmap(resized);
+        float low = desiredScale;
+        float high = 1f;
+        SKSizeI best = new SKSizeI(codec.Info.Width, codec.Info.Height);
+
+        for (int i = 0; i < 12; i++)
+        {
+            float middle = (low + high) / 2f;
+            SKSizeI candidate = codec.GetScaledDimensions(middle);
+
+            if (Math.Max(candidate.Width, candidate.Height) >= requiredLongestSide)
+            {
+                high = middle;
+                best = candidate;
+            }
+            else
+            {
+                low = middle;
+            }
+        }
+
+        return best;
+    }
+
+    private static ProcessedImage EncodeVariant(SKBitmap source, int quality)
+    {
+        using SKImage image = SKImage.FromBitmap(source);
         using SKData? data = image.Encode(SKEncodedImageFormat.Webp, quality);
 
         if (data is null)
@@ -94,67 +173,65 @@ public sealed class SkiaProductImageProcessor : IImageProcessor
         {
             Bytes = bytes,
             ContentHash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
-            Width = resized.Width,
-            Height = resized.Height,
+            Width = source.Width,
+            Height = source.Height,
         };
     }
 
-    private static SKBitmap Resize(SKBitmap source, int maxDimension)
+    /// <summary>
+    /// Applies EXIF orientation and bounds the longest side in a single draw pass. Returns
+    /// <see langword="null"/> when the source already satisfies both (no copy needed).
+    /// </summary>
+    private static SKBitmap? CreateVariant(SKBitmap source, SKEncodedOrigin origin, int maxDimension)
     {
-        int longestSide = Math.Max(source.Width, source.Height);
+        bool swapAxes = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
+            or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        int orientedWidth = swapAxes ? source.Height : source.Width;
+        int orientedHeight = swapAxes ? source.Width : source.Height;
+        int longestSide = Math.Max(orientedWidth, orientedHeight);
+        bool resize = longestSide > maxDimension;
 
-        if (longestSide <= maxDimension)
+        if (!resize && origin == SKEncodedOrigin.TopLeft)
         {
-            return source.Copy();
+            return null;
         }
 
-        double scale = (double)maxDimension / longestSide;
-        int width = Math.Max(1, (int)Math.Round(source.Width * scale));
-        int height = Math.Max(1, (int)Math.Round(source.Height * scale));
+        float scale = resize ? (float)maxDimension / longestSide : 1f;
+        int width = Math.Max(1, (int)Math.Round(orientedWidth * scale));
+        int height = Math.Max(1, (int)Math.Round(orientedHeight * scale));
 
         SKBitmap target = new SKBitmap(width, height, source.ColorType, source.AlphaType);
         using SKCanvas canvas = new SKCanvas(target);
         using SKPaint paint = new SKPaint { IsAntialias = true };
         SKSamplingOptions sampling = new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear);
 
-        canvas.DrawBitmap(source, new SKRect(0, 0, width, height), sampling, paint);
+        // Matrices map destination pixels back to the source bitmap, which is what SKCanvas.SetMatrix
+        // expects: the destination of a rotated photo is the source rotated by the EXIF orientation.
+        SKMatrix matrix = GetOrientationMatrix(origin, source.Width, source.Height);
+        canvas.SetMatrix(matrix);
+
+        if (resize)
+        {
+            canvas.Scale(scale, scale);
+        }
+
+        canvas.DrawBitmap(source, 0, 0, sampling, paint);
 
         return target;
     }
 
-    private static SKBitmap ApplyOrientation(SKBitmap source, SKEncodedOrigin origin)
+    private static SKMatrix GetOrientationMatrix(SKEncodedOrigin origin, int width, int height)
     {
-        if (origin == SKEncodedOrigin.TopLeft)
+        return origin switch
         {
-            return source.Copy();
-        }
-
-        int w = source.Width;
-        int h = source.Height;
-        bool swap = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop
-            or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
-        int width = swap ? h : w;
-        int height = swap ? w : h;
-
-        // Matrices map destination pixels back to the source bitmap, which is what SKCanvas.SetMatrix
-        // expects: the destination of a rotated photo is the source rotated by the EXIF orientation.
-        SKMatrix matrix = origin switch
-        {
-            SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, w, 0, 1, 0, 0, 0, 1),
-            SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, w, 0, -1, h, 0, 0, 1),
-            SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, h, 0, 0, 1),
-            SKEncodedOrigin.LeftTop => new SKMatrix(0, -1, h, -1, 0, w, 0, 0, 1),
+            SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, width, 0, 1, 0, 0, 0, 1),
+            SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, width, 0, -1, height, 0, 0, 1),
+            SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, height, 0, 0, 1),
+            SKEncodedOrigin.LeftTop => new SKMatrix(0, -1, height, -1, 0, width, 0, 0, 1),
             SKEncodedOrigin.RightTop => new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1),
-            SKEncodedOrigin.RightBottom => new SKMatrix(0, 1, 0, -1, 0, w, 0, 0, 1),
-            SKEncodedOrigin.LeftBottom => new SKMatrix(0, -1, h, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightBottom => new SKMatrix(0, 1, 0, -1, 0, width, 0, 0, 1),
+            SKEncodedOrigin.LeftBottom => new SKMatrix(0, -1, height, 1, 0, 0, 0, 0, 1),
             _ => SKMatrix.Identity,
         };
-
-        SKBitmap target = new SKBitmap(width, height, source.ColorType, source.AlphaType);
-        using SKCanvas canvas = new SKCanvas(target);
-        canvas.SetMatrix(matrix);
-        canvas.DrawBitmap(source, 0, 0, SKSamplingOptions.Default, null);
-
-        return target;
     }
 }

@@ -161,14 +161,7 @@ public class ProductsController : ControllerBase
             throw new AppException(CatalogErrorCodes.ProductPhotoTooLarge);
         }
 
-        using MemoryStream buffer = new MemoryStream();
-        await file.CopyToAsync(buffer, cancellationToken);
-        byte[] content = buffer.ToArray();
-
-        if (content.LongLength > ManualProductPhotoService.MaxUploadBytes)
-        {
-            throw new AppException(CatalogErrorCodes.ProductPhotoTooLarge);
-        }
+        await using Stream content = file.OpenReadStream();
 
         ProductPhotosResponse response = await _mediator.Send(
             new UploadProductPhotoCommand

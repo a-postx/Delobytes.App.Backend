@@ -44,7 +44,7 @@ public class ManualProductPhotoServiceTests
 
         byte[] png = CreateImage(800, 600, SKEncodedImageFormat.Png);
 
-        ProductPhoto large = await fixture.Service.AddAsync(product, "photo.png", png, CancellationToken.None);
+        ProductPhoto large = await fixture.Service.AddAsync(product, "photo.png", ToStream(png), CancellationToken.None);
 
         large.SizeVariant.Should().Be(ProductPhoto.LargeSizeVariant);
         large.Source.Should().Be(MarketplacePhotoSources.Manual);
@@ -80,7 +80,7 @@ public class ManualProductPhotoServiceTests
 
         byte[] png = CreateImage(3200, 1600, SKEncodedImageFormat.Png);
 
-        ProductPhoto large = await fixture.Service.AddAsync(product, "big.png", png, CancellationToken.None);
+        ProductPhoto large = await fixture.Service.AddAsync(product, "big.png", ToStream(png), CancellationToken.None);
 
         ProductPhoto thumbnail = product.Photos.Single(p => p.SizeVariant == ProductPhoto.ThumbnailSizeVariant);
 
@@ -99,7 +99,7 @@ public class ManualProductPhotoServiceTests
 
         byte[] png = CreateImage(800, 600, SKEncodedImageFormat.Jpeg);
 
-        ProductPhoto large = await fixture.Service.AddAsync(product, "photo.jpg", png, CancellationToken.None);
+        ProductPhoto large = await fixture.Service.AddAsync(product, "photo.jpg", ToStream(png), CancellationToken.None);
         ProductPhoto thumbnail = product.Photos.Single(p => p.SizeVariant == ProductPhoto.ThumbnailSizeVariant);
 
         large.StorageKey.Should().EndWith(large.ContentHash + ".webp");
@@ -119,7 +119,7 @@ public class ManualProductPhotoServiceTests
         ProductPhoto added = await fixture.Service.AddAsync(
             product,
             "second.png",
-            CreateImage(640, 480, SKEncodedImageFormat.Png),
+            ToStream(CreateImage(640, 480, SKEncodedImageFormat.Png)),
             CancellationToken.None);
 
         added.DisplayOrder.Should().Be(2);
@@ -140,7 +140,7 @@ public class ManualProductPhotoServiceTests
         Func<Task> act = () => fixture.Service.AddAsync(
             product,
             "extra.png",
-            CreateImage(640, 480, SKEncodedImageFormat.Png),
+            ToStream(CreateImage(640, 480, SKEncodedImageFormat.Png)),
             CancellationToken.None);
 
         AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
@@ -167,7 +167,7 @@ public class ManualProductPhotoServiceTests
         ProductPhoto added = await fixture.Service.AddAsync(
             product,
             "photo.png",
-            CreateImage(640, 480, SKEncodedImageFormat.Png),
+            ToStream(CreateImage(640, 480, SKEncodedImageFormat.Png)),
             CancellationToken.None);
 
         added.Status.Should().Be(ProductPhotoStatus.Uploaded);
@@ -180,7 +180,7 @@ public class ManualProductPhotoServiceTests
         ServiceFixture fixture = BuildFixture();
         byte[] oversized = new byte[ManualProductPhotoService.MaxUploadBytes + 1];
 
-        Func<Task> act = () => fixture.Service.AddAsync(product, "huge.png", oversized, CancellationToken.None);
+        Func<Task> act = () => fixture.Service.AddAsync(product, "huge.png", ToStream(oversized), CancellationToken.None);
 
         AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
         exception.Code.Should().Be(Delobytes.App.Backend.Catalog.Contracts.Errors.CatalogErrorCodes.ProductPhotoTooLarge);
@@ -195,7 +195,7 @@ public class ManualProductPhotoServiceTests
         Product product = BuildProduct();
         ServiceFixture fixture = BuildFixture();
 
-        Func<Task> act = () => fixture.Service.AddAsync(product, "broken.png", content, CancellationToken.None);
+        Func<Task> act = () => fixture.Service.AddAsync(product, "broken.png", ToStream(content), CancellationToken.None);
 
         AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
         exception.Code.Should().Be(Delobytes.App.Backend.Catalog.Contracts.Errors.CatalogErrorCodes.ProductPhotoInvalidImage);
@@ -208,7 +208,7 @@ public class ManualProductPhotoServiceTests
         ServiceFixture fixture = BuildFixture();
         byte[] gif = Convert.FromBase64String("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==");
 
-        Func<Task> act = () => fixture.Service.AddAsync(product, "anim.gif", gif, CancellationToken.None);
+        Func<Task> act = () => fixture.Service.AddAsync(product, "anim.gif", ToStream(gif), CancellationToken.None);
 
         AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
         exception.Code.Should().Be(Delobytes.App.Backend.Catalog.Contracts.Errors.CatalogErrorCodes.ProductPhotoInvalidImage);
@@ -227,7 +227,7 @@ public class ManualProductPhotoServiceTests
         Func<Task> act = () => fixture.Service.AddAsync(
             product,
             "photo.png",
-            CreateImage(640, 480, SKEncodedImageFormat.Png),
+            ToStream(CreateImage(640, 480, SKEncodedImageFormat.Png)),
             CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
@@ -256,7 +256,7 @@ public class ManualProductPhotoServiceTests
         Func<Task> act = () => fixture.Service.AddAsync(
             product,
             "duplicate.png",
-            CreateImage(640, 480, SKEncodedImageFormat.Png),
+            ToStream(CreateImage(640, 480, SKEncodedImageFormat.Png)),
             CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
@@ -279,7 +279,7 @@ public class ManualProductPhotoServiceTests
         ProductPhoto added = await fixture.Service.AddAsync(
             product,
             "../../etc/passwd.png",
-            CreateImage(640, 480, SKEncodedImageFormat.Png),
+            ToStream(CreateImage(640, 480, SKEncodedImageFormat.Png)),
             CancellationToken.None);
 
         added.OriginalFileName.Should().Be("passwd.png");
@@ -443,6 +443,11 @@ public class ManualProductPhotoServiceTests
         await act.Should().ThrowAsync<InvalidOperationException>();
         fixture.Transactions.CallLog.Should().ContainInOrder("begin", "rollback");
         fixture.Transactions.CallLog.Should().NotContain("commit");
+    }
+
+    private static MemoryStream ToStream(byte[] content)
+    {
+        return new MemoryStream(content, writable: false);
     }
 
     private static int repositorySaveCount(ServiceFixture fixture)

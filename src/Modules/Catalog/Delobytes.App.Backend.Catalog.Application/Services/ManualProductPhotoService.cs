@@ -76,10 +76,20 @@ public class ManualProductPhotoService : IManualProductPhotoService
     public async Task<ProductPhoto> AddAsync(
         Product product,
         string originalFileName,
-        byte[] content,
+        Stream content,
         CancellationToken cancellationToken)
     {
-        if (content.LongLength > MaxUploadBytes)
+        if (content is null)
+        {
+            throw new ArgumentNullException(nameof(content));
+        }
+
+        if (!content.CanSeek)
+        {
+            throw new ArgumentException("Поток изображения должен поддерживать позиционирование.", nameof(content));
+        }
+
+        if (content.Length > MaxUploadBytes)
         {
             throw new AppException(CatalogErrorCodes.ProductPhotoTooLarge);
         }

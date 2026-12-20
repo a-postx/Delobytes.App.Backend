@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -40,7 +41,7 @@ public class ProductPhotoCommandHandlerTests
             {
                 ProductId = Guid.NewGuid(),
                 FileName = "photo.png",
-                Content = new byte[] { 1 },
+                Content = new MemoryStream(new byte[] { 1 }),
             },
             CancellationToken.None);
 
@@ -62,7 +63,7 @@ public class ProductPhotoCommandHandlerTests
             {
                 ProductId = product.Id,
                 FileName = "photo.png",
-                Content = new byte[] { 1 },
+                Content = new MemoryStream(new byte[] { 1 }),
             },
             CancellationToken.None);
 
@@ -79,8 +80,8 @@ public class ProductPhotoCommandHandlerTests
         Mock<IProductRepository> repository = BuildRepository(product);
         Mock<IManualProductPhotoService> photoService = new Mock<IManualProductPhotoService>();
         photoService
-            .Setup(s => s.AddAsync(product, "photo.png", It.IsAny<byte[]>(), It.IsAny<CancellationToken>()))
-            .Callback<Product, string, byte[], CancellationToken>((owner, _, _, _) =>
+            .Setup(s => s.AddAsync(product, "photo.png", It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
+            .Callback<Product, string, Stream, CancellationToken>((owner, _, _, _) =>
             {
                 owner.Photos.Add(BuildPhoto(groupId, 1, ProductPhoto.LargeSizeVariant, now));
                 owner.Photos.Add(BuildPhoto(groupId, 1, ProductPhoto.ThumbnailSizeVariant, now));
@@ -88,7 +89,7 @@ public class ProductPhotoCommandHandlerTests
             .ReturnsAsync(() => product.Photos.First());
         UploadProductPhotoCommandHandler handler = BuildUploadHandler(repository, photoService);
 
-        byte[] content = new byte[] { 9, 8, 7 };
+        Stream content = new MemoryStream(new byte[] { 9, 8, 7 });
         ProductPhotosResponse response = await handler.Handle(
             new UploadProductPhotoCommand
             {
@@ -236,14 +237,14 @@ public class ProductPhotoCommandHandlerTests
         {
             ProductId = Guid.NewGuid(),
             FileName = new string('a', 256),
-            Content = new byte[] { 1 },
+            Content = new MemoryStream(new byte[] { 1 }),
         }).IsValid.Should().BeFalse();
 
         validator.Validate(new UploadProductPhotoCommand
         {
             ProductId = Guid.NewGuid(),
             FileName = "photo.png",
-            Content = new byte[] { 1 },
+            Content = new MemoryStream(new byte[] { 1 }),
         }).IsValid.Should().BeTrue();
     }
 

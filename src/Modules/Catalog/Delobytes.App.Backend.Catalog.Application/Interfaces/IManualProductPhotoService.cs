@@ -13,13 +13,13 @@ public interface IManualProductPhotoService
     /// </summary>
     /// <param name="product">Tracked product that owns the gallery.</param>
     /// <param name="originalFileName">Name of the uploaded file.</param>
-    /// <param name="content">Uploaded file bytes.</param>
+    /// <param name="content">Seekable stream with the uploaded file contents.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The created large-variant row.</returns>
     public Task<ProductPhoto> AddAsync(
         Product product,
         string originalFileName,
-        byte[] content,
+        Stream content,
         CancellationToken cancellationToken);
 
     /// <summary>

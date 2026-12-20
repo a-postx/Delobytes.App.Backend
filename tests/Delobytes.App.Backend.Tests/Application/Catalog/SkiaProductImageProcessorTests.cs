@@ -30,7 +30,7 @@ public class SkiaProductImageProcessorTests
         SkiaProductImageProcessor processor = BuildProcessor();
         byte[] source = CreateImage(width, height, format);
 
-        ImageProcessingResult result = processor.Process(source, 1600, 400, 82);
+        ImageProcessingResult result = Process(processor, source, 1600, 400, 82);
 
         result.Large.Width.Should().Be(expectedLargeWidth);
         result.Large.Height.Should().Be(expectedLargeHeight);
@@ -43,7 +43,7 @@ public class SkiaProductImageProcessorTests
     {
         SkiaProductImageProcessor processor = BuildProcessor();
 
-        ImageProcessingResult result = processor.Process(CreateImage(800, 600, SKEncodedImageFormat.Png), 1600, 400, 82);
+        ImageProcessingResult result = Process(processor, CreateImage(800, 600, SKEncodedImageFormat.Png), 1600, 400, 82);
 
         AssertValidWebP(result.Large.Bytes, 800, 600);
         AssertValidWebP(result.Thumbnail.Bytes, 400, 300);
@@ -59,7 +59,7 @@ public class SkiaProductImageProcessorTests
         SkiaProductImageProcessor processor = BuildProcessor();
         byte[] webp = CreateImage(640, 480, SKEncodedImageFormat.Webp);
 
-        ImageProcessingResult result = processor.Process(webp, 1600, 400, 82);
+        ImageProcessingResult result = Process(processor, webp, 1600, 400, 82);
 
         result.Large.Width.Should().Be(640);
         result.Large.Height.Should().Be(480);
@@ -74,7 +74,7 @@ public class SkiaProductImageProcessorTests
     {
         SkiaProductImageProcessor processor = BuildProcessor();
 
-        Action act = () => processor.Process(content, 1600, 400, 82);
+        Action act = () => Process(processor, content, 1600, 400, 82);
 
         act.Should().Throw<InvalidImageException>();
     }
@@ -85,7 +85,7 @@ public class SkiaProductImageProcessorTests
         SkiaProductImageProcessor processor = BuildProcessor();
         byte[] gif = Convert.FromBase64String("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==");
 
-        Action act = () => processor.Process(gif, 1600, 400, 82);
+        Action act = () => Process(processor, gif, 1600, 400, 82);
 
         act.Should().Throw<InvalidImageException>();
     }
@@ -99,7 +99,7 @@ public class SkiaProductImageProcessorTests
             MaxSourcePixels = 100,
         });
 
-        Action act = () => processor.Process(CreateImage(20, 20, SKEncodedImageFormat.Png), 1600, 400, 82);
+        Action act = () => Process(processor, CreateImage(20, 20, SKEncodedImageFormat.Png), 1600, 400, 82);
 
         act.Should().Throw<InvalidImageException>();
     }
@@ -113,7 +113,7 @@ public class SkiaProductImageProcessorTests
             MaxSourcePixels = 100000,
         });
 
-        Action act = () => processor.Process(CreateImage(20, 10, SKEncodedImageFormat.Png), 1600, 400, 82);
+        Action act = () => Process(processor, CreateImage(20, 10, SKEncodedImageFormat.Png), 1600, 400, 82);
 
         act.Should().Throw<InvalidImageException>();
     }
@@ -127,7 +127,7 @@ public class SkiaProductImageProcessorTests
     {
         SkiaProductImageProcessor processor = BuildProcessor();
 
-        Action act = () => processor.Process(CreateImage(10, 10, SKEncodedImageFormat.Png), large, thumbnail, quality);
+        Action act = () => Process(processor, CreateImage(10, 10, SKEncodedImageFormat.Png), large, thumbnail, quality);
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
@@ -138,7 +138,7 @@ public class SkiaProductImageProcessorTests
         SkiaProductImageProcessor processor = BuildProcessor();
         byte[] jpeg = CreateTwoColorImageWithOrientation(SKEncodedOrigin.RightTop);
 
-        ImageProcessingResult result = processor.Process(jpeg, 100, 100, 90);
+        ImageProcessingResult result = Process(processor, jpeg, 100, 100, 90);
 
         result.Large.Width.Should().Be(10);
         result.Large.Height.Should().Be(20);
@@ -189,6 +189,17 @@ public class SkiaProductImageProcessorTests
     private static SkiaProductImageProcessor BuildProcessor(ProductImageProcessingOptions? options = null)
     {
         return new SkiaProductImageProcessor(options ?? new ProductImageProcessingOptions());
+    }
+
+    private static ImageProcessingResult Process(
+        SkiaProductImageProcessor processor,
+        byte[] content,
+        int largeMaxDimension,
+        int thumbnailMaxDimension,
+        int quality)
+    {
+        using MemoryStream stream = new MemoryStream(content, writable: false);
+        return processor.Process(stream, largeMaxDimension, thumbnailMaxDimension, quality);
     }
 
     private static void AssertValidWebP(byte[] bytes, int expectedWidth, int expectedHeight)

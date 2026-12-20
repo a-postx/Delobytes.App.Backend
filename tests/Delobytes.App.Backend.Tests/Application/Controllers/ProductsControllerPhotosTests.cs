@@ -31,8 +31,16 @@ public class ProductsControllerPhotosTests
         Guid productId = Guid.NewGuid();
         ProductPhotosResponse expected = new ProductPhotosResponse();
         byte[] content = new byte[] { 1, 2, 3 };
+        byte[]? received = null;
         _mediator
             .Setup(m => m.Send(It.IsAny<UploadProductPhotoCommand>(), It.IsAny<CancellationToken>()))
+            .Callback<IRequest<ProductPhotosResponse>, CancellationToken>((request, _) =>
+            {
+                UploadProductPhotoCommand command = (UploadProductPhotoCommand)request;
+                using MemoryStream copy = new MemoryStream();
+                command.Content.CopyTo(copy);
+                received = copy.ToArray();
+            })
             .ReturnsAsync(expected);
 
         UploadProductPhotoRequest request = new UploadProductPhotoRequest
@@ -52,9 +60,10 @@ public class ProductsControllerPhotosTests
                 It.Is<UploadProductPhotoCommand>(c =>
                     c.ProductId == productId
                     && c.FileName == "photo.png"
-                    && c.Content.SequenceEqual(content)),
+                    && c.Content != null),
                 It.IsAny<CancellationToken>()),
             Times.Once);
+        received.Should().Equal(content);
     }
 
     [Fact]
