@@ -825,6 +825,30 @@ public class ProductPhotoServiceTests
     }
 
     [Fact]
+    public async Task ImportCanonicalPhotosAsync_WithOversizedChunkedPayload_FailsWithSizeLimitMessage()
+    {
+        Product product = BuildProduct();
+        Mock<IObjectStorage> storage = new Mock<IObjectStorage>();
+
+        byte[] tooLarge = BuildWebP((10 * 1024 * 1024) + 1);
+        HttpClient httpClient = new HttpClient(new StubHttpMessageHandler(() => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new NonSeekableStream(tooLarge))
+        }));
+        ProductPhotoService service = BuildServiceAround(storage, TenantId, httpClient);
+
+        ProductPhotoImportResult result = await service.ImportCanonicalPhotosAsync(
+            product,
+            new[] { BuildSource("1_1_thumbnail", 1, "thumbnail") },
+            CancellationToken.None);
+
+        result.Failed.Should().Be(1);
+        VerifyNoUpload(storage);
+        product.Photos.Should().ContainSingle(p =>
+            p.ErrorMessage != null && p.ErrorMessage.Contains("exceeds", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public async Task ImportCanonicalPhotosAsync_WhenDownloadReturnsErrorStatus_FailsWithoutUploading()
     {
         Product product = BuildProduct();

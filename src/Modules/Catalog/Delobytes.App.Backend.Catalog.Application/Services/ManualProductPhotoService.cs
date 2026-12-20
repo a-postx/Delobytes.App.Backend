@@ -7,7 +7,6 @@ using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Identity;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Storage;
-using Microsoft.Extensions.Logging;
 
 namespace Delobytes.App.Backend.Catalog.Application.Services;
 
@@ -42,7 +41,6 @@ public class ManualProductPhotoService : IManualProductPhotoService
     private readonly ITenantContext _tenantContext;
     private readonly ICatalogTransactionFactory _transactionFactory;
     private readonly TimeProvider _timeProvider;
-    private readonly ILogger<ManualProductPhotoService> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ManualProductPhotoService"/> class.
@@ -53,15 +51,13 @@ public class ManualProductPhotoService : IManualProductPhotoService
     /// <param name="tenantContext">Source of the current tenant; photos are keyed by it.</param>
     /// <param name="transactionFactory">Transaction boundary for multi-row changes.</param>
     /// <param name="timeProvider">Clock source.</param>
-    /// <param name="logger">Logger.</param>
     public ManualProductPhotoService(
         IProductRepository repository,
         IImageProcessor imageProcessor,
         IObjectStorage objectStorage,
         ITenantContext tenantContext,
         ICatalogTransactionFactory transactionFactory,
-        TimeProvider timeProvider,
-        ILogger<ManualProductPhotoService> logger)
+        TimeProvider timeProvider)
     {
         _repository = repository;
         _imageProcessor = imageProcessor;
@@ -69,7 +65,6 @@ public class ManualProductPhotoService : IManualProductPhotoService
         _tenantContext = tenantContext;
         _transactionFactory = transactionFactory;
         _timeProvider = timeProvider;
-        _logger = logger;
     }
 
     /// <inheritdoc/>
@@ -135,7 +130,6 @@ public class ManualProductPhotoService : IManualProductPhotoService
             new PreparedPhotoVariant(ProductPhoto.ThumbnailSizeVariant, thumbnailId, variants.Thumbnail, displayOrder, groupId, externalPrefix + ":thumbnail"),
         };
 
-        List<string> uploadedKeys = new List<string>();
         List<ProductPhoto> addedPhotos = new List<ProductPhoto>();
 
         try
@@ -143,11 +137,9 @@ public class ManualProductPhotoService : IManualProductPhotoService
             foreach (PreparedPhotoVariant variant in prepared)
             {
                 string key = ProductPhotoKeys.Build(tenantId, product.Id, variant.Image.ContentHash);
-                bool alreadyExists = await _objectStorage.ExistsAsync(
-                    StorageArea.ProductPhotos,
-                    key,
-                    cancellationToken);
 
+                // Keys are content-addressed, so overwriting an existing blob with the same bytes is
+                // idempotent and no existence check is needed.
                 await _objectStorage.UploadAsync(
                     StorageArea.ProductPhotos,
                     key,
@@ -155,11 +147,6 @@ public class ManualProductPhotoService : IManualProductPhotoService
                     WebPContentType,
                     CacheControl,
                     cancellationToken);
-
-                if (!alreadyExists)
-                {
-                    uploadedKeys.Add(key);
-                }
 
                 ProductPhoto photo = new ProductPhoto
                 {
@@ -197,21 +184,8 @@ public class ManualProductPhotoService : IManualProductPhotoService
                 product.Photos.Remove(photo);
             }
 
-            if (uploadedKeys.Count > 0)
-            {
-                try
-                {
-                    await _objectStorage.DeleteManyAsync(
-                        StorageArea.ProductPhotos,
-                        uploadedKeys.Distinct().ToList(),
-                        CancellationToken.None);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Failed to clean up uploaded photo blobs for Product {ProductId}", product.Id);
-                }
-            }
-
+            // Blobs are not deleted here: another request may already reference the same
+            // content-addressed key, so deleting it would break that photo.
             throw;
         }
     }

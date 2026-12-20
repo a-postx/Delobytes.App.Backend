@@ -16,7 +16,6 @@ using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Storage;
 using Delobytes.Testing.Numbering;
 using FluentAssertions;
-using Microsoft.Extensions.Logging;
 using Moq;
 using SkiaSharp;
 using Xunit;
@@ -216,7 +215,7 @@ public class ManualProductPhotoServiceTests
     }
 
     [Fact]
-    public async Task AddAsync_SaveFails_CleansUpBlobsAndRows()
+    public async Task AddAsync_SaveFails_RemovesAddedRowsAndKeepsBlobs()
     {
         Product product = BuildProduct();
         ServiceFixture fixture = BuildFixture();
@@ -234,33 +233,20 @@ public class ManualProductPhotoServiceTests
 
         product.Photos.Should().BeEmpty();
         fixture.Storage.Verify(
-            s => s.DeleteManyAsync(
+            s => s.UploadAsync(
                 StorageArea.ProductPhotos,
-                It.Is<IReadOnlyCollection<string>>(keys => keys.Count == 2),
+                It.IsAny<string>(),
+                It.IsAny<Stream>(),
+                "image/webp",
+                It.IsAny<string?>(),
                 It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task AddAsync_SaveFails_DoesNotDeleteBlobsThatAlreadyExisted()
-    {
-        Product product = BuildProduct();
-        ServiceFixture fixture = BuildFixture();
-        fixture.Repository
-            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("db down"));
-        fixture.Storage
-            .Setup(s => s.ExistsAsync(StorageArea.ProductPhotos, It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
-
-        Func<Task> act = () => fixture.Service.AddAsync(
-            product,
-            "duplicate.png",
-            ToStream(CreateImage(640, 480, SKEncodedImageFormat.Png)),
-            CancellationToken.None);
-
-        await act.Should().ThrowAsync<InvalidOperationException>();
-
+            Times.Exactly(2));
+        fixture.Storage.Verify(
+            s => s.ExistsAsync(
+                It.IsAny<StorageArea>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
         fixture.Storage.Verify(
             s => s.DeleteManyAsync(
                 It.IsAny<StorageArea>(),
@@ -520,12 +506,6 @@ public class ManualProductPhotoServiceTests
     {
         Mock<IObjectStorage> storage = new Mock<IObjectStorage>();
         storage
-            .Setup(s => s.ExistsAsync(
-                It.IsAny<StorageArea>(),
-                It.IsAny<string>(),
-                It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
-        storage
             .Setup(s => s.UploadAsync(
                 It.IsAny<StorageArea>(),
                 It.IsAny<string>(),
@@ -560,8 +540,7 @@ public class ManualProductPhotoServiceTests
                 storage.Object,
                 tenantContext.Object,
                 transactions,
-                TimeProvider.System,
-                Mock.Of<ILogger<ManualProductPhotoService>>()),
+                TimeProvider.System),
         };
     }
 }

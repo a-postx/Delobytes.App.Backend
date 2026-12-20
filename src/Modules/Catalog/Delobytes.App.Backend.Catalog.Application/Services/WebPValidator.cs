@@ -14,6 +14,21 @@ internal static class WebPValidator
 
     /// <summary>
     /// Checks the 12-byte RIFF/WEBP signature at the start of the payload.
+    /// </summary>
+    /// <param name="payload">Payload to inspect.</param>
+    /// <returns><c>true</c> when the payload starts with a valid WebP header.</returns>
+    internal static bool HasValidHeader(ReadOnlySpan<byte> payload)
+    {
+        if (payload.Length < HeaderLength)
+        {
+            return false;
+        }
+
+        return HasRiffSignature(payload) && HasWebPFormat(payload);
+    }
+
+    /// <summary>
+    /// Checks the 12-byte RIFF/WEBP signature at the start of the payload.
     /// The header is read from the beginning of the stream, and on a seekable stream the
     /// position is put back to 0 afterwards, so the same stream can be uploaded right away.
     /// A non-seekable stream cannot be rewound: its first <see cref="HeaderLength"/> bytes
@@ -33,22 +48,20 @@ internal static class WebPValidator
             stream.Seek(0, SeekOrigin.Begin);
         }
 
-        byte[] header = new byte[HeaderLength];
-        int read = ReadExactly(stream, header, HeaderLength);
+        Span<byte> header = stackalloc byte[HeaderLength];
+        int read = ReadExactly(stream, header);
 
         if (stream.CanSeek)
         {
             stream.Seek(0, SeekOrigin.Begin);
         }
 
-        return read == HeaderLength
-            && HasRiffSignature(header)
-            && HasWebPFormat(header);
+        return read == HeaderLength && HasValidHeader(header);
     }
 
     // The RIFF signature is "RIFF"; bytes 4..7 hold the little-endian chunk size and are
     // deliberately not validated, because a streaming producer may not have filled them in yet.
-    private static bool HasRiffSignature(byte[] header)
+    private static bool HasRiffSignature(ReadOnlySpan<byte> header)
     {
         return header[RiffSignatureOffset] == (byte)'R'
             && header[RiffSignatureOffset + 1] == (byte)'I'
@@ -56,7 +69,7 @@ internal static class WebPValidator
             && header[RiffSignatureOffset + 3] == (byte)'F';
     }
 
-    private static bool HasWebPFormat(byte[] header)
+    private static bool HasWebPFormat(ReadOnlySpan<byte> header)
     {
         return header[WebPFormatOffset] == (byte)'W'
             && header[WebPFormatOffset + 1] == (byte)'E'
@@ -66,13 +79,13 @@ internal static class WebPValidator
 
     // Stream.Read may return fewer bytes than requested even before the end of the stream,
     // so a single call is not enough to decide whether the file is long enough.
-    private static int ReadExactly(Stream stream, byte[] buffer, int count)
+    private static int ReadExactly(Stream stream, Span<byte> buffer)
     {
         int total = 0;
 
-        while (total < count)
+        while (total < buffer.Length)
         {
-            int read = stream.Read(buffer, total, count - total);
+            int read = stream.Read(buffer[total..]);
 
             if (read <= 0)
             {

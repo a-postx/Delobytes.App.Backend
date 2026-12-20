@@ -160,10 +160,11 @@ public class ProductPhotoService : IProductPhotoService
     }
 
     // Stops reading one byte past the limit, so an unexpectedly huge or endless response
-    // cannot exhaust memory before it is rejected.
-    private static async Task CopyWithLimitAsync(
+    // cannot exhaust memory before it is rejected. Returns false when the limit was exceeded.
+    private static async Task<bool> CopyWithLimitAsync(
         Stream source,
         Stream destination,
+        IncrementalHash hash,
         long limitBytes,
         CancellationToken cancellationToken)
     {
@@ -176,16 +177,17 @@ public class ProductPhotoService : IProductPhotoService
 
             if (read <= 0)
             {
-                break;
+                return true;
             }
 
             total += read;
 
             if (total > limitBytes)
             {
-                return;
+                return false;
             }
 
+            hash.AppendData(chunk, 0, read);
             await destination.WriteAsync(chunk.AsMemory(0, read), cancellationToken);
         }
     }
@@ -417,7 +419,8 @@ public class ProductPhotoService : IProductPhotoService
         }
 
         PhotoPayload payload = download.Value;
-        string contentHash = Convert.ToHexString(SHA256.HashData(payload.Bytes)).ToLowerInvariant();
+        using MemoryStream content = payload.Buffer;
+        string contentHash = payload.ContentHash;
 
         if (livePhoto is not null && livePhoto.Status == ProductPhotoStatus.Uploaded)
         {
@@ -444,7 +447,7 @@ public class ProductPhotoService : IProductPhotoService
 
         try
         {
-            using MemoryStream content = new MemoryStream(payload.Bytes, writable: false);
+            content.Position = 0;
 
             await _objectStorage.UploadAsync(
                 StorageArea.ProductPhotos,
@@ -488,7 +491,7 @@ public class ProductPhotoService : IProductPhotoService
         IPhotoRow uploaded = rowSet.AddRow(source);
         uploaded.ContentHash = contentHash;
         uploaded.StorageKey = storageKey;
-        uploaded.SizeBytes = payload.Bytes.Length;
+        uploaded.SizeBytes = payload.SizeBytes;
         uploaded.Width = payload.Width;
         uploaded.Height = payload.Height;
         uploaded.Status = ProductPhotoStatus.Uploaded;
@@ -556,67 +559,95 @@ public class ProductPhotoService : IProductPhotoService
         }
 
         using Stream sourceStream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using MemoryStream buffer = new MemoryStream();
+        long? declaredLength = response.Content.Headers.ContentLength;
+        int initialCapacity = declaredLength is > 0 and <= MaxFileSizeBytes ? (int)declaredLength.Value : 0;
+        MemoryStream buffer = new MemoryStream(initialCapacity);
+        bool handedOff = false;
 
-        await CopyWithLimitAsync(sourceStream, buffer, MaxFileSizeBytes, cancellationToken);
-
-        if (buffer.Length == 0)
+        try
         {
-            _logger.LogWarning(
-                "Photo download produced no bytes for Product {ProductId}, ExternalId {ExternalId}",
-                productId,
-                source.ExternalId);
-            return (null, "Download produced no bytes.");
-        }
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
-        if (buffer.Length > MaxFileSizeBytes)
-        {
-            _logger.LogWarning(
-                "Photo exceeds the {LimitBytes} byte limit for Product {ProductId}, ExternalId {ExternalId}",
+            bool withinLimit = await CopyWithLimitAsync(
+                sourceStream,
+                buffer,
+                hash,
                 MaxFileSizeBytes,
-                productId,
-                source.ExternalId);
-            return (null, $"Photo exceeds the {MaxFileSizeBytes} byte limit.");
+                cancellationToken);
+
+            if (!withinLimit)
+            {
+                _logger.LogWarning(
+                    "Photo exceeds the {LimitBytes} byte limit for Product {ProductId}, ExternalId {ExternalId}",
+                    MaxFileSizeBytes,
+                    productId,
+                    source.ExternalId);
+                return (null, $"Photo exceeds the {MaxFileSizeBytes} byte limit.");
+            }
+
+            if (buffer.Length == 0)
+            {
+                _logger.LogWarning(
+                    "Photo download produced no bytes for Product {ProductId}, ExternalId {ExternalId}",
+                    productId,
+                    source.ExternalId);
+                return (null, "Download produced no bytes.");
+            }
+
+            ReadOnlySpan<byte> payload = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
+
+            if (!WebPValidator.HasValidHeader(payload))
+            {
+                _logger.LogWarning(
+                    "Invalid WebP signature for Product {ProductId}, ExternalId {ExternalId}",
+                    productId,
+                    source.ExternalId);
+                return (null, "Payload is not a valid WebP file.");
+            }
+
+            // The header states the size of the bytes actually received, which is what the row must
+            // record: a marketplace-declared size is a box, and the rendered image need not fill it.
+            // The declared value stays as the fallback for a layout this parser does not understand.
+            int? width = source.Width;
+            int? height = source.Height;
+
+            if (WebPDimensions.TryRead(payload, out int parsedWidth, out int parsedHeight))
+            {
+                width = parsedWidth;
+                height = parsedHeight;
+            }
+            else
+            {
+                _logger.LogWarning(
+                    "Unreadable WebP chunk layout for Product {ProductId}, ExternalId {ExternalId}; keeping the declared size.",
+                    productId,
+                    source.ExternalId);
+            }
+
+            string contentHash = Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
+            long sizeBytes = buffer.Length;
+            buffer.Position = 0;
+            handedOff = true;
+
+            return (new PhotoPayload(buffer, contentHash, sizeBytes, width, height), null);
         }
-
-        byte[] payload = buffer.ToArray();
-
-        using MemoryStream signatureSource = new MemoryStream(payload, writable: false);
-
-        if (!WebPValidator.HasValidHeader(signatureSource))
+        finally
         {
-            _logger.LogWarning(
-                "Invalid WebP signature for Product {ProductId}, ExternalId {ExternalId}",
-                productId,
-                source.ExternalId);
-            return (null, "Payload is not a valid WebP file.");
+            if (!handedOff)
+            {
+                buffer.Dispose();
+            }
         }
-
-        // The header states the size of the bytes actually received, which is what the row must
-        // record: a marketplace-declared size is a box, and the rendered image need not fill it.
-        // The declared value stays as the fallback for a layout this parser does not understand.
-        int? width = source.Width;
-        int? height = source.Height;
-
-        if (WebPDimensions.TryRead(payload, out int parsedWidth, out int parsedHeight))
-        {
-            width = parsedWidth;
-            height = parsedHeight;
-        }
-        else
-        {
-            _logger.LogWarning(
-                "Unreadable WebP chunk layout for Product {ProductId}, ExternalId {ExternalId}; keeping the declared size.",
-                productId,
-                source.ExternalId);
-        }
-
-        return (new PhotoPayload(payload, width, height), null);
     }
 
-    // The downloaded bytes together with the size to persist: the rendered size read from the WebP
-    // header, falling back to the marketplace-declared size when the header is not understood.
-    private readonly record struct PhotoPayload(byte[] Bytes, int? Width, int? Height);
+    // The downloaded buffer together with its hash and rendered size: the size comes from the WebP
+    // header, falling back to the marketplace-declared value when the header is not understood.
+    private readonly record struct PhotoPayload(
+        MemoryStream Buffer,
+        string ContentHash,
+        long SizeBytes,
+        int? Width,
+        int? Height);
 
     /// <summary>
     /// A photo set being reconciled: how to read its current rows and how to add or drop one. The
