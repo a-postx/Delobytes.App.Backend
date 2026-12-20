@@ -13,7 +13,9 @@ using Delobytes.App.Backend.Contracts.Storage;
 using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Services;
 using FluentAssertions;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -35,7 +37,7 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
 
     private const int TenantPageSize = 3;
 
-    private readonly string _databaseName;
+    private readonly SqliteConnection _connection;
     private readonly MessageTenantContext _tenantContext;
     private readonly Mock<IObjectStorage> _storageMock;
     private readonly Mock<ITenantDirectory> _tenantDirectoryMock;
@@ -44,7 +46,8 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
 
     public ProductPhotoGarbageCollectorTests()
     {
-        _databaseName = "photo-gc-" + Guid.NewGuid().ToString("N");
+        _connection = new SqliteConnection("DataSource=:memory:");
+        _connection.Open();
         _tenantContext = new MessageTenantContext();
         _storageMock = new Mock<IObjectStorage>();
         _tenantDirectoryMock = new Mock<ITenantDirectory>();
@@ -62,13 +65,18 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
         services.AddScoped(_ => _tenantDirectoryMock.Object);
         services.AddSingleton<DbContextOptions<CatalogDbContext>>(
             new DbContextOptionsBuilder<CatalogDbContext>()
-                .UseInMemoryDatabase(_databaseName)
+                .UseSqlite(_connection)
                 .Options);
-        services.AddScoped(provider => new CatalogDbContext(
+        services.AddScoped<CatalogDbContext>(provider => new SqliteCatalogDbContext(
             provider.GetRequiredService<DbContextOptions<CatalogDbContext>>(),
             provider.GetRequiredService<ITenantContext>()));
 
         _provider = services.BuildServiceProvider();
+
+        using (IServiceScope schemaScope = _provider.CreateScope())
+        {
+            schemaScope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.EnsureCreated();
+        }
 
         _collector = new ProductPhotoGarbageCollector(
             _provider.GetRequiredService<IServiceScopeFactory>(),
@@ -80,6 +88,7 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
     public void Dispose()
     {
         _provider.Dispose();
+        _connection.Dispose();
     }
 
     [Fact]
@@ -346,6 +355,27 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
         (await ReadAllChannelPhotosAsync()).Should().ContainSingle();
     }
 
+    [Fact]
+    public async Task Cleanup_MoreRowsThanBatchSize_SweepsInBatches()
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        await SeedExpiredPhotosAsync(TenantId, 501, now.AddDays(-40));
+
+        ProductPhotoGcResult result = await _collector.CleanupAsync(now, CancellationToken.None);
+
+        result.DeletedPhotos.Should().Be(501);
+        result.DeletedBlobs.Should().Be(501);
+        result.FailedTenants.Should().Be(0);
+        _storageMock.Verify(
+            s => s.DeleteManyAsync(
+                StorageArea.ProductPhotos,
+                It.IsAny<IReadOnlyCollection<string>>(),
+                It.IsAny<CancellationToken>()),
+            Times.Exactly(2));
+        (await ReadAllPhotosAsync()).Should().BeEmpty();
+    }
+
     private void VerifyNoBlobDeleted()
     {
         _storageMock.Verify(
@@ -406,6 +436,56 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
         }
     }
 
+    private async Task SeedExpiredPhotosAsync(Guid tenantId, int count, DateTimeOffset removedAt)
+    {
+        using IServiceScope scope = _provider.CreateScope();
+
+        _tenantContext.SetTenantId(tenantId);
+
+        try
+        {
+            CatalogDbContext context = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+
+            for (int i = 0; i < count; i++)
+            {
+                Product product = new Product
+                {
+                    Id = Guid.NewGuid(),
+                    Code = "C-" + Guid.NewGuid().ToString("N")[..8],
+                    Sku = "SKU-" + Guid.NewGuid().ToString("N")[..8],
+                    Name = "Test product",
+                    CreatedAt = DateTimeOffset.UtcNow.AddDays(-100)
+                };
+
+                product.Photos.Add(new ProductPhoto
+                {
+                    Id = Guid.NewGuid(),
+                    ProductId = product.Id,
+                    DisplayOrder = 1,
+                    SizeVariant = "thumbnail",
+                    StorageKey = "product-photos/batch-" + i + ".webp",
+                    ContentHash = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"),
+                    OriginalFileName = "photo.webp",
+                    ContentType = "image/webp",
+                    SizeBytes = 64,
+                    Source = "Wildberries",
+                    ExternalId = "1_1_thumbnail",
+                    Status = ProductPhotoStatus.Removed,
+                    RemovedAt = removedAt,
+                    CreatedAt = DateTimeOffset.UtcNow.AddDays(-100)
+                });
+
+                await context.Products.AddAsync(product);
+            }
+
+            await context.SaveChangesAsync();
+        }
+        finally
+        {
+            _tenantContext.Clear();
+        }
+    }
+
     private async Task SeedChannelPhotoAsync(
         Guid tenantId,
         ProductPhotoStatus status,
@@ -420,6 +500,15 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
         {
             CatalogDbContext context = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
 
+            Channel channel = new Channel
+            {
+                Id = Guid.NewGuid(),
+                Name = "Wildberries",
+                Code = "wb-" + Guid.NewGuid().ToString("N")[..8],
+                IsActive = true,
+                CreatedAt = DateTimeOffset.UtcNow.AddDays(-100)
+            };
+
             Product product = new Product
             {
                 Id = Guid.NewGuid(),
@@ -433,7 +522,7 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
             {
                 Id = Guid.NewGuid(),
                 ProductId = product.Id,
-                ChannelId = Guid.NewGuid(),
+                ChannelId = channel.Id,
                 ExternalProductId = Guid.NewGuid().ToString("N"),
                 IsActive = true,
                 CreatedAt = DateTimeOffset.UtcNow.AddDays(-100)
@@ -458,6 +547,7 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
 
             product.ChannelProducts.Add(channelProduct);
 
+            await context.Channels.AddAsync(channel);
             await context.Products.AddAsync(product);
             await context.SaveChangesAsync();
         }
@@ -489,4 +579,29 @@ public class ProductPhotoGarbageCollectorTests : IDisposable
             .ToListAsync();
     }
 
+    // PostgreSQL supplies xmin as a system column; SQLite needs a real column with a default, so
+    // the test context maps RowVersion normally instead of as a database-generated xmin.
+    private sealed class SqliteCatalogDbContext : CatalogDbContext
+    {
+        public SqliteCatalogDbContext(DbContextOptions<CatalogDbContext> options, ITenantContext tenantContext)
+            : base(options, tenantContext)
+        {
+        }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
+
+            foreach (IMutableEntityType entityType in modelBuilder.Model.GetEntityTypes())
+            {
+                IMutableProperty? rowVersion = entityType.FindProperty("RowVersion");
+
+                if (rowVersion != null)
+                {
+                    rowVersion.SetColumnName("RowVersion");
+                    rowVersion.ValueGenerated = ValueGenerated.Never;
+                }
+            }
+        }
+    }
 }

@@ -66,7 +66,7 @@ public class ReorderProductPhotosCommandHandler : IRequestHandler<ReorderProduct
         ReorderProductPhotosCommand request,
         CancellationToken cancellationToken)
     {
-        Product? product = await _repository.GetByIdAsync(request.ProductId, cancellationToken);
+        Product? product = await _repository.GetWithPhotosByIdAsync(request.ProductId, cancellationToken);
 
         if (product == null || product.Status == ProductStatus.Deleted)
         {

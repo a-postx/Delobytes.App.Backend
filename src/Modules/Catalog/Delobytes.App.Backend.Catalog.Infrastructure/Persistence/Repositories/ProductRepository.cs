@@ -58,6 +58,15 @@ public class ProductRepository : IProductRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    public Task<Product?> GetWithPhotosByIdAsync(Guid id, CancellationToken ct)
+    {
+        // Tracked on purpose: photo commands append to or modify the gallery and rely on
+        // SaveChanges. The other card collections are not needed and stay out of the tracker.
+        return _context.Products
+            .Include(p => p.Photos)
+            .FirstOrDefaultAsync(p => p.Id == id, ct);
+    }
+
     public Task<Product?> GetWithChannelProductsByIdAsync(Guid id, CancellationToken ct)
     {
         // Two collections on one query multiply their rows together; a split query reads each of

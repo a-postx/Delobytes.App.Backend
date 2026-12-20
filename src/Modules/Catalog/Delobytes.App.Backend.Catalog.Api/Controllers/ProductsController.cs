@@ -21,6 +21,10 @@ namespace Delobytes.App.Backend.Catalog.Api.Controllers;
 [Authorize]
 public class ProductsController : ControllerBase
 {
+    // Multipart boundaries and part headers sit on top of the file bytes, so the body limit must
+    // leave room for them to let a file at MaxUploadBytes reach the controller's size check.
+    private const int MultipartOverheadBytes = 64 * 1024;
+
     private readonly IMediator _mediator;
 
     public ProductsController(IMediator mediator)
@@ -141,7 +145,7 @@ public class ProductsController : ControllerBase
 
     /// <summary>Uploads a photo into the product's canonical gallery.</summary>
     [HttpPost("{id:guid}/photos")]
-    [RequestFormLimits(MultipartBodyLengthLimit = ManualProductPhotoService.MaxUploadBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ManualProductPhotoService.MaxUploadBytes + MultipartOverheadBytes)]
     [RequestSizeLimit(ManualProductPhotoService.MaxUploadBytes + (1024 * 1024))]
     [ProducesResponseType(typeof(ProductPhotosResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<ProductPhotosResponse>> UploadPhoto(

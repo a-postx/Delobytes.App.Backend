@@ -12,6 +12,12 @@ public interface IProductRepository
     public Task<Product?> GetByIdAsync(Guid id, CancellationToken ct);
 
     /// <summary>
+    /// Loads the tracked product with its canonical photo gallery only. Photo commands read the
+    /// status and mutate <see cref="Product.Photos"/>, so the rest of the card graph is not joined.
+    /// </summary>
+    public Task<Product?> GetWithPhotosByIdAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
     /// Loads the same card graph as <see cref="GetByIdAsync"/> without tracking it. Query handlers
     /// use this overload: the change tracker and the identity map would copy a graph nobody writes
     /// back, and every collection of it is a join the caller only reads.

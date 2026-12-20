@@ -22,6 +22,7 @@ public class ProductPhotoGarbageCollector : BackgroundService
 {
     private const int DefaultRetentionDays = 30;
     private const int DefaultIntervalHours = 24;
+    private const int CleanupBatchSize = 500;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ProductPhotoRetentionOptions _options;
     private readonly ILogger<ProductPhotoGarbageCollector> _logger;
@@ -151,29 +152,75 @@ public class ProductPhotoGarbageCollector : BackgroundService
         {
             CatalogDbContext context = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
             IObjectStorage objectStorage = scope.ServiceProvider.GetRequiredService<IObjectStorage>();
+            HashSet<string> deletedBlobKeys = new HashSet<string>(StringComparer.Ordinal);
 
-            List<ProductPhoto> expiredPhotos = await context.ProductPhotos
-                .Where(p => p.Status == ProductPhotoStatus.Removed
-                            && p.RemovedAt != null
-                            && p.RemovedAt < threshold)
-                .ToListAsync(cancellationToken);
+            (int canonicalPhotos, int canonicalBlobs) = await SweepExpiredRowsAsync<ProductPhoto>(
+                context,
+                objectStorage,
+                threshold,
+                deletedBlobKeys,
+                cancellationToken);
 
-            List<ChannelProductPhoto> expiredChannelPhotos = await context.ChannelProductPhotos
-                .Where(p => p.Status == ProductPhotoStatus.Removed
-                            && p.RemovedAt != null
-                            && p.RemovedAt < threshold)
-                .ToListAsync(cancellationToken);
+            (int channelPhotos, int channelBlobs) = await SweepExpiredRowsAsync<ChannelProductPhoto>(
+                context,
+                objectStorage,
+                threshold,
+                deletedBlobKeys,
+                cancellationToken);
 
-            if (expiredPhotos.Count == 0 && expiredChannelPhotos.Count == 0)
+            int deletedPhotos = canonicalPhotos + channelPhotos;
+            int deletedBlobs = canonicalBlobs + channelBlobs;
+
+            if (deletedPhotos > 0 || deletedBlobs > 0)
             {
-                return (0, 0);
+                _logger.LogDebug(
+                    "ProductPhotoGarbageCollector: TenantId {TenantId}: {DeletedPhotos} row(s) deleted, {DeletedBlobs} blob(s) deleted.",
+                    tenantId,
+                    deletedPhotos,
+                    deletedBlobs);
+            }
+
+            return (deletedPhotos, deletedBlobs);
+        }
+        finally
+        {
+            tenantContext.Clear();
+        }
+    }
+
+    private async Task<(int DeletedPhotos, int DeletedBlobs)> SweepExpiredRowsAsync<TPhoto>(
+        CatalogDbContext context,
+        IObjectStorage objectStorage,
+        DateTimeOffset threshold,
+        HashSet<string> deletedBlobKeys,
+        CancellationToken cancellationToken)
+        where TPhoto : class, IPhotoRow
+    {
+        DbSet<TPhoto> rows = context.Set<TPhoto>();
+        int deletedPhotos = 0;
+        int deletedBlobs = 0;
+
+        while (true)
+        {
+            List<ExpiredPhotoRow> batch = await rows
+                .AsNoTracking()
+                .Where(p => p.Status == ProductPhotoStatus.Removed
+                            && p.RemovedAt != null
+                            && p.RemovedAt < threshold)
+                .OrderBy(p => p.Id)
+                .Select(p => new ExpiredPhotoRow(p.Id, p.StorageKey))
+                .Take(CleanupBatchSize)
+                .ToListAsync(cancellationToken);
+
+            if (batch.Count == 0)
+            {
+                break;
             }
 
             // Blobs are content-addressed and shared by both tables, so the candidate set and the
             // liveness check must span both of them.
-            HashSet<string> candidateKeys = expiredPhotos
+            HashSet<string> candidateKeys = batch
                 .Select(p => p.StorageKey)
-                .Concat(expiredChannelPhotos.Select(p => p.StorageKey))
                 .Where(k => !string.IsNullOrEmpty(k))
                 .ToHashSet(StringComparer.Ordinal);
 
@@ -182,34 +229,28 @@ public class ProductPhotoGarbageCollector : BackgroundService
             // Identical bytes on two channels of one product resolve to one key, so a key may only go
             // when no live row still points at it; deleting on the first Removed row would blank a live photo.
             List<string> deletableKeys = candidateKeys
-                .Where(k => !liveKeys.Contains(k))
+                .Where(k => !liveKeys.Contains(k) && !deletedBlobKeys.Contains(k))
                 .ToList();
 
             if (deletableKeys.Count > 0)
             {
                 await objectStorage.DeleteManyAsync(StorageArea.ProductPhotos, deletableKeys, cancellationToken);
+
+                foreach (string key in deletableKeys)
+                {
+                    deletedBlobKeys.Add(key);
+                }
+
+                deletedBlobs += deletableKeys.Count;
             }
 
-            context.ProductPhotos.RemoveRange(expiredPhotos);
-            context.ChannelProductPhotos.RemoveRange(expiredChannelPhotos);
-
-            await context.SaveChangesAsync(cancellationToken);
-
-            int deletedPhotos = expiredPhotos.Count + expiredChannelPhotos.Count;
-
-            _logger.LogDebug(
-                "ProductPhotoGarbageCollector: TenantId {TenantId}: {DeletedPhotos} row(s) deleted, {DeletedBlobs} blob(s) deleted, {SharedBlobs} blob(s) kept for live rows.",
-                tenantId,
-                deletedPhotos,
-                deletableKeys.Count,
-                candidateKeys.Count - deletableKeys.Count);
-
-            return (deletedPhotos, deletableKeys.Count);
+            List<Guid> ids = batch.Select(p => p.Id).ToList();
+            deletedPhotos += await rows
+                .Where(p => ids.Contains(p.Id))
+                .ExecuteDeleteAsync(cancellationToken);
         }
-        finally
-        {
-            tenantContext.Clear();
-        }
+
+        return (deletedPhotos, deletedBlobs);
     }
 
     // Keys are content-addressed, so two rows of one tenant share a key exactly when they share
@@ -244,6 +285,8 @@ public class ProductPhotoGarbageCollector : BackgroundService
 
     // PeriodicTimer rejects a non-positive period, and a misconfigured interval must not take the
     // whole host down at startup: fall back to the documented default instead.
+    private readonly record struct ExpiredPhotoRow(Guid Id, string StorageKey);
+
     private TimeSpan GetInterval()
     {
         if (_options.IntervalHours <= 0)

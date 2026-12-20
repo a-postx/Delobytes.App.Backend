@@ -44,6 +44,29 @@ public class ProductRepositoryReadTests
     }
 
     [Fact]
+    public async Task GetWithPhotosByIdAsync_LoadsOnlyPhotosTracked()
+    {
+        // Arrange
+        string databaseName = Guid.NewGuid().ToString();
+        Guid productId = await SeedProductAsync(databaseName);
+
+        CatalogDbContext readContext = BuildContext(databaseName);
+        ProductRepository repository = new ProductRepository(readContext);
+
+        // Act
+        Product? loaded = await repository.GetWithPhotosByIdAsync(productId, CancellationToken.None);
+
+        // Assert
+        loaded.Should().NotBeNull();
+        loaded!.Photos.Should().ContainSingle();
+        loaded.Barcodes.Should().BeEmpty("photo commands never read the barcodes");
+        loaded.PackingUnits.Should().BeEmpty("photo commands never read the packing units");
+        loaded.ChannelProducts.Should().BeEmpty("photo commands never read the channel links");
+        readContext.ChangeTracker.Entries<Product>().Should().ContainSingle(
+            "photo commands mutate the tracked product and rely on SaveChanges");
+    }
+
+    [Fact]
     public async Task GetReadOnlyByIdAsync_LoadsTheWholeGraphWithoutTrackingIt()
     {
         // Arrange

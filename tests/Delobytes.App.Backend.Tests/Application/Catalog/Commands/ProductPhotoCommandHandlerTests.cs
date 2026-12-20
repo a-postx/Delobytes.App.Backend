@@ -31,7 +31,7 @@ public class ProductPhotoCommandHandlerTests
     public async Task Upload_ProductMissing_ThrowsNotFound()
     {
         Mock<IProductRepository> repository = new Mock<IProductRepository>();
-        repository.Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        repository.Setup(r => r.GetWithPhotosByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Product?)null);
         Mock<IManualProductPhotoService> photoService = new Mock<IManualProductPhotoService>();
         UploadProductPhotoCommandHandler handler = BuildUploadHandler(repository, photoService);
@@ -113,7 +113,7 @@ public class ProductPhotoCommandHandlerTests
     public async Task Delete_ProductMissing_ThrowsNotFound()
     {
         Mock<IProductRepository> repository = new Mock<IProductRepository>();
-        repository.Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        repository.Setup(r => r.GetWithPhotosByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Product?)null);
         Mock<IManualProductPhotoService> photoService = new Mock<IManualProductPhotoService>();
         DeleteProductPhotoCommandHandler handler = BuildDeleteHandler(repository, photoService);
@@ -160,7 +160,7 @@ public class ProductPhotoCommandHandlerTests
     public async Task Reorder_ProductMissing_ThrowsNotFound()
     {
         Mock<IProductRepository> repository = new Mock<IProductRepository>();
-        repository.Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        repository.Setup(r => r.GetWithPhotosByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Product?)null);
         Mock<IManualProductPhotoService> photoService = new Mock<IManualProductPhotoService>();
         ReorderProductPhotosCommandHandler handler = BuildReorderHandler(repository, photoService);
@@ -307,7 +307,7 @@ public class ProductPhotoCommandHandlerTests
     private static Mock<IProductRepository> BuildRepository(Product product)
     {
         Mock<IProductRepository> repository = new Mock<IProductRepository>();
-        repository.Setup(r => r.GetByIdAsync(product.Id, It.IsAny<CancellationToken>()))
+        repository.Setup(r => r.GetWithPhotosByIdAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
         return repository;
     }
