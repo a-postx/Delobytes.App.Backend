@@ -1,3 +1,5 @@
+using Delobytes.App.Backend.Catalog.Domain.Enums;
+
 namespace Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 
 /// <summary>
@@ -35,4 +37,10 @@ public sealed class ProductListChannelLinkRow
 
     /// <summary>Gets or sets a value indicating whether the card was present in the channel listing.</summary>
     public bool IsActive { get; set; }
+
+    /// <summary>Gets or sets the card's lifecycle status in the channel.</summary>
+    public ChannelProductStatus Status { get; set; }
+
+    /// <summary>Gets or sets the status in the channel's native form.</summary>
+    public string? ExternalStatus { get; set; }
 }

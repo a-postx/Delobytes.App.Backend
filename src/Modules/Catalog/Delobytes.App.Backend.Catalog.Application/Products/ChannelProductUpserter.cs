@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
+using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 
 namespace Delobytes.App.Backend.Catalog.Application.Products;
@@ -62,6 +63,7 @@ public class ChannelProductUpserter
             Description = ProductCardNormalizer.TrimDescription(card.Description),
             ChannelSpecificData = card.ChannelSpecificData,
             IsActive = true,
+            Status = ChannelProductStatus.Active,
             LastSyncedAt = now,
             CreatedAt = now,
         };
@@ -137,6 +139,18 @@ public class ChannelProductUpserter
         if (!link.IsActive)
         {
             link.IsActive = true;
+            hasChanges = true;
+        }
+
+        if (link.Status != ChannelProductStatus.Active)
+        {
+            link.Status = ChannelProductStatus.Active;
+            hasChanges = true;
+        }
+
+        if (link.ExternalStatus != null)
+        {
+            link.ExternalStatus = null;
             hasChanges = true;
         }
 

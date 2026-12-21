@@ -84,6 +84,34 @@ public class GetProductChannelLinksQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ReturnsTheCardStatusReportedByTheChannel()
+    {
+        // Arrange
+        Guid channelId = Guid.NewGuid();
+        Product product = BuildProduct();
+        ChannelProduct link = BuildLink(product.Id, channelId, "Ozon", "ozon", "987654321");
+        link.IsActive = true;
+        link.Status = ChannelProductStatus.Archived;
+        link.ExternalStatus = "ARCHIVED";
+        product.ChannelProducts.Add(link);
+
+        _repositoryMock
+            .Setup(repository => repository.GetWithChannelLinkDetailsAsync(product.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(product);
+
+        // Act
+        GetProductChannelLinksResponse response = await _handler.Handle(
+            new GetProductChannelLinksQuery { ProductId = product.Id },
+            CancellationToken.None);
+
+        // Assert
+        ProductChannelLinkDto dto = response.Items.Should().ContainSingle().Subject;
+        dto.IsActive.Should().BeTrue("the archived card still exists in the channel");
+        dto.Status.Should().Be(ChannelProductStatus.Archived);
+        dto.ExternalStatus.Should().Be("ARCHIVED");
+    }
+
+    [Fact]
     public async Task Handle_ResolvesThePackingUnitOfTheLinkChannel()
     {
         // Arrange

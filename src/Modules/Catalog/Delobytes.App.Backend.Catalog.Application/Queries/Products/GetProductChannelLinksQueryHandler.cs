@@ -100,6 +100,8 @@ public class GetProductChannelLinksQueryHandler
                     .ToList(),
                 LastSyncedAt = link.LastSyncedAt,
                 IsActive = link.IsActive,
+                Status = link.Status,
+                ExternalStatus = link.ExternalStatus,
             })
             .ToList();
 

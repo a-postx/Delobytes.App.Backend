@@ -49,6 +49,8 @@ public class ProductChannelLinksTests
             ExternalProductId = "123456789",
             ExternalSku = "SKU-001",
             IsActive = true,
+            Status = ChannelProductStatus.Active,
+            ExternalStatus = "VISIBLE",
             CreatedAt = DateTimeOffset.UtcNow,
         });
 
@@ -71,6 +73,8 @@ public class ProductChannelLinksTests
         response.ChannelLinks[0].ExternalProductId.Should().Be("123456789");
         response.ChannelLinks[0].ExternalSku.Should().Be("SKU-001");
         response.ChannelLinks[0].IsActive.Should().BeTrue();
+        response.ChannelLinks[0].Status.Should().Be(ChannelProductStatus.Active);
+        response.ChannelLinks[0].ExternalStatus.Should().Be("VISIBLE");
     }
 
     [Fact]
@@ -144,6 +148,8 @@ public class ProductChannelLinksTests
             ChannelCode = "wildberries",
             ExternalProductId = "111",
             IsActive = true,
+            Status = ChannelProductStatus.Trashed,
+            ExternalStatus = "trash",
         });
 
         ProductListRow manualRow = BuildListRow(name: "Manual product");
@@ -173,6 +179,8 @@ public class ProductChannelLinksTests
         linkedItem.ChannelLinks.Should().ContainSingle();
         linkedItem.ChannelLinks![0].ChannelCode.Should().Be("wildberries");
         linkedItem.ChannelLinks[0].ExternalProductId.Should().Be("111");
+        linkedItem.ChannelLinks[0].Status.Should().Be(ChannelProductStatus.Trashed);
+        linkedItem.ChannelLinks[0].ExternalStatus.Should().Be("trash");
 
         ProductItem manualItem = response.Items.Should().ContainSingle(i => i.Id == manualRow.Id).Which;
         manualItem.ChannelLinks.Should().BeEmpty();

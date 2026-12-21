@@ -180,6 +180,8 @@ public class ProductRepository : IProductRepository
                 Description = link.Description,
                 LastSyncedAt = link.LastSyncedAt,
                 IsActive = link.IsActive,
+                Status = link.Status,
+                ExternalStatus = link.ExternalStatus,
             })
             .ToListAsync(ct);
 

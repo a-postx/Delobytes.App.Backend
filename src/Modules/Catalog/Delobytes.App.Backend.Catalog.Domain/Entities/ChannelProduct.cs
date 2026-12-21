@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Contracts.Interfaces;
 
 namespace Delobytes.App.Backend.Catalog.Domain.Entities;
@@ -60,16 +61,29 @@ public class ChannelProduct : ITenantScoped
     public string? ChannelSpecificData { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the card is still present in the channel's
-    /// listing, as the last import observed it. Technical, channel-owned state: it is written only
-    /// by the import and never reflects a user decision, which lives in <see cref="Product.Status"/>.
+    /// Gets or sets a value indicating whether the card still exists in the channel's catalogue,
+    /// as the last import observed it. Technical, channel-owned state: it is written only by the
+    /// import and never reflects a user decision, which lives in <see cref="Product.Status"/>.
     /// </summary>
     /// <remarks>
-    /// Not a product visibility flag. Archiving a product deliberately leaves this alone: the card
-    /// remains listed in the channel after the user hides the product in the catalogue, and
-    /// deactivating it here would conflate the two.
+    /// Not a product visibility flag and not a card status: a card in the channel's archive or
+    /// trash still exists, and its state is reported by <see cref="Status"/>. Archiving a product
+    /// deliberately leaves this alone: the card remains listed in the channel after the user hides
+    /// the product in the catalogue, and deactivating it here would conflate the two.
     /// </remarks>
     public bool IsActive { get; set; }
+
+    /// <summary>
+    /// Gets or sets the card's lifecycle status in the channel, normalised across marketplaces.
+    /// Written by the import from the channel's own report; not the catalogue product status.
+    /// </summary>
+    public ChannelProductStatus Status { get; set; } = ChannelProductStatus.Unknown;
+
+    /// <summary>
+    /// Gets or sets the status value in the channel's native form, kept for diagnostics and UI
+    /// tooltips. Not interpreted by the application.
+    /// </summary>
+    public string? ExternalStatus { get; set; }
 
     /// <summary>
     /// Gets or sets the date and time when the product was last synced with the channel.

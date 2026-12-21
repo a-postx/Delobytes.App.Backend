@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Catalog.Domain.Entities;
+using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -40,6 +41,15 @@ public class ChannelProductConfiguration : IEntityTypeConfiguration<ChannelProdu
 
         builder.Property(cp => cp.IsActive)
             .IsRequired();
+
+        builder.Property(cp => cp.Status)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .HasDefaultValue(ChannelProductStatus.Unknown)
+            .IsRequired();
+
+        builder.Property(cp => cp.ExternalStatus)
+            .HasMaxLength(100);
 
         builder.Property(cp => cp.LastSyncedAt);
 

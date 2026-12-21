@@ -270,6 +270,8 @@ public class GetProductsQueryHandler : IRequestHandler<GetProductsQuery, GetProd
                     PackingUnit = null,
                     LastSyncedAt = link.LastSyncedAt,
                     IsActive = link.IsActive,
+                    Status = link.Status,
+                    ExternalStatus = link.ExternalStatus,
                 })
                 .ToList(),
         };

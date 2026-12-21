@@ -61,6 +61,23 @@ public class ChannelProductConfigurationTests
         externalSku.GetMaxLength().Should().Be(100);
     }
 
+    [Fact]
+    public void Status_IsStoredAsStringWithChannelLimits()
+    {
+        using CatalogDbContext context = BuildContext();
+
+        IEntityType channelProductType = context.Model.FindEntityType(typeof(ChannelProduct))!;
+
+        IProperty status = channelProductType.FindProperty(nameof(ChannelProduct.Status))!;
+        status.IsNullable.Should().BeFalse();
+        status.GetMaxLength().Should().Be(32);
+        status.GetProviderClrType().Should().Be(typeof(string));
+
+        IProperty externalStatus = channelProductType.FindProperty(nameof(ChannelProduct.ExternalStatus))!;
+        externalStatus.IsNullable.Should().BeTrue();
+        externalStatus.GetMaxLength().Should().Be(100);
+    }
+
     private static CatalogDbContext BuildContext()
     {
         DbContextOptions<CatalogDbContext> options = new DbContextOptionsBuilder<CatalogDbContext>()

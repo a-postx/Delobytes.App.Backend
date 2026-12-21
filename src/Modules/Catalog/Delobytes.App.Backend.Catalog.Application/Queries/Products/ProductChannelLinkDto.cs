@@ -1,3 +1,5 @@
+using Delobytes.App.Backend.Catalog.Domain.Enums;
+
 namespace Delobytes.App.Backend.Catalog.Application.Queries.Products;
 
 /// <summary>
@@ -76,9 +78,20 @@ public class ProductChannelLinkDto
     public DateTimeOffset? LastSyncedAt { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the card was present in the channel listing at the
+    /// Gets or sets a value indicating whether the card exists in the channel's catalogue at the
     /// last import — a channel-reported fact, not the user's decision to hide the product. That
     /// decision is <c>ProductItem.Status</c>.
     /// </summary>
     public bool IsActive { get; set; }
+
+    /// <summary>
+    /// Gets or sets the card's lifecycle status in the channel, normalised across marketplaces
+    /// (<c>Active</c>, <c>Archived</c>, <c>Trashed</c>, <c>Unavailable</c>, <c>Unknown</c>).
+    /// </summary>
+    public ChannelProductStatus Status { get; set; }
+
+    /// <summary>
+    /// Gets or sets the status in the channel's native form, when the channel reported one.
+    /// </summary>
+    public string? ExternalStatus { get; set; }
 }

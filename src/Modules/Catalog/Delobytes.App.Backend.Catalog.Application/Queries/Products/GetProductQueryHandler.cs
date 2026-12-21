@@ -130,6 +130,8 @@ public class GetProductQueryHandler : IRequestHandler<GetProductQuery, GetProduc
                         ExternalProductId = cp.ExternalProductId,
                         ExternalSku = cp.ExternalSku,
                         IsActive = cp.IsActive,
+                        Status = cp.Status,
+                        ExternalStatus = cp.ExternalStatus,
                         LastSyncedAt = cp.LastSyncedAt,
                         PackingUnit = null,
                         Barcodes = null,

@@ -74,6 +74,8 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         channelProduct.ExternalProductId.Should().Be("123456789");
         channelProduct.ExternalSku.Should().Be("SKU-001");
         channelProduct.IsActive.Should().BeTrue();
+        channelProduct.Status.Should().Be(ChannelProductStatus.Active);
+        channelProduct.ExternalStatus.Should().BeNull();
         channelProduct.ChannelId.Should().Be(_channelId);
 
         publishEndpointMock.Verify(
@@ -296,6 +298,8 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
             Name = "Old card name",
             Description = "Old card description",
             IsActive = true,
+            Status = ChannelProductStatus.Archived,
+            ExternalStatus = "ARCHIVED",
             CreatedAt = DateTimeOffset.UtcNow.AddDays(-1)
         };
 
@@ -338,6 +342,8 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         ChannelProduct channelProduct = product.ChannelProducts.Should().ContainSingle().Subject;
         channelProduct.Name.Should().Be("Updated Name");
         channelProduct.Description.Should().Be("Updated Description");
+        channelProduct.Status.Should().Be(ChannelProductStatus.Active, "a card in the content listing is on sale again");
+        channelProduct.ExternalStatus.Should().BeNull();
 
         publishEndpointMock.Verify(
             p => p.Publish(
