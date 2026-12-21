@@ -17,9 +17,9 @@ using Xunit;
 namespace Delobytes.App.Backend.Integrations.Tests.Products;
 
 /// <summary>
-/// The full-set sweep deactivates every link whose LastSyncedAt predates the run. Ozon imports only
-/// VISIBLE cards, so a temporarily hidden card would be deactivated by it — a channel-side change
-/// must not change anything on our side. The sweep is therefore gated on the job type.
+/// The full-set sweep deactivates every link whose LastSyncedAt predates the run. Ozon now walks
+/// its full catalogue (VISIBLE content plus ALL and ARCHIVED state passes), so its successful runs
+/// reconcile as well; a channel whose runs do not cover every existing card must stay excluded.
 /// </summary>
 public class OzonImportReconciliationTests
 {
@@ -30,13 +30,13 @@ public class OzonImportReconciliationTests
     private readonly Mock<ILogger<ProductsImportBatchAggregator>> _logger = new();
 
     [Fact]
-    public async Task ProcessAsync_OzonProductsRun_DoesNotRequestFullSetReconciliation()
+    public async Task ProcessAsync_OzonProductsRun_RequestsFullSetReconciliation()
     {
         List<ChannelProductReconciliationRequestedEvent> reconciliationEvents =
             await RunFinalBatchAsync(JobType.OzonProductsImport);
 
-        reconciliationEvents.Should().BeEmpty(
-            "an Ozon import reads only visible cards, so a sweep would deactivate hidden ones");
+        reconciliationEvents.Should().ContainSingle(
+            "Ozon state passes cover ALL and ARCHIVED, so absence from every pass means the card is gone");
     }
 
     [Fact]

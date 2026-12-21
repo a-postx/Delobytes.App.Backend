@@ -44,6 +44,26 @@ public class ChannelProductRepository : IChannelProductRepository
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyDictionary<string, ChannelProduct>> GetByExternalIdsAsync(
+        Guid channelId,
+        IReadOnlyCollection<string> externalProductIds,
+        CancellationToken cancellationToken)
+    {
+        if (externalProductIds.Count == 0)
+        {
+            return new Dictionary<string, ChannelProduct>(StringComparer.Ordinal);
+        }
+
+        List<string> ids = externalProductIds.Distinct(StringComparer.Ordinal).ToList();
+
+        List<ChannelProduct> links = await _context.ChannelProducts
+            .Where(cp => cp.ChannelId == channelId && ids.Contains(cp.ExternalProductId))
+            .ToListAsync(cancellationToken);
+
+        return links.ToDictionary(link => link.ExternalProductId, StringComparer.Ordinal);
+    }
+
+    /// <inheritdoc/>
     public Task<Guid?> FindProductIdAsync(
         Guid channelId,
         string externalProductId,

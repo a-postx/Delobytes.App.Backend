@@ -3,6 +3,7 @@ using Delobytes.App.Backend.Integrations.Application.DTOs;
 using Delobytes.App.Backend.Integrations.Application.Events;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
+using Delobytes.App.Backend.Integrations.Application.Models;
 using Delobytes.App.Backend.Integrations.Application.Options;
 using Delobytes.App.Backend.Integrations.Application.SalesChannels;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
@@ -142,7 +143,11 @@ public class ProductsImportOrchestrator
         // total than the run has already produced, and the aggregator would finalise it on a
         // non-terminal batch.
         JobCheckpoint? checkpoint = await _jobCheckpointRepository.GetByJobRunIdAsync(jobRun.Id, cancellationToken);
-        (ProductCardsCursor? cursor, int publishedBatches) = DeserializeCheckpoint(checkpoint?.Payload);
+        CheckpointPayload resume = DeserializeCheckpoint(checkpoint?.Payload);
+        ProductCardsCursor? cursor = resume.Cursor;
+        int publishedBatches = resume.PublishedBatches;
+        int statePassIndex = resume.StatePassIndex;
+        ProductCardsCursor? stateCursor = resume.StateCursor;
 
 
         // Identifiers this run has already published, so a page that repeats a card cannot count it
@@ -164,6 +169,105 @@ public class ProductsImportOrchestrator
         {
             try
             {
+                // State pass runs before the content pass: it walks archive/trash/visibility buckets
+                // that the content endpoints do not return. It never creates products; Catalog
+                // applies states to existing links only. State batches are counted in the same run
+                // so full-set reconciliation fires only after every pass has been observed.
+                if (apiClient is IProductStateSource stateSource && stateSource.StateScopes.Count > 0)
+                {
+                    int statePassCount = stateSource.StateScopes.Count;
+
+                    while (statePassIndex < statePassCount)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+
+                        ProductStateScope stateScope = stateSource.StateScopes[statePassIndex];
+
+                        ApiResponse<ProductStatesData> stateResponse = await stateSource.GetProductStatesAsync(
+                            connection.Id,
+                            stateScope,
+                            stateCursor,
+                            pageSize,
+                            cancellationToken);
+
+                        if (!stateResponse.IsSuccess)
+                        {
+                            if (stateResponse.RetryAt is DateTimeOffset stateRetryAt)
+                            {
+                                await DeferAsync(jobRun, stateRetryAt);
+                                return;
+                            }
+
+                            string stateError = stateResponse.ErrorMessage ?? "Unknown API error";
+
+                            _logger.LogError(
+                                "JobRun {JobRunId}: state API call failed (scope {Scope}): {Error}",
+                                jobRun.Id,
+                                stateScope,
+                                stateError);
+
+                            await FailJobAsync(jobRun, stateError, cancellationToken);
+                            return;
+                        }
+
+                        ProductStatesData stateData = stateResponse.Data!;
+                        List<ChannelProductState> states = stateData.States.ToList();
+                        ProductCardsCursor? stateNextCursor = stateData.NextCursor;
+
+                        if (states.Count > 0)
+                        {
+                            publishedBatches = await PublishStateBatchesAsync(
+                                jobRun,
+                                connection,
+                                states,
+                                ResolveEventBatchSize(connection),
+                                publishedBatches,
+                                cancellationToken);
+                        }
+
+                        bool stateCancelled = await _jobRunRepository.GetStatusAsync(jobRun.Id, cancellationToken) == JobStatus.Cancelled;
+
+                        if (stateCancelled)
+                        {
+                            await PublishPageAsync(
+                                jobRun,
+                                connection,
+                                new List<ChannelProductCard>(),
+                                isTerminalPage: true,
+                                publishedBatches,
+                                cancellationToken);
+                            return;
+                        }
+
+                        if (stateNextCursor != null)
+                        {
+                            stateCursor = stateNextCursor;
+                            await _jobCheckpointRepository.UpsertAsync(
+                                BuildCheckpoint(
+                                    jobRun.Id,
+                                    cursor,
+                                    publishedBatches,
+                                    _timeProvider.GetUtcNow(),
+                                    statePassIndex,
+                                    stateCursor),
+                                cancellationToken);
+                            continue;
+                        }
+
+                        statePassIndex++;
+                        stateCursor = null;
+                        await _jobCheckpointRepository.UpsertAsync(
+                            BuildCheckpoint(
+                                jobRun.Id,
+                                cursor,
+                                publishedBatches,
+                                _timeProvider.GetUtcNow(),
+                                statePassIndex,
+                                stateCursor),
+                            cancellationToken);
+                    }
+                }
+
                 while (true)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -234,7 +338,14 @@ public class ProductsImportOrchestrator
                         if (bufferedBatch == null)
                         {
                             await _jobCheckpointRepository.UpsertAsync(
-                                BuildCheckpoint(jobRun.Id, data.NextCursor, publishedBatches, _timeProvider.GetUtcNow()), cancellationToken);
+                                BuildCheckpoint(
+                                    jobRun.Id,
+                                    data.NextCursor,
+                                    publishedBatches,
+                                    _timeProvider.GetUtcNow(),
+                                    statePassIndex,
+                                    null),
+                                cancellationToken);
                         }
                         else
                         {
@@ -289,7 +400,14 @@ public class ProductsImportOrchestrator
                         // which at worst duplicates one batch that batch idempotency absorbs, instead
                         // of skipping it outright. All chunks of the page are published by now.
                         await _jobCheckpointRepository.UpsertAsync(
-                            BuildCheckpoint(jobRun.Id, bufferedBatch.NextCursor, publishedBatches, _timeProvider.GetUtcNow()), cancellationToken);
+                            BuildCheckpoint(
+                                jobRun.Id,
+                                bufferedBatch.NextCursor,
+                                publishedBatches,
+                                _timeProvider.GetUtcNow(),
+                                statePassIndex,
+                                null),
+                            cancellationToken);
                     }
 
                     if (isTerminalPage)
@@ -517,6 +635,38 @@ public class ProductsImportOrchestrator
             isLastBatch);
     }
 
+    private async Task<int> PublishStateBatchesAsync(
+        JobRun jobRun,
+        Connection connection,
+        List<ChannelProductState> states,
+        int eventBatchSize,
+        int publishedBatches,
+        CancellationToken cancellationToken)
+    {
+        int chunkSize = eventBatchSize > 0 ? eventBatchSize : ProductsImportTuning.DefaultBatchSize;
+        int chunkCount = (states.Count + chunkSize - 1) / chunkSize;
+
+        for (int index = 0; index < chunkCount; index++)
+        {
+            int offset = index * chunkSize;
+            int length = Math.Min(chunkSize, states.Count - offset);
+            List<ChannelProductState> chunk = states.GetRange(offset, length);
+
+            ProductStateBatchRequestedEvent stateEvent = new ProductStateBatchRequestedEvent
+            {
+                JobRunId = jobRun.Id,
+                ConnectionId = connection.Id,
+                ChannelId = connection.ChannelId,
+                States = chunk,
+            };
+
+            await _eventPublisher.PublishAsync(stateEvent, cancellationToken);
+            publishedBatches++;
+        }
+
+        return publishedBatches;
+    }
+
     private async Task FailJobAsync(JobRun jobRun, string errorMessage, CancellationToken cancellationToken)
     {
         jobRun.Status = JobStatus.Failed;
@@ -571,7 +721,12 @@ public class ProductsImportOrchestrator
     }
 
     private static JobCheckpoint BuildCheckpoint(
-        Guid jobRunId, ProductCardsCursor? cursor, int publishedBatches, DateTimeOffset now)
+        Guid jobRunId,
+        ProductCardsCursor? cursor,
+        int publishedBatches,
+        DateTimeOffset now,
+        int statePassIndex = 0,
+        ProductCardsCursor? stateCursor = null)
     {
         return new JobCheckpoint
         {
@@ -580,6 +735,8 @@ public class ProductsImportOrchestrator
             {
                 Cursor = cursor,
                 PublishedBatches = publishedBatches,
+                StatePassIndex = statePassIndex,
+                StateCursor = stateCursor,
             }),
             UpdatedAt = now,
         };
@@ -589,11 +746,11 @@ public class ProductsImportOrchestrator
     /// Reads the resume state. A checkpoint written before the batch counter was persisted carries
     /// the bare cursor, so it is read as the cursor of a run that has published nothing yet.
     /// </summary>
-    private static (ProductCardsCursor? Cursor, int PublishedBatches) DeserializeCheckpoint(string? json)
+    private static CheckpointPayload DeserializeCheckpoint(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
         {
-            return (null, 0);
+            return new CheckpointPayload();
         }
 
         try
@@ -605,27 +762,35 @@ public class ProductsImportOrchestrator
             {
                 CheckpointPayload? payload = document.RootElement.Deserialize<CheckpointPayload>();
 
-                return payload == null ? (null, 0) : (payload.Cursor, payload.PublishedBatches);
+                return payload ?? new CheckpointPayload();
             }
 
-            return (document.RootElement.Deserialize<ProductCardsCursor>(), 0);
+            return new CheckpointPayload
+            {
+                Cursor = document.RootElement.Deserialize<ProductCardsCursor>(),
+            };
         }
         catch
         {
-            return (null, 0);
+            return new CheckpointPayload();
         }
     }
 
     /// <summary>
     /// Resume state of a products walk. <see cref="PublishedBatches"/> is the number of batch events
     /// the run has published across every attempt, so the terminal batch keeps announcing the run's
-    /// real total after a deferral.
+    /// real total after a deferral. <see cref="StatePassIndex"/> and <see cref="StateCursor"/> hold
+    /// the position inside the state passes that precede the content walk.
     /// </summary>
     private sealed class CheckpointPayload
     {
         public ProductCardsCursor? Cursor { get; init; }
 
         public int PublishedBatches { get; init; }
+
+        public int StatePassIndex { get; init; }
+
+        public ProductCardsCursor? StateCursor { get; init; }
     }
 
     /// <summary>

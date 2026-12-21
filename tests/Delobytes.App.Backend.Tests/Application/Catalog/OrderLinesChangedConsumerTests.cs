@@ -354,6 +354,15 @@ public class OrderLinesChangedConsumerTests
             return Task.CompletedTask;
         }
 
+        public Task<IReadOnlyDictionary<string, ChannelProduct>> GetByExternalIdsAsync(
+            Guid channelId,
+            IReadOnlyCollection<string> externalProductIds,
+            CancellationToken cancellationToken)
+        {
+            return Task.FromResult<IReadOnlyDictionary<string, ChannelProduct>>(
+                new Dictionary<string, ChannelProduct>(StringComparer.Ordinal));
+        }
+
         public Task<Guid?> FindProductIdAsync(
             Guid channelId,
             string externalProductId,

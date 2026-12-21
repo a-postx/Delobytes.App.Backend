@@ -33,8 +33,9 @@ public sealed class OzonProductAttributesRequest
 public sealed class OzonProductAttributesFilter
 {
     /// <summary>
-    /// Only on-sale cards. Governs the whole import: archived, hidden and removed cards are not
-    /// imported.
+    /// Visibility bucket the endpoint returns. The content import reads VISIBLE and the state
+    /// pass reads ARCHIVED and ALL separately: ALL does not include archived cards, so the full
+    /// catalogue is the union of the three.
     /// </summary>
     [JsonPropertyName("visibility")]
     public string Visibility { get; init; } = "VISIBLE";

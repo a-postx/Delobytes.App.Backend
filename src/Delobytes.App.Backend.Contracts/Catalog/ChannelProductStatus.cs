@@ -1,9 +1,9 @@
-namespace Delobytes.App.Backend.Catalog.Domain.Enums;
+namespace Delobytes.App.Backend.Contracts.Catalog;
 
 /// <summary>
 /// Marketplace lifecycle status of a card as the channel reported it on the last import.
 /// Describes what happens to the card in the channel; whether the card exists there at all is
-/// reported separately by <see cref="Entities.ChannelProduct.IsActive"/>.
+/// reported separately by <c>ChannelProduct.IsActive</c>.
 /// </summary>
 public enum ChannelProductStatus
 {

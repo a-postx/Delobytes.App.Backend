@@ -108,6 +108,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ProductCodeResolver>();
         services.AddScoped<ProductImportEffectsPublisher>();
         services.AddScoped<ProductBatchImporter>();
+        services.AddScoped<ChannelProductStateImporter>();
         services.AddScoped<ProductDeletionService>();
         services.AddScoped<ProductOrdersCheckCompletedConsumer>();
         services.AddScoped<ChannelProductReconciliationService>();

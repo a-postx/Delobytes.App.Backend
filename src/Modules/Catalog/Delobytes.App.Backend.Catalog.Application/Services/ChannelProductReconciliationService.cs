@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
+using Delobytes.App.Backend.Contracts.Catalog;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
 using Microsoft.Extensions.Logging;
 
@@ -83,6 +84,8 @@ public class ChannelProductReconciliationService
         foreach (ChannelProduct link in abandonedLinks)
         {
             link.IsActive = false;
+            link.Status = ChannelProductStatus.Unknown;
+            link.ExternalStatus = null;
             link.UpdatedAt = now;
         }
 

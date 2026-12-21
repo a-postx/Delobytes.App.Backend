@@ -18,7 +18,7 @@ namespace Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Ozon;
 /// <see cref="OzonRequestPipeline"/> and one <see cref="OzonEndpoint"/>. A capability that grows (reviews,
 /// supplies) becomes a sibling client without touching this signature or the channel registration.
 /// </remarks>
-public class OzonApiClient : IChannelApiClient, IProductsSource, IOrdersSource, IChannelApiClientTemplateBinder, IFinanceEntriesSource
+public class OzonApiClient : IChannelApiClient, IProductsSource, IProductStateSource, IOrdersSource, IChannelApiClientTemplateBinder, IFinanceEntriesSource
 {
     private readonly OzonEndpoint _endpoint;
     private readonly OzonAccountInfoClient _accountInfo;
@@ -123,6 +123,20 @@ public class OzonApiClient : IChannelApiClient, IProductsSource, IOrdersSource, 
         Guid connectionId, ProductCardsPageRequest request, CancellationToken cancellationToken)
     {
         return _products.GetProductCardsAsync(connectionId, request, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ProductStateScope> StateScopes => _products.StateScopes;
+
+    /// <inheritdoc/>
+    public Task<ApiResponse<ProductStatesData>> GetProductStatesAsync(
+        Guid connectionId,
+        ProductStateScope scope,
+        ProductCardsCursor? cursor,
+        int limit,
+        CancellationToken ct)
+    {
+        return _products.GetProductStatesAsync(connectionId, scope, cursor, limit, ct);
     }
 
     /// <inheritdoc/>

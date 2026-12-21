@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Delobytes.App.Backend.Contracts.Catalog;
 using Delobytes.App.Backend.Integrations.Application.DTOs;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Models;
@@ -12,14 +13,18 @@ namespace Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Ozon;
 
 /// <summary>
 /// Ozon product cards, read through the attributes endpoint: one request is both the listing and the
-/// card payload.
+/// card payload. The same endpoint serves the state pass for the ARCHIVED and ALL visibility buckets.
 /// </summary>
-internal sealed class OzonProductsClient
+internal sealed class OzonProductsClient : IProductStateSource
 {
     private const string AttributesPath = "/v4/product/info/attributes";
 
     /// <summary>Ozon's own ceiling for one attributes page.</summary>
     private const int PageSizeMaximum = 1000;
+
+    private const string VisibilityVisible = "VISIBLE";
+    private const string VisibilityArchived = "ARCHIVED";
+    private const string VisibilityAll = "ALL";
 
     /// <summary>
     /// Longest in-process wait the products client accepts for a rate-limiter slot. With a two-second
@@ -39,82 +44,34 @@ internal sealed class OzonProductsClient
         _timeProvider = timeProvider;
     }
 
+    /// <inheritdoc/>
+    public IReadOnlyList<ProductStateScope> StateScopes { get; } = new[]
+    {
+        ProductStateScope.Archived,
+        ProductStateScope.All,
+    };
+
     /// <inheritdoc cref="IChannelApiClient.GetProductCardsAsync"/>
     public async Task<ApiResponse<ProductCardsData>> GetProductCardsAsync(
         Guid connectionId, ProductCardsCursor? cursor, int limit, CancellationToken cancellationToken)
     {
         int pageSize = Math.Clamp(limit, 1, PageSizeMaximum);
 
-        OzonProductAttributesRequest body =
-            OzonRequestFactory.BuildProductAttributesBody(pageSize, cursor?.Token);
-
-        OzonSendResult<OzonProductAttributesResponse> result =
-            await _pipeline.SendAsync<OzonProductAttributesResponse>(
+        (ApiResponse<ProductCardsData>? failure, OzonProductAttributesResponse body) =
+            await SendAttributesPageAsync<ProductCardsData>(
                 connectionId,
-                new OzonRequest(
-                    AttributesPath,
-                    AttributesPath,
-                    JsonSerializer.Serialize(body, OzonJson.Options),
-                    SlotWaitTolerance),
+                VisibilityVisible,
+                pageSize,
+                cursor?.Token,
+                () => new ProductCardsData(),
                 cancellationToken);
 
-        // The orchestrator treats any non-success page as a failed job, so a short wait is always
-        // better than a refusal: the failure is reported only when the slot is beyond the tolerance.
-        if (result.SlotRefused)
+        if (failure != null)
         {
-            DateTimeOffset refusedUntil = result.RetryAt!.Value;
-
-            return new ApiResponse<ProductCardsData>
-            {
-                IsSuccess = false,
-                ErrorMessage = $"Rate limit: slot not available until {refusedUntil:O}.",
-                StatusCode = (int)result.StatusCode,
-                RetryAt = refusedUntil,
-                Timestamp = _timeProvider.GetUtcNow(),
-                Data = new ProductCardsData(),
-            };
+            return failure;
         }
 
-        if (result.Throttled)
-        {
-            DateTimeOffset retryAt = result.RetryAt!.Value;
-
-            return new ApiResponse<ProductCardsData>
-            {
-                IsSuccess = false,
-                ErrorMessage = $"Rate limit exceeded. Retry after {retryAt:O}.",
-                StatusCode = (int)result.StatusCode,
-                RetryAt = retryAt,
-                Timestamp = _timeProvider.GetUtcNow(),
-                Data = new ProductCardsData(),
-            };
-        }
-
-        if (!result.IsSuccess)
-        {
-            ChannelAuthorizationFailure? failure = OzonRejectionClassifier.Classify(
-                (int)result.StatusCode,
-                result.ErrorCode,
-                result.ErrorMessage);
-
-            if (failure is { } kind)
-            {
-                throw new ChannelAuthorizationException(
-                    kind,
-                    (int)result.StatusCode,
-                    result.ErrorMessage,
-                    OzonRejectionClassifier.BuildMessage(kind, result.ErrorMessage));
-            }
-
-            throw new HttpRequestException(
-                $"Ozon products API returned {(int)result.StatusCode}. {result.ErrorMessage}".TrimEnd(),
-                null,
-                result.StatusCode);
-        }
-
-        List<OzonProductAttributesItem> resultItems =
-            result.Body?.Result ?? new List<OzonProductAttributesItem>();
-
+        List<OzonProductAttributesItem> resultItems = body.Result ?? new List<OzonProductAttributesItem>();
         List<ChannelProductCard> cards = new List<ChannelProductCard>();
 
         foreach (OzonProductAttributesItem item in resultItems)
@@ -142,10 +99,82 @@ internal sealed class OzonProductsClient
             Data = new ProductCardsData
             {
                 Cards = cards,
-                NextCursor = HasMorePages(resultItems.Count, pageSize, result.Body?.LastId)
-                    ? new ProductCardsCursor { Token = result.Body!.LastId }
+                NextCursor = HasMorePages(resultItems.Count, pageSize, body.LastId)
+                    ? new ProductCardsCursor { Token = body.LastId }
                     : null,
-                TotalCount = result.Body?.Total ?? 0,
+                TotalCount = body.Total,
+            },
+        };
+    }
+
+    /// <inheritdoc/>
+    public async Task<ApiResponse<ProductStatesData>> GetProductStatesAsync(
+        Guid connectionId,
+        ProductStateScope scope,
+        ProductCardsCursor? cursor,
+        int limit,
+        CancellationToken ct)
+    {
+        string visibility = scope switch
+        {
+            ProductStateScope.Archived => VisibilityArchived,
+            ProductStateScope.All => VisibilityAll,
+            _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, "Ozon does not expose this state scope."),
+        };
+
+        int pageSize = Math.Clamp(limit, 1, PageSizeMaximum);
+
+        (ApiResponse<ProductStatesData>? failure, OzonProductAttributesResponse body) =
+            await SendAttributesPageAsync<ProductStatesData>(
+                connectionId,
+                visibility,
+                pageSize,
+                cursor?.Token,
+                () => new ProductStatesData(),
+                ct);
+
+        if (failure != null)
+        {
+            return failure;
+        }
+
+        List<OzonProductAttributesItem> resultItems = body.Result ?? new List<OzonProductAttributesItem>();
+        List<ChannelProductState> states = new List<ChannelProductState>();
+
+        foreach (OzonProductAttributesItem item in resultItems)
+        {
+            if (item.Sku == 0)
+            {
+                _logger.LogWarning(
+                    "Ozon card Id={OzonId}, OfferId={OfferId} has no sku; skipping its state.",
+                    item.Id,
+                    item.OfferId);
+
+                continue;
+            }
+
+            states.Add(new ChannelProductState
+            {
+                ExternalProductId = item.Sku.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Status = scope == ProductStateScope.Archived
+                    ? ChannelProductStatus.Archived
+                    : ChannelProductStatus.Active,
+                ExternalStatus = visibility,
+            });
+        }
+
+        return new ApiResponse<ProductStatesData>
+        {
+            IsSuccess = true,
+            StatusCode = (int)HttpStatusCode.OK,
+            Timestamp = _timeProvider.GetUtcNow(),
+            Data = new ProductStatesData
+            {
+                States = states,
+                NextCursor = HasMorePages(resultItems.Count, pageSize, body.LastId)
+                    ? new ProductCardsCursor { Token = body.LastId }
+                    : null,
+                TotalCount = body.Total,
             },
         };
     }
@@ -171,6 +200,84 @@ internal sealed class OzonProductsClient
             NextCursor = response.Data?.NextCursor,
             TotalCount = response.Data?.TotalCount ?? 0,
         };
+    }
+
+    private async Task<(ApiResponse<T>? Failure, OzonProductAttributesResponse Body)> SendAttributesPageAsync<T>(
+        Guid connectionId,
+        string visibility,
+        int pageSize,
+        string? cursorToken,
+        Func<T> createEmptyData,
+        CancellationToken cancellationToken)
+    {
+        OzonProductAttributesRequest body =
+            OzonRequestFactory.BuildProductAttributesBody(pageSize, cursorToken, visibility);
+
+        OzonSendResult<OzonProductAttributesResponse> result =
+            await _pipeline.SendAsync<OzonProductAttributesResponse>(
+                connectionId,
+                new OzonRequest(
+                    AttributesPath,
+                    AttributesPath,
+                    JsonSerializer.Serialize(body, OzonJson.Options),
+                    SlotWaitTolerance),
+                cancellationToken);
+
+        // The orchestrator treats any non-success page as a failed job, so a short wait is always
+        // better than a refusal: the failure is reported only when the slot is beyond the tolerance.
+        if (result.SlotRefused)
+        {
+            DateTimeOffset refusedUntil = result.RetryAt!.Value;
+
+            return (new ApiResponse<T>
+            {
+                IsSuccess = false,
+                ErrorMessage = $"Rate limit: slot not available until {refusedUntil:O}.",
+                StatusCode = (int)result.StatusCode,
+                RetryAt = refusedUntil,
+                Timestamp = _timeProvider.GetUtcNow(),
+                Data = createEmptyData(),
+            }, new OzonProductAttributesResponse());
+        }
+
+        if (result.Throttled)
+        {
+            DateTimeOffset retryAt = result.RetryAt!.Value;
+
+            return (new ApiResponse<T>
+            {
+                IsSuccess = false,
+                ErrorMessage = $"Rate limit exceeded. Retry after {retryAt:O}.",
+                StatusCode = (int)result.StatusCode,
+                RetryAt = retryAt,
+                Timestamp = _timeProvider.GetUtcNow(),
+                Data = createEmptyData(),
+            }, new OzonProductAttributesResponse());
+        }
+
+        if (!result.IsSuccess)
+        {
+            ChannelAuthorizationFailure? failure = OzonRejectionClassifier.Classify(
+                (int)result.StatusCode,
+                result.ErrorCode,
+                result.ErrorMessage);
+
+            if (failure is { } kind)
+            {
+                throw new ChannelAuthorizationException(
+                    kind,
+                    (int)result.StatusCode,
+                    result.ErrorMessage,
+                    OzonRejectionClassifier.BuildMessage(kind, result.ErrorMessage));
+            }
+
+            throw new HttpRequestException(
+                $"Ozon products API returned {(int)result.StatusCode}. {result.ErrorMessage}".TrimEnd(),
+                null,
+                result.StatusCode);
+        }
+
+        return (null, result.Body ?? new OzonProductAttributesResponse());
     }
 
     /// <summary>

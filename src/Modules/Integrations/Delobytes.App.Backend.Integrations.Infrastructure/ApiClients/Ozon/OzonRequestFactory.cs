@@ -75,11 +75,14 @@ internal static class OzonRequestFactory
         };
     }
 
-    public static OzonProductAttributesRequest BuildProductAttributesBody(int pageSize, string? cursorToken)
+    public static OzonProductAttributesRequest BuildProductAttributesBody(
+        int pageSize,
+        string? cursorToken,
+        string visibility = "VISIBLE")
     {
         return new OzonProductAttributesRequest
         {
-            Filter = new OzonProductAttributesFilter(),
+            Filter = new OzonProductAttributesFilter { Visibility = visibility },
             Limit = pageSize,
             LastId = string.IsNullOrEmpty(cursorToken) ? null : cursorToken,
         };

@@ -177,11 +177,13 @@ public class ProductsImportBatchAggregator
             return;
         }
 
-        // Ozon imports only VISIBLE cards, so sweeping the channel's full listing would deactivate
-        // links of cards that are merely hidden right now, even though a channel-side change must
-        // not change anything on our side. The job type carries that distinction; the connection
-        // here has no system channel template loaded, so its code is not readable.
-        if (jobRun.JobType != JobType.ProductsImport)
+        // Ozon walks its full catalogue as VISIBLE content plus ALL and ARCHIVED state passes, so a
+        // link absent from every pass after a successful run is gone from the channel. The job type
+        // carries the distinction; the connection here has no system channel template loaded, so
+        // its code is not readable.
+        bool supportsFullSetReconciliation = jobRun.JobType is JobType.ProductsImport or JobType.OzonProductsImport;
+
+        if (!supportsFullSetReconciliation)
         {
             return;
         }

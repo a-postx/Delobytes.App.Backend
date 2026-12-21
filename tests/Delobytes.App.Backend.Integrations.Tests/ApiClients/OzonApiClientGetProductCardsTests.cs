@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Delobytes.App.Backend.Contracts.Catalog;
 using Delobytes.App.Backend.Integrations.Application.DTOs;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Models;
@@ -69,6 +70,89 @@ public class OzonApiClientGetProductCardsTests
         body.RootElement.GetProperty("limit").GetInt32().Should().Be(500);
         body.RootElement.GetProperty("sort_dir").GetString().Should().Be("ASC");
         body.RootElement.TryGetProperty("last_id", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetProductStates_ArchivedScope_SendsArchivedVisibilityAndMapsArchived()
+    {
+        string? requestBody = null;
+
+        (OzonApiClient client, MockHttpMessageHandler mockHttp) = BuildClient(_connection);
+        mockHttp
+            .When(HttpMethod.Post, AttributesUrl)
+            .With(request =>
+            {
+                requestBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return true;
+            })
+            .Respond("application/json", Payload());
+
+        ApiResponse<ProductStatesData> response = await client.GetProductStatesAsync(
+            _connectionId, ProductStateScope.Archived, cursor: null, limit: 500, CancellationToken.None);
+
+        using JsonDocument body = JsonDocument.Parse(requestBody!);
+        body.RootElement.GetProperty("filter").GetProperty("visibility").GetString().Should().Be("ARCHIVED");
+
+        response.IsSuccess.Should().BeTrue();
+        ChannelProductState state = response.Data!.States.Should().ContainSingle().Subject;
+        state.ExternalProductId.Should().Be("1088660899");
+        state.Status.Should().Be(ChannelProductStatus.Archived);
+        state.ExternalStatus.Should().Be("ARCHIVED");
+    }
+
+    [Fact]
+    public async Task GetProductStates_AllScope_SendsAllVisibilityAndMapsActive()
+    {
+        string? requestBody = null;
+
+        (OzonApiClient client, MockHttpMessageHandler mockHttp) = BuildClient(_connection);
+        mockHttp
+            .When(HttpMethod.Post, AttributesUrl)
+            .With(request =>
+            {
+                requestBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return true;
+            })
+            .Respond("application/json", Payload());
+
+        ApiResponse<ProductStatesData> response = await client.GetProductStatesAsync(
+            _connectionId, ProductStateScope.All, cursor: null, limit: 100, CancellationToken.None);
+
+        using JsonDocument body = JsonDocument.Parse(requestBody!);
+        body.RootElement.GetProperty("filter").GetProperty("visibility").GetString().Should().Be("ALL");
+
+        response.IsSuccess.Should().BeTrue();
+        ChannelProductState state = response.Data!.States.Should().ContainSingle().Subject;
+        state.Status.Should().Be(ChannelProductStatus.Active);
+        state.ExternalStatus.Should().Be("ALL");
+    }
+
+    [Fact]
+    public async Task GetProductStates_FullPageWithLastId_AdvancesTheCursor()
+    {
+        string? requestBody = null;
+
+        (OzonApiClient client, MockHttpMessageHandler mockHttp) = BuildClient(_connection);
+        mockHttp
+            .When(HttpMethod.Post, AttributesUrl)
+            .With(request =>
+            {
+                requestBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return true;
+            })
+            .Respond("application/json", Payload(count: 100, lastId: "next-state-token"));
+
+        ApiResponse<ProductStatesData> response = await client.GetProductStatesAsync(
+            _connectionId,
+            ProductStateScope.Archived,
+            new ProductCardsCursor { Token = "current-state-token" },
+            100,
+            CancellationToken.None);
+
+        using JsonDocument body = JsonDocument.Parse(requestBody!);
+        body.RootElement.GetProperty("last_id").GetString().Should().Be("current-state-token");
+        response.Data!.NextCursor!.Token.Should().Be("next-state-token");
+        response.Data.States.Should().HaveCount(100);
     }
 
     [Fact]

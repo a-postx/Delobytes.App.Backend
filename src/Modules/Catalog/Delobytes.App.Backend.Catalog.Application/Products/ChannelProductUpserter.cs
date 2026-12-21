@@ -1,6 +1,6 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
-using Delobytes.App.Backend.Catalog.Domain.Enums;
+using Delobytes.App.Backend.Contracts.Catalog;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 
 namespace Delobytes.App.Backend.Catalog.Application.Products;

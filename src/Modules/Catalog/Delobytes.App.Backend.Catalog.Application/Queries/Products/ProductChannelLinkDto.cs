@@ -1,4 +1,4 @@
-using Delobytes.App.Backend.Catalog.Domain.Enums;
+using Delobytes.App.Backend.Contracts.Catalog;
 
 namespace Delobytes.App.Backend.Catalog.Application.Queries.Products;
 

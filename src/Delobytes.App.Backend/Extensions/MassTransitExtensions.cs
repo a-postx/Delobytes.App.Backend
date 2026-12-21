@@ -121,6 +121,15 @@ internal static class MassTransitExtensions
             e.UseConcurrencyLimit(1);
         });
 
+        // State batches touch the same ChannelProduct rows as the content batches; processing them
+        // on their own endpoint keeps the card payload import queue free of state traffic.
+        cfg.ReceiveEndpoint("catalog-product-states", e =>
+        {
+            e.ConfigureConsumer<ChannelProductStateConsumer>(ctx);
+
+            e.UseMessageRetry(r => r.Exponential(5, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(5)));
+        });
+
         // Configure products import orchestration endpoint
         cfg.ReceiveEndpoint("integrations-products-import", e =>
         {

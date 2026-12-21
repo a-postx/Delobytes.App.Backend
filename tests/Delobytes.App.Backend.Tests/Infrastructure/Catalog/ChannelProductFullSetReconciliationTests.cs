@@ -45,7 +45,12 @@ public class ChannelProductFullSetReconciliationTests
         await CreateChannelAsync(context, _channelId);
 
         // Seen by an earlier run, absent from this one.
-        await SeedLinkAsync(context, _channelId, "999", runStartedAt.AddDays(-1));
+        await SeedLinkAsync(
+            context,
+            _channelId,
+            "999",
+            runStartedAt.AddDays(-1),
+            status: Delobytes.App.Backend.Contracts.Catalog.ChannelProductStatus.Archived);
 
         // Seen by this run: stamped at or after its start.
         Guid liveLinkId = await SeedLinkAsync(context, _channelId, "111", runStartedAt.AddSeconds(5));
@@ -61,6 +66,11 @@ public class ChannelProductFullSetReconciliationTests
             "this card was imported by the run, so its link is live");
         (await IsLinkActiveAsync(context, _channelId, "999")).Should().BeFalse(
             "the card was absent from the listing the run walked");
+
+        ChannelProduct? abandoned = await context.ChannelProducts
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(cp => cp.ChannelId == _channelId && cp.ExternalProductId == "999");
+        abandoned!.Status.Should().Be(Delobytes.App.Backend.Contracts.Catalog.ChannelProductStatus.Unknown);
     }
 
     [Fact]
@@ -231,7 +241,8 @@ public class ChannelProductFullSetReconciliationTests
         Guid channelId,
         string externalProductId,
         DateTimeOffset? lastSyncedAt,
-        bool isActive = true)
+        bool isActive = true,
+        Delobytes.App.Backend.Contracts.Catalog.ChannelProductStatus status = Delobytes.App.Backend.Contracts.Catalog.ChannelProductStatus.Unknown)
     {
         Product product = new Product
         {
@@ -252,6 +263,7 @@ public class ChannelProductFullSetReconciliationTests
             ExternalProductId = externalProductId,
             ExternalSku = product.Sku,
             IsActive = isActive,
+            Status = status,
             LastSyncedAt = lastSyncedAt,
             CreatedAt = DateTimeOffset.UtcNow.AddDays(-10),
         };

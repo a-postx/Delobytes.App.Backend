@@ -24,6 +24,18 @@ public interface IChannelProductRepository
     public Task SaveChangesAsync(CancellationToken cancellationToken);
 
     /// <summary>
+    /// Loads the tracked links of one channel by their external identifiers. Used by the state pass
+    /// to update existing links only; unknown identifiers are absent.
+    /// </summary>
+    /// <param name="channelId">Channel identifier.</param>
+    /// <param name="externalProductIds">External product identifiers to load.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    public Task<IReadOnlyDictionary<string, ChannelProduct>> GetByExternalIdsAsync(
+        Guid channelId,
+        IReadOnlyCollection<string> externalProductIds,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Resolves the catalogue product of a marketplace item by the natural key
     /// <c>(ChannelId, ExternalProductId)</c>. Not filtered by <c>IsActive</c>: an archived card still
     /// owns historical order lines, and refusing to resolve it would lose their cost.
