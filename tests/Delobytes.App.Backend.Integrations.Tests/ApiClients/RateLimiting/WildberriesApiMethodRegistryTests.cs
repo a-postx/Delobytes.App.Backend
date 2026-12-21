@@ -17,11 +17,12 @@ public class WildberriesApiMethodRegistryTests
         {
             WildberriesApiMethodRegistry.SupplierOrders,
             WildberriesApiMethodRegistry.ContentCardsList,
+            WildberriesApiMethodRegistry.ContentCardsTrash,
             WildberriesApiMethodRegistry.SellerInfo,
             WildberriesApiMethodRegistry.FinanceSalesReportsDetailed
         });
 
-        WildberriesApiMethodRegistry.All.Should().HaveCount(4);
+        WildberriesApiMethodRegistry.All.Should().HaveCount(5);
     }
 
     [Fact]
@@ -29,6 +30,7 @@ public class WildberriesApiMethodRegistryTests
     {
         WildberriesApiMethodRegistry.IsKnown(WildberriesApiMethodRegistry.SupplierOrders).Should().BeTrue();
         WildberriesApiMethodRegistry.IsKnown(WildberriesApiMethodRegistry.ContentCardsList).Should().BeTrue();
+        WildberriesApiMethodRegistry.IsKnown(WildberriesApiMethodRegistry.ContentCardsTrash).Should().BeTrue();
         WildberriesApiMethodRegistry.IsKnown(WildberriesApiMethodRegistry.SellerInfo).Should().BeTrue();
         WildberriesApiMethodRegistry.IsKnown(WildberriesApiMethodRegistry.FinanceSalesReportsDetailed).Should().BeTrue();
     }

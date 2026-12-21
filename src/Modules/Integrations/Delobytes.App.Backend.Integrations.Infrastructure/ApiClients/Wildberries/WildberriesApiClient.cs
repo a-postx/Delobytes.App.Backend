@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Delobytes.App.Backend.Contracts.Catalog;
 using Delobytes.App.Backend.Integrations.Application.DTOs;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Models;
@@ -25,7 +26,7 @@ namespace Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Wildberri
 /// <see cref="WildberriesRequestPipeline"/>'s. Turning a response into snapshots belongs to
 /// <see cref="WildberriesOrderMapper"/> and <see cref="WildberriesCardMapper"/>.
 /// </summary>
-public class WildberriesApiClient : IChannelApiClient, IProductsSource, IOrdersSource, IChannelApiClientTemplateBinder, IFinanceEntriesSource
+public class WildberriesApiClient : IChannelApiClient, IProductsSource, IProductStateSource, IOrdersSource, IChannelApiClientTemplateBinder, IFinanceEntriesSource
 {
     private const int DeserializationMaxAttempts = 3;
 
@@ -216,6 +217,100 @@ public class WildberriesApiClient : IChannelApiClient, IProductsSource, IOrdersS
             NextCursor = response.Data?.NextCursor,
             TotalCount = response.Data?.TotalCount ?? 0
         };
+    }
+
+    /// <inheritdoc/>
+    public IReadOnlyList<ProductStateScope> StateScopes { get; } = new[]
+    {
+        ProductStateScope.Trashed,
+    };
+
+    /// <inheritdoc/>
+    public async Task<ApiResponse<ProductStatesData>> GetProductStatesAsync(
+        Guid connectionId,
+        ProductStateScope scope,
+        ProductCardsCursor? cursor,
+        int limit,
+        CancellationToken ct)
+    {
+        if (scope != ProductStateScope.Trashed)
+        {
+            throw new ArgumentOutOfRangeException(nameof(scope), scope, "Wildberries exposes only the trash state scope.");
+        }
+
+        Guid templateId = RequireTemplateId();
+
+        if (limit < 1 || limit > 100)
+        {
+            throw new ArgumentOutOfRangeException(nameof(limit), "Limit must be between 1 and 100.");
+        }
+
+        string baseUrl = await _endpointResolver.GetEndpointUrlAsync(
+            templateId,
+            ChannelEndpointType.Content,
+            ct);
+
+        string requestJson = BuildTrashRequestJson(cursor, limit);
+
+        Connection connection = await _connectionResolver.ResolveByIdAsync(connectionId, ct);
+
+        RateLimitScope stateScope = new RateLimitScope(
+            ChannelCode,
+            connection.ApiKey,
+            WildberriesApiMethodRegistry.ContentCardsTrash);
+
+        TimeSpan tolerance = TimeSpan.FromSeconds(Math.Max(0, _options.MaxInProcessWaitSeconds));
+
+        WildberriesRequest request = new WildberriesRequest(
+            $"{baseUrl}/content/v2/get/cards/trash",
+            HttpMethod.Post,
+            stateScope,
+            requestJson,
+            tolerance,
+            connectionId,
+            AuthorizationHeader: null);
+
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                WildberriesSendResult<WildberriesGetCardsTrashResponse> result =
+                    await _pipeline.SendAsync<WildberriesGetCardsTrashResponse>(request, ct);
+
+                return ToStatesResponse(result, limit);
+            }
+            catch (JsonException ex) when (attempt < DeserializationMaxAttempts)
+            {
+                TimeSpan delay = DeserializationRetryDelay * attempt;
+
+                _logger.LogWarning(
+                    ex,
+                    "Failed to parse Wildberries trash API response (attempt {Attempt} of {MaxAttempts}). Retrying in {DelayMs} ms.",
+                    attempt,
+                    DeserializationMaxAttempts,
+                    delay.TotalMilliseconds);
+
+                await Task.Delay(delay, ct);
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogError(ex, "HTTP request failed when retrieving Wildberries trashed product cards.");
+
+                return CreateStatesFailure(null, $"Network error: {ex.Message}");
+            }
+            catch (TaskCanceledException ex)
+            {
+                _logger.LogWarning(ex, "Request timeout when retrieving Wildberries trashed product cards.");
+
+                return CreateStatesFailure(null, "Request timeout.");
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogError(ex, "Failed to parse Wildberries trash API response.");
+
+                return CreateStatesFailure(null, "Invalid JSON response from API.");
+            }
+        }
     }
 
     /// <inheritdoc/>
@@ -534,6 +629,159 @@ public class WildberriesApiClient : IChannelApiClient, IProductsSource, IOrdersS
         {
             DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
         });
+    }
+
+    private static string BuildTrashRequestJson(ProductCardsCursor? cursor, int limit)
+    {
+        WildberriesGetCardsTrashRequest requestBody = new WildberriesGetCardsTrashRequest
+        {
+            Settings = new WildberriesTrashCardSettings
+            {
+                Sort = new WildberriesTrashSort { Ascending = true },
+                Cursor = new WildberriesTrashCursorRequest
+                {
+                    Limit = limit,
+                    TrashedAt = cursor?.UpdatedAt,
+                    NmId = cursor != null ? cursor.ProductId : null,
+                },
+            },
+        };
+
+        return JsonSerializer.Serialize(requestBody, new JsonSerializerOptions
+        {
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        });
+    }
+
+    private ApiResponse<ProductStatesData> ToStatesResponse(
+        WildberriesSendResult<WildberriesGetCardsTrashResponse> result,
+        int limit)
+    {
+        if (result.SlotRefused)
+        {
+            return CreateDeferredStatesResponse(result.RetryAt!.Value);
+        }
+
+        if (result.Throttled)
+        {
+            LogCardsThrottled(result.Signal, result.RetryAt!.Value);
+
+            return CreateStatesFailure(
+                (int)result.StatusCode,
+                $"Rate limit exceeded. Retry after {result.RetryAt:O}.",
+                result.RetryAt);
+        }
+
+        if (!result.IsSuccess)
+        {
+            if (result.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            {
+                _logger.LogWarning(
+                    "Wildberries trash API returned {StatusCode}. Authentication failed. Response: {Response}",
+                    (int)result.StatusCode,
+                    result.ErrorBody);
+
+                return CreateStatesFailure(
+                    (int)result.StatusCode,
+                    $"Authentication failed: {result.StatusCode}");
+            }
+
+            _logger.LogWarning(
+                "Wildberries trash API returned {StatusCode}. Response: {Response}",
+                (int)result.StatusCode,
+                result.ErrorBody);
+
+            return CreateStatesFailure(
+                (int)result.StatusCode,
+                $"API error: {result.StatusCode}");
+        }
+
+        if (result.Body == null)
+        {
+            _logger.LogWarning("Wildberries trash API returned null response body.");
+
+            return CreateStatesFailure(null, "Empty response from API.");
+        }
+
+        List<ChannelProductState> states = new List<ChannelProductState>();
+        List<WildberriesTrashCardDto> cards = result.Body.Cards ?? new List<WildberriesTrashCardDto>();
+
+        foreach (WildberriesTrashCardDto card in cards)
+        {
+            if (card.NmId == 0)
+            {
+                continue;
+            }
+
+            states.Add(new ChannelProductState
+            {
+                ExternalProductId = card.NmId.ToString(CultureInfo.InvariantCulture),
+                Status = ChannelProductStatus.Trashed,
+                ExternalStatus = "trash",
+            });
+        }
+
+        ProductCardsCursor? nextCursor = null;
+        WildberriesTrashCursorResponse? cursor = result.Body.Cursor;
+
+        if (cards.Count >= limit
+            && cursor != null
+            && !string.IsNullOrWhiteSpace(cursor.TrashedAt)
+            && cursor.NmId.HasValue)
+        {
+            nextCursor = new ProductCardsCursor
+            {
+                UpdatedAt = cursor.TrashedAt,
+                ProductId = cursor.NmId.Value,
+            };
+        }
+
+        _logger.LogInformation(
+            "Retrieved {Count} trashed Wildberries cards. Total: {Total}, HasNextPage: {HasNext}",
+            states.Count,
+            cursor?.Total ?? cards.Count,
+            nextCursor != null);
+
+        return new ApiResponse<ProductStatesData>
+        {
+            IsSuccess = true,
+            StatusCode = (int)result.StatusCode,
+            Timestamp = _timeProvider.GetUtcNow(),
+            Data = new ProductStatesData
+            {
+                States = states,
+                NextCursor = nextCursor,
+                TotalCount = cursor?.Total ?? cards.Count,
+            },
+        };
+    }
+
+    private ApiResponse<ProductStatesData> CreateStatesFailure(
+        int? statusCode, string message, DateTimeOffset? retryAt = null)
+    {
+        return new ApiResponse<ProductStatesData>
+        {
+            IsSuccess = false,
+            ErrorMessage = message,
+            StatusCode = statusCode,
+            RetryAt = retryAt,
+            Timestamp = _timeProvider.GetUtcNow(),
+            Data = new ProductStatesData(),
+        };
+    }
+
+    private ApiResponse<ProductStatesData> CreateDeferredStatesResponse(DateTimeOffset nextAllowedAt)
+    {
+        _logger.LogInformation(
+            "Wildberries trash request was not issued: the rate limiter has not released the " +
+            "next slot for method {Method} until {NextAllowed:O}.",
+            WildberriesApiMethodRegistry.ContentCardsTrash,
+            nextAllowedAt);
+
+        return CreateStatesFailure(
+            429,
+            $"Rate limit: slot not available until {nextAllowedAt:O}.",
+            nextAllowedAt);
     }
 
     private static string BuildOrdersUrl(

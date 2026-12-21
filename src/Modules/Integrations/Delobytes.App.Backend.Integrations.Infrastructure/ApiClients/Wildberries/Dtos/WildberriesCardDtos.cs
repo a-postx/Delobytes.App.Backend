@@ -104,6 +104,92 @@ internal sealed class WildberriesCursorResponse
 }
 
 /// <summary>
+/// Request model for Wildberries POST /content/v2/get/cards/trash endpoint.
+/// </summary>
+internal sealed class WildberriesGetCardsTrashRequest
+{
+    [JsonPropertyName("settings")]
+    public WildberriesTrashCardSettings Settings { get; set; } = default!;
+}
+
+/// <summary>
+/// Settings for retrieving trashed product cards, including cursor for pagination.
+/// </summary>
+internal sealed class WildberriesTrashCardSettings
+{
+    [JsonPropertyName("sort")]
+    public WildberriesTrashSort Sort { get; set; } = new();
+
+    [JsonPropertyName("cursor")]
+    public WildberriesTrashCursorRequest Cursor { get; set; } = default!;
+}
+
+/// <summary>
+/// Sort order of the trash listing: ascending by trashedAt.
+/// </summary>
+internal sealed class WildberriesTrashSort
+{
+    [JsonPropertyName("ascending")]
+    public bool Ascending { get; set; } = true;
+}
+
+/// <summary>
+/// Cursor parameters for paginated trash retrieval.
+/// </summary>
+internal sealed class WildberriesTrashCursorRequest
+{
+    [JsonPropertyName("limit")]
+    public int Limit { get; set; }
+
+    [JsonPropertyName("trashedAt")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TrashedAt { get; set; }
+
+    [JsonPropertyName("nmID")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? NmId { get; set; }
+}
+
+/// <summary>
+/// Response model from Wildberries POST /content/v2/get/cards/trash endpoint.
+/// </summary>
+internal sealed class WildberriesGetCardsTrashResponse
+{
+    [JsonPropertyName("cards")]
+    public List<WildberriesTrashCardDto> Cards { get; set; } = new();
+
+    [JsonPropertyName("cursor")]
+    public WildberriesTrashCursorResponse? Cursor { get; set; }
+}
+
+/// <summary>
+/// Cursor metadata returned in the response of the trash endpoint.
+/// </summary>
+internal sealed class WildberriesTrashCursorResponse
+{
+    [JsonPropertyName("trashedAt")]
+    public string? TrashedAt { get; set; }
+
+    [JsonPropertyName("nmID")]
+    public long? NmId { get; set; }
+
+    [JsonPropertyName("total")]
+    public int Total { get; set; }
+}
+
+/// <summary>
+/// A trashed card as the trash endpoint reports it: only the identity is needed for the state pass.
+/// </summary>
+internal sealed class WildberriesTrashCardDto
+{
+    [JsonPropertyName("nmID")]
+    public long NmId { get; set; }
+
+    [JsonPropertyName("vendorCode")]
+    public string? VendorCode { get; set; }
+}
+
+/// <summary>
 /// Product card data transfer object from Wildberries API.
 /// Internal representation that will be mapped to ChannelProductCard.
 /// </summary>

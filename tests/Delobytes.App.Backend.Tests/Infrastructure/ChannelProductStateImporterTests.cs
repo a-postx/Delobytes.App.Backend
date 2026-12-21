@@ -106,6 +106,71 @@ public class ChannelProductStateImporterTests
     }
 
     [Fact]
+    public async Task ImportAsync_TrashedState_ReactivatesLinkDeactivatedByEarlierReconciliation()
+    {
+        string databaseName = Guid.NewGuid().ToString();
+        using CatalogDbContext context = BuildContext(databaseName);
+        await CreateChannelAsync(context);
+
+        Product product = new Product
+        {
+            Id = Guid.NewGuid(),
+            Code = "P-2",
+            Sku = "SKU-2",
+            Name = "Catalogue name",
+            CreatedAt = DateTimeOffset.UtcNow.AddDays(-1),
+        };
+
+        ChannelProduct link = new ChannelProduct
+        {
+            Id = Guid.NewGuid(),
+            ProductId = product.Id,
+            ChannelId = _channelId,
+            ExternalProductId = "654321",
+            IsActive = false,
+            Status = ChannelProductStatus.Unknown,
+            LastSyncedAt = DateTimeOffset.UtcNow.AddDays(-3),
+            CreatedAt = DateTimeOffset.UtcNow.AddDays(-3),
+        };
+
+        product.ChannelProducts.Add(link);
+        await context.Products.AddAsync(product);
+        await context.SaveChangesAsync();
+
+        List<ProductBatchImportCompletedEvent> published = new List<ProductBatchImportCompletedEvent>();
+        ChannelProductStateImporter importer = BuildImporter(context, published);
+
+        await importer.ImportAsync(
+            new ProductStateBatchRequestedEvent
+            {
+                JobRunId = _jobRunId,
+                ChannelId = _channelId,
+                States = new List<ChannelProductState>
+                {
+                    new ChannelProductState
+                    {
+                        ExternalProductId = "654321",
+                        Status = ChannelProductStatus.Trashed,
+                        ExternalStatus = "trash",
+                    },
+                },
+            },
+            CancellationToken.None);
+
+        ChannelProduct stored = await context.ChannelProducts
+            .IgnoreQueryFilters()
+            .SingleAsync(cp => cp.Id == link.Id);
+
+        stored.IsActive.Should().BeTrue("a trashed card still exists in the channel");
+        stored.Status.Should().Be(ChannelProductStatus.Trashed);
+        stored.ExternalStatus.Should().Be("trash");
+        stored.LastSyncedAt.Should().BeAfter(DateTimeOffset.UtcNow.AddMinutes(-1));
+
+        ProductBatchImportCompletedEvent completed = published.Should().ContainSingle().Subject;
+        completed.RecordsUpdated.Should().Be(1);
+    }
+
+    [Fact]
     public async Task ImportAsync_UnknownCard_IsSkippedAndCreatesNothing()
     {
         string databaseName = Guid.NewGuid().ToString();

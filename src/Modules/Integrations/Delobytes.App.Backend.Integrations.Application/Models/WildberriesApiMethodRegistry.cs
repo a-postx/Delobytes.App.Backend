@@ -18,6 +18,11 @@ public static class WildberriesApiMethodRegistry
     public const string ContentCardsList = "content/cards/list";
 
     /// <summary>
+    /// <c>POST /content/v2/get/cards/trash</c> — paginated trashed cards used by the state pass.
+    /// </summary>
+    public const string ContentCardsTrash = "content/cards/trash";
+
+    /// <summary>
     /// <c>GET /api/v1/seller-info</c> — seller account details used during connection validation.
     /// </summary>
     public const string SellerInfo = "seller-info";
@@ -32,6 +37,7 @@ public static class WildberriesApiMethodRegistry
     {
         SupplierOrders,
         ContentCardsList,
+        ContentCardsTrash,
         SellerInfo,
         FinanceSalesReportsDetailed,
     };
