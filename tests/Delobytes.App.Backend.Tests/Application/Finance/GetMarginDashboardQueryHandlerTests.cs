@@ -154,17 +154,13 @@ public class GetMarginDashboardQueryHandlerTests
             CancellationToken.None);
 
         response.Series.Horizon.Should().Be(MarginHorizon.Month);
-        response.Series.From.Should().Be(new DateOnly(2025, 9, 1));
+        response.Series.From.Should().Be(new DateOnly(2026, 8, 1));
         response.Series.To.Should().Be(new DateOnly(2026, 8, 31));
-        response.Series.Points.Should().HaveCount(12);
+        response.Series.Points.Should().ContainSingle();
 
-        PnlMarginDashboardPointView first = response.Series.Points[0];
-        first.PeriodStart.Should().Be(new DateOnly(2025, 9, 1));
-        first.IsPartial.Should().BeFalse();
-        first.Margin.Should().BeNull();
-
-        PnlMarginDashboardPointView last = response.Series.Points[11];
+        PnlMarginDashboardPointView last = response.Series.Points[0];
         last.PeriodStart.Should().Be(new DateOnly(2026, 8, 1));
+        last.PeriodEnd.Should().Be(new DateOnly(2026, 8, 31));
         last.IsPartial.Should().BeTrue();
         last.Margin.Should().Be(600m);
         last.CoveragePercent.Should().Be(100m);
@@ -175,18 +171,16 @@ public class GetMarginDashboardQueryHandlerTests
         PnlMarginDashboardChannelPointView channelB = last.Channels
             .Should().ContainSingle(item => item.ChannelId == ChannelB).Subject;
         channelB.Margin.Should().Be(200m);
-
-        first.Channels.Should().OnlyContain(item => item.Margin == null);
     }
 
     [Theory]
-    [InlineData(MarginHorizon.Month, 12, "2025-09-01")]
-    [InlineData(MarginHorizon.Week, 12, "2026-06-15")]
-    [InlineData(MarginHorizon.Day, 30, "2026-08-02")]
-    public async Task GetDashboard_SeriesWindow_FollowsTheHorizon(
+    [InlineData(MarginHorizon.Month, 1, "2026-08-01")]
+    [InlineData(MarginHorizon.Week, 6, "2026-08-31")]
+    [InlineData(MarginHorizon.Day, 31, "2026-08-31")]
+    public async Task GetDashboard_Series_CoversTheSelectedPeriodAtTheHorizon(
         MarginHorizon horizon,
         int expectedPoints,
-        string expectedFrom)
+        string expectedLastStart)
     {
         PnlReadStoreFake store = new(new List<PnlLineRow>()) { AppliesPeriodFilter = true };
 
@@ -199,16 +193,51 @@ public class GetMarginDashboardQueryHandlerTests
             },
             CancellationToken.None);
 
-        response.Series.From.Should().Be(DateOnly.Parse(expectedFrom));
+        response.Series.From.Should().Be(new DateOnly(2026, 8, 1));
         response.Series.To.Should().Be(new DateOnly(2026, 8, 31));
         response.Series.Points.Should().HaveCount(expectedPoints);
-        response.Series.Points[0].PeriodStart.Should().Be(DateOnly.Parse(expectedFrom));
+        response.Series.Points[^1].PeriodStart.Should().Be(DateOnly.Parse(expectedLastStart));
+        response.Series.Points[^1].IsPartial.Should().BeTrue();
+    }
 
-        // The period ends on the tenant's today: its bucket is still in progress.
-        if (horizon == MarginHorizon.Day)
-        {
-            response.Series.Points[^1].IsPartial.Should().BeTrue();
-        }
+    [Fact]
+    public async Task GetDashboard_Series_FollowsThePeriodRange()
+    {
+        PnlReadStoreFake store = new(new List<PnlLineRow>()) { AppliesPeriodFilter = true };
+
+        PnlMarginDashboardResponse day = await BuildHandler(store).Handle(
+            new GetMarginDashboardQuery
+            {
+                Filter = new PnlQueryFilter
+                {
+                    From = new DateOnly(2026, 8, 10),
+                    To = new DateOnly(2026, 8, 12),
+                },
+                Horizon = MarginHorizon.Day,
+                AsOf = new DateOnly(2026, 8, 31),
+            },
+            CancellationToken.None);
+
+        day.Series.From.Should().Be(new DateOnly(2026, 8, 10));
+        day.Series.To.Should().Be(new DateOnly(2026, 8, 12));
+        day.Series.Points.Should().HaveCount(3);
+
+        PnlMarginDashboardResponse month = await BuildHandler(store).Handle(
+            new GetMarginDashboardQuery
+            {
+                Filter = new PnlQueryFilter
+                {
+                    From = new DateOnly(2026, 6, 1),
+                    To = new DateOnly(2026, 8, 31),
+                },
+                Horizon = MarginHorizon.Month,
+                AsOf = new DateOnly(2026, 8, 31),
+            },
+            CancellationToken.None);
+
+        month.Series.Points.Should().HaveCount(3);
+        month.Series.Points[0].PeriodStart.Should().Be(new DateOnly(2026, 6, 1));
+        month.Series.Points[^1].PeriodStart.Should().Be(new DateOnly(2026, 8, 1));
     }
 
     [Fact]
@@ -246,7 +275,7 @@ public class GetMarginDashboardQueryHandlerTests
         response.Margin.CoveragePercent.Should().BeNull();
         response.Margin.Structure.RevenueAmount.Should().Be(0m);
         response.Channels.Should().BeEmpty();
-        response.Series.Points.Should().HaveCount(12);
+        response.Series.Points.Should().ContainSingle();
         response.Series.Points.Should().OnlyContain(point => point.Margin == null && !point.IsComplete);
     }
 

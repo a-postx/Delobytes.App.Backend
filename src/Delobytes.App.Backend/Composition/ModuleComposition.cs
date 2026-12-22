@@ -1,6 +1,5 @@
 using Delobytes.App.Backend.Application.Behaviours;
 using Delobytes.App.Backend.Contracts.Modules;
-using Microsoft.AspNetCore.Mvc;
 using Serilog;
 
 namespace Delobytes.App.Backend.Composition;

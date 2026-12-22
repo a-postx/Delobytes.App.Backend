@@ -10,13 +10,13 @@ namespace Delobytes.App.Backend.Finance.Application.Queries;
 /// <summary>Bucket size of the margin dynamics series of the dashboard.</summary>
 public enum MarginHorizon
 {
-    /// <summary>Twelve monthly buckets ending with the month of the period end.</summary>
+    /// <summary>Monthly buckets of the selected period.</summary>
     Month = 0,
 
-    /// <summary>Twelve weekly buckets ending with the week of the period end.</summary>
+    /// <summary>Weekly buckets of the selected period.</summary>
     Week = 1,
 
-    /// <summary>Thirty daily buckets ending with the period end.</summary>
+    /// <summary>Daily buckets of the selected period.</summary>
     Day = 2,
 }
 
@@ -184,18 +184,15 @@ public sealed class GetMarginDashboardQuery : IRequest<PnlMarginDashboardRespons
 
 /// <summary>
 /// Handles <see cref="GetMarginDashboardQuery"/>. The period is folded once along the totals and
-/// channel axes, the comparison range is a fold of its own, and the dynamics series is folded at
-/// the requested horizon; everything the dashboard prints is computed here so the page only
-/// formats the figures.
+/// channel axes, the comparison range is a fold of its own, and the dynamics series is folded over
+/// the selected period at the requested bucket size; everything the dashboard prints is computed
+/// here so the page only formats the figures.
 /// </summary>
 public sealed class GetMarginDashboardQueryHandler : IRequestHandler<GetMarginDashboardQuery, PnlMarginDashboardResponse>
 {
     // Below this share of the revenue a margin comparison pairs populations that differ too much
     // to be read as a change of the same figure.
     private const decimal MarginCoverageWarnPercent = 90m;
-    private const int MonthPeriods = 12;
-    private const int WeekPeriods = 12;
-    private const int DayPeriods = 30;
 
     private readonly IPnlReadStore _store;
     private readonly ITenantSettingsProvider _settingsProvider;
@@ -312,8 +309,14 @@ public sealed class GetMarginDashboardQueryHandler : IRequestHandler<GetMarginDa
         List<PnlSummaryRowView> periodChannels,
         CancellationToken cancellationToken)
     {
-        DateOnly anchor = periodFilter.To ?? periodFilter.From ?? default;
-        (DateOnly seriesFrom, PnlPeriodGranularity granularity) = SeriesWindow(anchor, request.Horizon);
+        DateOnly seriesFrom = periodFilter.From ?? periodFilter.To ?? default;
+        DateOnly seriesTo = periodFilter.To ?? periodFilter.From ?? default;
+        PnlPeriodGranularity granularity = request.Horizon switch
+        {
+            MarginHorizon.Week => PnlPeriodGranularity.Week,
+            MarginHorizon.Day => PnlPeriodGranularity.Day,
+            _ => PnlPeriodGranularity.Month,
+        };
 
         PnlLineFilter seriesFilter = new()
         {
@@ -322,7 +325,7 @@ public sealed class GetMarginDashboardQueryHandler : IRequestHandler<GetMarginDa
             ProductIds = periodFilter.ProductIds,
             ChannelProductId = periodFilter.ChannelProductId,
             From = seriesFrom,
-            To = anchor,
+            To = seriesTo,
             CompletenessStates = periodFilter.CompletenessStates,
         };
 
@@ -343,7 +346,7 @@ public sealed class GetMarginDashboardQueryHandler : IRequestHandler<GetMarginDa
             PnlSummaryGroupBy.None,
             granularity,
             seriesFrom,
-            anchor);
+            seriesTo);
 
         List<PnlSummaryRowView> channelRows = PnlSummaryProjector.BuildRows(
             seriesSet.Groups.TryGetValue(PnlSummaryGroupBy.Channel, out List<PnlSummaryGroup>? channelGroups)
@@ -352,7 +355,7 @@ public sealed class GetMarginDashboardQueryHandler : IRequestHandler<GetMarginDa
             PnlSummaryGroupBy.Channel,
             granularity,
             seriesFrom,
-            anchor);
+            seriesTo);
 
         Dictionary<(Guid ChannelId, DateOnly PeriodStart), decimal?> channelMargins = new();
 
@@ -398,7 +401,7 @@ public sealed class GetMarginDashboardQueryHandler : IRequestHandler<GetMarginDa
         {
             Horizon = request.Horizon,
             From = seriesFrom,
-            To = anchor,
+            To = seriesTo,
             Points = points,
         };
     }
@@ -489,22 +492,6 @@ public sealed class GetMarginDashboardQueryHandler : IRequestHandler<GetMarginDa
                 SharePercent = MarginShare(row.Margin, totalMargin),
             })
             .ToList();
-    }
-
-    private static (DateOnly From, PnlPeriodGranularity Granularity) SeriesWindow(
-        DateOnly anchor,
-        MarginHorizon horizon)
-    {
-        return horizon switch
-        {
-            MarginHorizon.Week => (
-                PnlPeriodBuckets.StartOf(anchor, PnlPeriodGranularity.Week).AddDays(-7 * (WeekPeriods - 1)),
-                PnlPeriodGranularity.Week),
-            MarginHorizon.Day => (anchor.AddDays(-(DayPeriods - 1)), PnlPeriodGranularity.Day),
-            _ => (
-                new DateOnly(anchor.Year, anchor.Month, 1).AddMonths(-(MonthPeriods - 1)),
-                PnlPeriodGranularity.Month),
-        };
     }
 
     private static bool IsUnfinished(DateOnly periodStart, DateOnly periodEnd, DateOnly? asOf)

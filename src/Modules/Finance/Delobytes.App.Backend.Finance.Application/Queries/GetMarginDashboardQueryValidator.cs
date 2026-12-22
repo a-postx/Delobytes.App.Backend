@@ -4,8 +4,8 @@ namespace Delobytes.App.Backend.Finance.Application.Queries;
 
 /// <summary>
 /// Validates the parts of the margin dashboard request that do not depend on the stored data: the
-/// presence and order of both ranges and the pairing of the comparison bounds. The series window is
-/// derived from the period end, so no separate series bounds are accepted.
+/// presence and order of both ranges and the pairing of the comparison bounds. The series covers
+/// the selected period at the requested bucket size, so no separate series bounds are accepted.
 /// </summary>
 public class GetMarginDashboardQueryValidator : AbstractValidator<GetMarginDashboardQuery>
 {

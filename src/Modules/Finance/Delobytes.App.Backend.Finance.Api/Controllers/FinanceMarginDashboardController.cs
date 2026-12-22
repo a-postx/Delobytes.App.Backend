@@ -31,8 +31,8 @@ public class FinanceMarginDashboardController : ControllerBase
     /// <summary>
     /// Returns the whole margin dashboard of a period in one response: the margin with its
     /// comparison, coverage, tax layer and revenue structure, the channels with their coverage and
-    /// margin share, and the dynamics series split by channel. The series ends on <c>to</c> and
-    /// spans the requested horizon backwards from it.
+    /// margin share, and the dynamics series split by channel. The series covers <c>from</c>..<c>to</c>
+    /// at the bucket size given by the horizon.
     /// </summary>
     [HttpGet]
     [ProducesResponseType(typeof(PnlMarginDashboardResponse), StatusCodes.Status200OK)]
