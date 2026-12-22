@@ -9,21 +9,21 @@ namespace Delobytes.App.Backend.Notifications.Api;
 /// <summary>
 /// Registers the Notifications module with the host.
 /// </summary>
-public sealed class NotificationsModule : IModule
+public sealed class NotificationsModule : ModuleBase
 {
     /// <inheritdoc/>
-    public string Name => "Notifications";
+    public override string Name => "Notifications";
 
     /// <inheritdoc/>
-    public Assembly HandlerAssembly => typeof(EmailMessageProcessor).Assembly;
+    public override Assembly HandlerAssembly => typeof(EmailMessageProcessor).Assembly;
 
     /// <inheritdoc/>
-    public void AddApi(IServiceCollection services)
+    public override void AddApi(IServiceCollection services)
     {
     }
 
     /// <inheritdoc/>
-    public void AddInfrastructure(IServiceCollection services, ModuleContext context)
+    public override void AddInfrastructure(IServiceCollection services, ModuleContext context)
     {
         services.AddNotificationsInfrastructure(
             context.Configuration,

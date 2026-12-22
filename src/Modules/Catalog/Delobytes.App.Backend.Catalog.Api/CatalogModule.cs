@@ -9,18 +9,18 @@ namespace Delobytes.App.Backend.Catalog.Api;
 /// <summary>
 /// Registers the Catalog module with the host.
 /// </summary>
-public sealed class CatalogModule : IModule
+public sealed class CatalogModule : ModuleBase
 {
     /// <inheritdoc/>
-    public string Name => "Catalog";
+    public override string Name => "Catalog";
 
     /// <inheritdoc/>
-    public Assembly HandlerAssembly => typeof(UpdateProductCommand).Assembly;
+    public override Assembly HandlerAssembly => typeof(UpdateProductCommand).Assembly;
 
     /// <inheritdoc/>
-    public void AddApi(IServiceCollection services) => services.AddCatalogApi();
+    public override void AddApi(IServiceCollection services) => services.AddCatalogApi();
 
     /// <inheritdoc/>
-    public void AddInfrastructure(IServiceCollection services, ModuleContext context) =>
+    public override void AddInfrastructure(IServiceCollection services, ModuleContext context) =>
         services.AddCatalogInfrastructure(context.Secrets.ConnectionString, context.Configuration);
 }

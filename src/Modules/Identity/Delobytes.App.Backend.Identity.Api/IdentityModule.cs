@@ -9,19 +9,19 @@ namespace Delobytes.App.Backend.Identity.Api;
 /// <summary>
 /// Registers the Identity module with the host.
 /// </summary>
-public sealed class IdentityModule : IModule
+public sealed class IdentityModule : ModuleBase
 {
     /// <inheritdoc/>
-    public string Name => "Identity";
+    public override string Name => "Identity";
 
     /// <inheritdoc/>
-    public Assembly HandlerAssembly => typeof(CreateTenantCommand).Assembly;
+    public override Assembly HandlerAssembly => typeof(CreateTenantCommand).Assembly;
 
     /// <inheritdoc/>
-    public void AddApi(IServiceCollection services) => services.AddIdentityApi();
+    public override void AddApi(IServiceCollection services) => services.AddIdentityApi();
 
     /// <inheritdoc/>
-    public void AddInfrastructure(IServiceCollection services, ModuleContext context)
+    public override void AddInfrastructure(IServiceCollection services, ModuleContext context)
     {
         services.AddIdentityInfrastructure(
             context.Configuration,

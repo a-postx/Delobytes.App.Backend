@@ -9,18 +9,18 @@ namespace Delobytes.App.Backend.Integrations.Api;
 /// <summary>
 /// Registers the Integrations module with the host.
 /// </summary>
-public sealed class IntegrationsModule : IModule
+public sealed class IntegrationsModule : ModuleBase
 {
     /// <inheritdoc/>
-    public string Name => "Integrations";
+    public override string Name => "Integrations";
 
     /// <inheritdoc/>
-    public Assembly HandlerAssembly => typeof(GetAvailableChannelsQuery).Assembly;
+    public override Assembly HandlerAssembly => typeof(GetAvailableChannelsQuery).Assembly;
 
     /// <inheritdoc/>
-    public void AddApi(IServiceCollection services) => services.AddIntegrationsApi();
+    public override void AddApi(IServiceCollection services) => services.AddIntegrationsApi();
 
     /// <inheritdoc/>
-    public void AddInfrastructure(IServiceCollection services, ModuleContext context) =>
+    public override void AddInfrastructure(IServiceCollection services, ModuleContext context) =>
         services.AddIntegrationsInfrastructure(context.Secrets.ConnectionString, context.Configuration);
 }

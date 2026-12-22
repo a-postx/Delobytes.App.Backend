@@ -106,6 +106,16 @@ public partial class Program
             }
         }
 
+        try
+        {
+            await app.Services.RunStartupStepsAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Error running startup steps");
+            throw;
+        }
+
         app.UseApiPipeline()
             .MapSystemEndpoints();
 

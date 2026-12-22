@@ -5,14 +5,35 @@ namespace Delobytes.App.Backend.Contracts.Modules;
 
 /// <summary>
 /// A bounded context registered with the host. Implementations are discovered by scanning the
-/// module <c>*.Api</c> assemblies, so adding a module does not require editing the host composition.
+/// module <c>*.Api</c> assemblies and the assemblies listed in <c>Modules:Additional</c>, so
+/// adding a module does not require editing the host composition.
 /// </summary>
 public interface IModule
 {
     /// <summary>
-    /// Stable module name used for logging and deterministic registration order.
+    /// Stable identifier used in dependencies and diagnostics. Must be unique across the application.
+    /// </summary>
+    public string ModuleId { get; }
+
+    /// <summary>
+    /// Display name used for logging and deterministic registration order.
     /// </summary>
     public string Name { get; }
+
+    /// <summary>
+    /// Informational module version, taken from the module assembly.
+    /// </summary>
+    public Version Version { get; }
+
+    /// <summary>
+    /// Minimum <see cref="CoreApiVersion.Current"/> the module needs to run.
+    /// </summary>
+    public int MinCoreApiVersion { get; }
+
+    /// <summary>
+    /// <see cref="ModuleId"/> values that must be registered before this module.
+    /// </summary>
+    public IReadOnlyList<string> Dependencies { get; }
 
     /// <summary>
     /// Assembly that contains the module handlers, validators and requests.
