@@ -76,6 +76,17 @@ public class GetSyncStatusQueryHandler : IRequestHandler<GetSyncStatusQuery, Get
         List<JobSchedule> schedules = await _scheduleRepository.GetByTenantAsync(cancellationToken);
         List<JobRunSyncSnapshot> snapshots = await _jobRunRepository.GetSyncSnapshotsAsync(cancellationToken);
 
+        // A tab is a marketplace, so the tenant can have several historical rows of the same
+        // template after reconnects; only the current one (active first, then the latest) is shown,
+        // matching the rule of the channel catalogue.
+        List<Connection> currentConnections = connections
+            .GroupBy(connection => connection.SystemChannelTemplateId)
+            .Select(group => group
+                .OrderByDescending(connection => connection.Status == ConnectionStatus.Active)
+                .ThenByDescending(connection => connection.CreatedAt)
+                .First())
+            .ToList();
+
         Dictionary<(Guid ConnectionId, JobType JobType), JobSchedule> scheduleByKey = schedules
             .GroupBy(schedule => (schedule.ConnectionId, schedule.JobType))
             .ToDictionary(group => group.Key, group => group.First());
@@ -85,7 +96,7 @@ public class GetSyncStatusQueryHandler : IRequestHandler<GetSyncStatusQuery, Get
 
         List<SyncStreamDto> streams = new List<SyncStreamDto>();
 
-        foreach (Connection connection in connections)
+        foreach (Connection connection in currentConnections)
         {
             string templateCode = connection.SystemChannelTemplate?.Code ?? string.Empty;
             string templateDisplayName = connection.SystemChannelTemplate?.DisplayName ?? connection.Name;

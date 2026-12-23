@@ -137,8 +137,8 @@ public class GetSyncStatusQueryHandlerTests
             ConnectionId = connection.Id,
             JobType = JobType.WbOrdersImport,
             LastStatus = JobStatus.Success,
-            LastAttemptAt = _time.Now.AddHours(-3),
-            LastSuccessAt = _time.Now.AddHours(-3),
+            LastAttemptAt = _time.Now.AddHours(-7),
+            LastSuccessAt = _time.Now.AddHours(-7),
         };
 
         SetupBasics(new List<Connection> { connection }, new List<JobSchedule> { schedule }, new List<JobRunSyncSnapshot> { snapshot });
@@ -303,6 +303,61 @@ public class GetSyncStatusQueryHandlerTests
         GetSyncStatusResponse result = await CreateHandler().Handle(new GetSyncStatusQuery(), CancellationToken.None);
 
         result.Streams.Should().ContainSingle().Which.State.Should().Be(SyncStreamStates.Stale);
+    }
+
+    [Fact]
+    public async Task Handle_SeveralHistoricalConnectionsOfSameTemplate_ShowsOnlyTheCurrentOne()
+    {
+        SystemChannelTemplate template = BuildTemplate();
+        Connection historical = BuildConnection(template, ConnectionStatus.Inactive);
+        historical.CreatedAt = _time.Now.AddDays(-40);
+        Connection current = BuildConnection(template, ConnectionStatus.Active);
+        current.CreatedAt = _time.Now.AddDays(-1);
+
+        JobRunSyncSnapshot historicalSnapshot = new JobRunSyncSnapshot
+        {
+            ConnectionId = historical.Id,
+            JobType = JobType.WbOrdersImport,
+            LastStatus = JobStatus.Failed,
+            LastAttemptAt = _time.Now.AddDays(-40),
+        };
+        JobRunSyncSnapshot currentSnapshot = new JobRunSyncSnapshot
+        {
+            ConnectionId = current.Id,
+            JobType = JobType.WbOrdersImport,
+            LastStatus = JobStatus.Success,
+            LastAttemptAt = _time.Now.AddMinutes(-5),
+            LastSuccessAt = _time.Now.AddMinutes(-5),
+        };
+
+        SetupBasics(
+            new List<Connection> { historical, current },
+            new List<JobSchedule>(),
+            new List<JobRunSyncSnapshot> { historicalSnapshot, currentSnapshot });
+        SetupJobTypes("wildberries", JobType.WbOrdersImport);
+
+        GetSyncStatusResponse result = await CreateHandler().Handle(new GetSyncStatusQuery(), CancellationToken.None);
+
+        SyncStreamDto stream = result.Streams.Should().ContainSingle().Which;
+        stream.ConnectionId.Should().Be(current.Id);
+        stream.State.Should().Be(SyncStreamStates.NoSchedule, "the historical connection's failed run must not leak into the current tab");
+    }
+
+    [Fact]
+    public async Task Handle_ActiveConnectionWinsOverNewerInactiveOne()
+    {
+        SystemChannelTemplate template = BuildTemplate();
+        Connection active = BuildConnection(template, ConnectionStatus.Active);
+        active.CreatedAt = _time.Now.AddDays(-5);
+        Connection inactive = BuildConnection(template, ConnectionStatus.Inactive);
+        inactive.CreatedAt = _time.Now.AddDays(-1);
+
+        SetupBasics(new List<Connection> { active, inactive });
+        SetupJobTypes("wildberries", JobType.WbOrdersImport);
+
+        GetSyncStatusResponse result = await CreateHandler().Handle(new GetSyncStatusQuery(), CancellationToken.None);
+
+        result.Streams.Should().ContainSingle().Which.ConnectionId.Should().Be(active.Id);
     }
 
     [Fact]
