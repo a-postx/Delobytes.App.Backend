@@ -295,6 +295,56 @@ public class JobRunRepository : IJobRunRepository
     }
 
     /// <inheritdoc/>
+    public async Task<List<JobRunSyncSnapshot>> GetSyncSnapshotsAsync(CancellationToken cancellationToken)
+    {
+        List<ConnectionJobKey> pairs = await _context.JobRuns
+            .AsNoTracking()
+            .Select(j => new { j.ConnectionId, j.JobType })
+            .Distinct()
+            .Select(pair => new ConnectionJobKey { ConnectionId = pair.ConnectionId, JobType = pair.JobType })
+            .ToListAsync(cancellationToken);
+
+        List<JobRunSyncSnapshot> snapshots = new List<JobRunSyncSnapshot>(pairs.Count);
+
+        foreach (ConnectionJobKey pair in pairs)
+        {
+            JobRun? latest = await _context.JobRuns
+                .AsNoTracking()
+                .Where(j => j.ConnectionId == pair.ConnectionId && j.JobType == pair.JobType)
+                .OrderByDescending(j => j.CreatedAt)
+                .ThenByDescending(j => j.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (latest == null)
+            {
+                continue;
+            }
+
+            DateTimeOffset? lastSuccessAt = await _context.JobRuns
+                .AsNoTracking()
+                .Where(j => j.ConnectionId == pair.ConnectionId
+                    && j.JobType == pair.JobType
+                    && j.Status == JobStatus.Success)
+                .OrderByDescending(j => j.CompletedAt)
+                .Select(j => j.CompletedAt)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            snapshots.Add(new JobRunSyncSnapshot
+            {
+                ConnectionId = pair.ConnectionId,
+                JobType = pair.JobType,
+                LastStatus = latest.Status,
+                LastAttemptAt = latest.CompletedAt ?? latest.StartedAt ?? latest.CreatedAt,
+                LastError = latest.Error,
+                RecordsFailedLast = latest.RecordsFailed,
+                LastSuccessAt = lastSuccessAt,
+            });
+        }
+
+        return snapshots;
+    }
+
+    /// <inheritdoc/>
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
     {
         return _context.SaveChangesAsync(cancellationToken);
@@ -303,5 +353,12 @@ public class JobRunRepository : IJobRunRepository
     private static string TruncateString(string value, int maxLength)
     {
         return value.Length <= maxLength ? value : value[..maxLength];
+    }
+
+    private sealed class ConnectionJobKey
+    {
+        public Guid ConnectionId { get; init; }
+
+        public JobType JobType { get; init; }
     }
 }

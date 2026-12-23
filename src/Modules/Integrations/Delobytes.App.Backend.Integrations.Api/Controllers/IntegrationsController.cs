@@ -4,6 +4,7 @@ using Delobytes.App.Backend.Integrations.Application.DTOs.Catalog;
 using Delobytes.App.Backend.Integrations.Application.DTOs.Channels;
 using Delobytes.App.Backend.Integrations.Application.DTOs.Connections;
 using Delobytes.App.Backend.Integrations.Application.DTOs.Jobs;
+using Delobytes.App.Backend.Integrations.Application.DTOs.Sync;
 using Delobytes.App.Backend.Integrations.Application.Extensions;
 using Delobytes.App.Backend.Integrations.Application.Queries;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
@@ -118,6 +119,18 @@ public class IntegrationsController : ControllerBase
     {
         await _mediator.Send(new ResumeConnectionCommand { Id = id }, cancellationToken);
         return NoContent();
+    }
+
+    /// <summary>
+    /// Returns the tenant-wide synchronization status: the last success, last attempt, schedule
+    /// and staleness of every connection/job type stream.
+    /// </summary>
+    [HttpGet("sync-status")]
+    [ProducesResponseType(typeof(GetSyncStatusResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<GetSyncStatusResponse>> GetSyncStatus(CancellationToken cancellationToken)
+    {
+        GetSyncStatusResponse response = await _mediator.Send(new GetSyncStatusQuery(), cancellationToken);
+        return Ok(response);
     }
 
     /// <summary>

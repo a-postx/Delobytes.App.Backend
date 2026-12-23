@@ -14,6 +14,11 @@ public interface IJobScheduleRepository
     public Task<List<JobSchedule>> GetDueSchedulesAsync(DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Returns every schedule of the current tenant regardless of state.
+    /// </summary>
+    public Task<List<JobSchedule>> GetByTenantAsync(CancellationToken cancellationToken);
+
+    /// <summary>
     /// Persists changes made to an existing schedule (LastRunAt/NextRunAt advanced by the scheduler).
     /// </summary>
     public Task UpdateAsync(JobSchedule schedule, CancellationToken cancellationToken);

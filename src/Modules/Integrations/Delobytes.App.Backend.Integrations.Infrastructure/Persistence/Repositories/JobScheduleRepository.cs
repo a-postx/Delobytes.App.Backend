@@ -33,6 +33,14 @@ public class JobScheduleRepository : IJobScheduleRepository
     }
 
     /// <inheritdoc/>
+    public Task<List<JobSchedule>> GetByTenantAsync(CancellationToken cancellationToken)
+    {
+        return _context.JobSchedules
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public Task UpdateAsync(JobSchedule schedule, CancellationToken cancellationToken)
     {
         _context.JobSchedules.Update(schedule);

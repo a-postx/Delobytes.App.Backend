@@ -195,6 +195,11 @@ internal sealed class FakeJobRunRepository : IJobRunRepository
         return Task.FromResult(_batchResults.Count(result => result.JobRunId == jobRunId));
     }
 
+    public Task<List<JobRunSyncSnapshot>> GetSyncSnapshotsAsync(CancellationToken cancellationToken)
+    {
+        return Task.FromResult(new List<JobRunSyncSnapshot>());
+    }
+
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
     {
         return Task.FromResult(0);

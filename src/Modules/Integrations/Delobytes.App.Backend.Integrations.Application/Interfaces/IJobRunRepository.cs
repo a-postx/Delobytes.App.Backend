@@ -158,9 +158,35 @@ public interface IJobRunRepository
     public Task<int> CountBatchResultsAsync(Guid jobRunId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Returns the latest run and the last successful run for every (connection, job type)
+    /// pair of the current tenant, for the sync status page.
+    /// </summary>
+    public Task<List<JobRunSyncSnapshot>> GetSyncSnapshotsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
     /// Persists all pending changes.
     /// </summary>
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// Freshness snapshot of one (connection, job type) pair built from the latest job runs.
+/// </summary>
+public sealed class JobRunSyncSnapshot
+{
+    public Guid ConnectionId { get; init; }
+
+    public JobType JobType { get; init; }
+
+    public JobStatus LastStatus { get; init; }
+
+    public DateTimeOffset? LastAttemptAt { get; init; }
+
+    public string? LastError { get; init; }
+
+    public int RecordsFailedLast { get; init; }
+
+    public DateTimeOffset? LastSuccessAt { get; init; }
 }
 
 /// <summary>
