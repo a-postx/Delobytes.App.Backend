@@ -202,8 +202,21 @@ namespace Delobytes.App.Backend.Integrations.Infrastructure.Migrations
                     b.HasIndex("Status", "StartedAt")
                         .HasDatabaseName("IX_JobRuns_Status_StartedAt");
 
+                    b.HasIndex("ConnectionId", "JobType", "CompletedAt")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("IX_JobRuns_ConnectionId_JobType_SuccessCompletedAt")
+                        .HasFilter("\"Status\" = 2");
+
                     b.HasIndex("ConnectionId", "JobType", "Status")
                         .HasDatabaseName("IX_JobRuns_ConnectionId_JobType_Status");
+
+                    b.HasIndex("TenantId", "CreatedAt", "Id")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("IX_JobRuns_TenantId_CreatedAt_Id");
+
+                    b.HasIndex("ConnectionId", "JobType", "CreatedAt", "Id")
+                        .IsDescending(false, false, true, true)
+                        .HasDatabaseName("IX_JobRuns_ConnectionId_JobType_CreatedAt_Id");
 
                     b.ToTable("JobRuns", "integrations");
                 });

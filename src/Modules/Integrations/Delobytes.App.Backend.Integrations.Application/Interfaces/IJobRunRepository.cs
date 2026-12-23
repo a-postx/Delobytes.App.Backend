@@ -159,9 +159,13 @@ public interface IJobRunRepository
 
     /// <summary>
     /// Returns the latest run and the last successful run for every (connection, job type)
-    /// pair of the current tenant, for the sync status page.
+    /// pair of the given connections, for the sync status page.
     /// </summary>
-    public Task<List<JobRunSyncSnapshot>> GetSyncSnapshotsAsync(CancellationToken cancellationToken);
+    /// <param name="connectionIds">Connections to report on; an empty set yields no snapshots.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    public Task<List<JobRunSyncSnapshot>> GetSyncSnapshotsAsync(
+        IReadOnlyCollection<Guid> connectionIds,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Persists all pending changes.

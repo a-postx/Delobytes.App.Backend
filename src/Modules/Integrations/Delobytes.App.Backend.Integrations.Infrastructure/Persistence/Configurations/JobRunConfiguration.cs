@@ -63,6 +63,23 @@ public class JobRunConfiguration : IEntityTypeConfiguration<JobRun>
         builder.HasIndex(j => new { j.Status, j.StartedAt })
             .HasDatabaseName("IX_JobRuns_Status_StartedAt");
 
+        // Sync status page: latest run per (connection, job type), newest first.
+        builder.HasIndex(j => new { j.ConnectionId, j.JobType, j.CreatedAt, j.Id })
+            .IsDescending(false, false, true, true)
+            .HasDatabaseName("IX_JobRuns_ConnectionId_JobType_CreatedAt_Id");
+
+        // Sync status page: last successful run per (connection, job type). Filtered to Success
+        // only, because the partial index is far smaller than the whole append-only history.
+        builder.HasIndex(j => new { j.ConnectionId, j.JobType, j.CompletedAt })
+            .IsDescending(false, false, true)
+            .HasFilter("\"Status\" = 2")
+            .HasDatabaseName("IX_JobRuns_ConnectionId_JobType_SuccessCompletedAt");
+
+        // Jobs history page: tenant-scoped listing ordered newest first.
+        builder.HasIndex("TenantId", nameof(JobRun.CreatedAt), nameof(JobRun.Id))
+            .IsDescending(false, true, true)
+            .HasDatabaseName("IX_JobRuns_TenantId_CreatedAt_Id");
+
         // Enforces "one active job per (ConnectionId, JobType)" at the database level;
         // the HasActiveJobAsync check alone is not safe under concurrent requests.
         // Status is mapped as int: 0=Pending, 1=Running (see JobStatus enum). NotBefore IS NULL

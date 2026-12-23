@@ -73,8 +73,6 @@ public class GetSyncStatusQueryHandler : IRequestHandler<GetSyncStatusQuery, Get
         DateTimeOffset now = _timeProvider.GetUtcNow();
 
         List<Connection> connections = await _connectionRepository.GetAllByTenantAsync(cancellationToken);
-        List<JobSchedule> schedules = await _scheduleRepository.GetByTenantAsync(cancellationToken);
-        List<JobRunSyncSnapshot> snapshots = await _jobRunRepository.GetSyncSnapshotsAsync(cancellationToken);
 
         // A tab is a marketplace, so the tenant can have several historical rows of the same
         // template after reconnects; only the current one (active first, then the latest) is shown,
@@ -87,13 +85,24 @@ public class GetSyncStatusQueryHandler : IRequestHandler<GetSyncStatusQuery, Get
                 .First())
             .ToList();
 
+        List<Guid> currentConnectionIds = currentConnections
+            .Select(connection => connection.Id)
+            .ToList();
+
+        List<JobSchedule> schedules = await _scheduleRepository
+            .GetByConnectionIdsAsync(currentConnectionIds, cancellationToken);
+
+        List<JobRunSyncSnapshot> snapshots = await _jobRunRepository
+            .GetSyncSnapshotsAsync(currentConnectionIds, cancellationToken);
+
+        // One schedule per (ConnectionId, JobType) is enforced by a unique index.
         Dictionary<(Guid ConnectionId, JobType JobType), JobSchedule> scheduleByKey = schedules
-            .GroupBy(schedule => (schedule.ConnectionId, schedule.JobType))
-            .ToDictionary(group => group.Key, group => group.First());
+            .ToDictionary(schedule => (schedule.ConnectionId, schedule.JobType));
 
         Dictionary<(Guid ConnectionId, JobType JobType), JobRunSyncSnapshot> snapshotByKey = snapshots
             .ToDictionary(snapshot => (snapshot.ConnectionId, snapshot.JobType));
 
+        Dictionary<string, List<JobType>> jobTypesByTemplate = new Dictionary<string, List<JobType>>(StringComparer.Ordinal);
         List<SyncStreamDto> streams = new List<SyncStreamDto>();
 
         foreach (Connection connection in currentConnections)
@@ -102,7 +111,11 @@ public class GetSyncStatusQueryHandler : IRequestHandler<GetSyncStatusQuery, Get
             string templateDisplayName = connection.SystemChannelTemplate?.DisplayName ?? connection.Name;
             bool isConnectionActive = connection.Status == ConnectionStatus.Active;
 
-            List<JobType> jobTypes = GetJobTypes(templateCode);
+            if (!jobTypesByTemplate.TryGetValue(templateCode, out List<JobType>? jobTypes))
+            {
+                jobTypes = GetJobTypes(templateCode);
+                jobTypesByTemplate[templateCode] = jobTypes;
+            }
 
             foreach (JobType jobType in jobTypes)
             {
@@ -202,14 +215,16 @@ public class GetSyncStatusQueryHandler : IRequestHandler<GetSyncStatusQuery, Get
 
     private static int StateSeverity(string state)
     {
+        // Manual streams have no schedule and no freshness contract, so they close the list.
         return state switch
         {
             SyncStreamStates.Failed => 0,
             SyncStreamStates.Stale => 1,
             SyncStreamStates.Paused => 2,
             SyncStreamStates.Running => 3,
-            SyncStreamStates.NoSchedule => 4,
-            _ => 5,
+            SyncStreamStates.Ok => 4,
+            SyncStreamStates.NoSchedule => 5,
+            _ => 6,
         };
     }
 }

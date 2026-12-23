@@ -55,8 +55,10 @@ public class ConnectionRepository : IConnectionRepository
     public Task<List<Connection>> GetAllByTenantAsync(CancellationToken ct)
     {
         // Every status: an inactive connection is what makes the card show "Не подключено" instead
-        // of "Подключить", so the catalogue needs the paused rows as well.
+        // of "Подключить", so the catalogue needs the paused rows as well. Read-only for both
+        // callers (catalogue and sync status), so no change tracking is needed.
         return _context.Connections
+                .AsNoTracking()
                 .Include(c => c.SystemChannelTemplate)
                 .ToListAsync(ct);
     }

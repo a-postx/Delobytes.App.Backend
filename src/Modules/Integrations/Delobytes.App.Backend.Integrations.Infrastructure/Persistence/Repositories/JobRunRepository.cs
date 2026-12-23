@@ -295,49 +295,88 @@ public class JobRunRepository : IJobRunRepository
     }
 
     /// <inheritdoc/>
-    public async Task<List<JobRunSyncSnapshot>> GetSyncSnapshotsAsync(CancellationToken cancellationToken)
+    public async Task<List<JobRunSyncSnapshot>> GetSyncSnapshotsAsync(
+        IReadOnlyCollection<Guid> connectionIds,
+        CancellationToken cancellationToken)
     {
-        List<ConnectionJobKey> pairs = await _context.JobRuns
+        if (connectionIds.Count == 0)
+        {
+            return new List<JobRunSyncSnapshot>();
+        }
+
+        List<Guid> ids = connectionIds.ToList();
+
+        // Two set-based queries instead of two per pair: aggregate the newest CreatedAt and the
+        // last CompletedAt of a successful run per (connection, job type), then fetch the run rows
+        // sitting at those CreatedAt instants.
+        List<PairAggregate> aggregates = await _context.JobRuns
             .AsNoTracking()
-            .Select(j => new { j.ConnectionId, j.JobType })
-            .Distinct()
-            .Select(pair => new ConnectionJobKey { ConnectionId = pair.ConnectionId, JobType = pair.JobType })
+            .Where(j => ids.Contains(j.ConnectionId))
+            .GroupBy(j => new { j.ConnectionId, j.JobType })
+            .Select(group => new PairAggregate
+            {
+                ConnectionId = group.Key.ConnectionId,
+                JobType = group.Key.JobType,
+                MaxCreatedAt = group.Max(j => j.CreatedAt),
+                LastSuccessAt = group.Max(j => j.Status == JobStatus.Success ? j.CompletedAt : null),
+            })
             .ToListAsync(cancellationToken);
 
-        List<JobRunSyncSnapshot> snapshots = new List<JobRunSyncSnapshot>(pairs.Count);
-
-        foreach (ConnectionJobKey pair in pairs)
+        if (aggregates.Count == 0)
         {
-            JobRun? latest = await _context.JobRuns
-                .AsNoTracking()
-                .Where(j => j.ConnectionId == pair.ConnectionId && j.JobType == pair.JobType)
-                .OrderByDescending(j => j.CreatedAt)
-                .ThenByDescending(j => j.Id)
-                .FirstOrDefaultAsync(cancellationToken);
+            return new List<JobRunSyncSnapshot>();
+        }
 
-            if (latest == null)
+        List<DateTimeOffset> latestInstants = aggregates
+            .Select(aggregate => aggregate.MaxCreatedAt)
+            .Distinct()
+            .ToList();
+
+        List<LatestRunRow> candidates = await _context.JobRuns
+            .AsNoTracking()
+            .Where(j => ids.Contains(j.ConnectionId) && latestInstants.Contains(j.CreatedAt))
+            .OrderByDescending(j => j.CreatedAt)
+            .ThenByDescending(j => j.Id)
+            .Select(j => new LatestRunRow
+            {
+                ConnectionId = j.ConnectionId,
+                JobType = j.JobType,
+                CreatedAt = j.CreatedAt,
+                Status = j.Status,
+                StartedAt = j.StartedAt,
+                CompletedAt = j.CompletedAt,
+                Error = j.Error,
+                RecordsFailed = j.RecordsFailed,
+            })
+            .ToListAsync(cancellationToken);
+
+        // Rows are ordered newest first, so the first row of a pair is its latest run.
+        Dictionary<(Guid ConnectionId, JobType JobType), LatestRunRow> latestByPair =
+            new Dictionary<(Guid, JobType), LatestRunRow>();
+
+        foreach (LatestRunRow candidate in candidates)
+        {
+            latestByPair.TryAdd((candidate.ConnectionId, candidate.JobType), candidate);
+        }
+
+        List<JobRunSyncSnapshot> snapshots = new List<JobRunSyncSnapshot>(aggregates.Count);
+
+        foreach (PairAggregate aggregate in aggregates)
+        {
+            if (!latestByPair.TryGetValue((aggregate.ConnectionId, aggregate.JobType), out LatestRunRow? latest))
             {
                 continue;
             }
 
-            DateTimeOffset? lastSuccessAt = await _context.JobRuns
-                .AsNoTracking()
-                .Where(j => j.ConnectionId == pair.ConnectionId
-                    && j.JobType == pair.JobType
-                    && j.Status == JobStatus.Success)
-                .OrderByDescending(j => j.CompletedAt)
-                .Select(j => j.CompletedAt)
-                .FirstOrDefaultAsync(cancellationToken);
-
             snapshots.Add(new JobRunSyncSnapshot
             {
-                ConnectionId = pair.ConnectionId,
-                JobType = pair.JobType,
+                ConnectionId = aggregate.ConnectionId,
+                JobType = aggregate.JobType,
                 LastStatus = latest.Status,
                 LastAttemptAt = latest.CompletedAt ?? latest.StartedAt ?? latest.CreatedAt,
                 LastError = latest.Error,
                 RecordsFailedLast = latest.RecordsFailed,
-                LastSuccessAt = lastSuccessAt,
+                LastSuccessAt = aggregate.LastSuccessAt,
             });
         }
 
@@ -355,10 +394,33 @@ public class JobRunRepository : IJobRunRepository
         return value.Length <= maxLength ? value : value[..maxLength];
     }
 
-    private sealed class ConnectionJobKey
+    private sealed class PairAggregate
     {
         public Guid ConnectionId { get; init; }
 
         public JobType JobType { get; init; }
+
+        public DateTimeOffset MaxCreatedAt { get; init; }
+
+        public DateTimeOffset? LastSuccessAt { get; init; }
+    }
+
+    private sealed class LatestRunRow
+    {
+        public Guid ConnectionId { get; init; }
+
+        public JobType JobType { get; init; }
+
+        public DateTimeOffset CreatedAt { get; init; }
+
+        public JobStatus Status { get; init; }
+
+        public DateTimeOffset? StartedAt { get; init; }
+
+        public DateTimeOffset? CompletedAt { get; init; }
+
+        public string? Error { get; init; }
+
+        public int RecordsFailed { get; init; }
     }
 }

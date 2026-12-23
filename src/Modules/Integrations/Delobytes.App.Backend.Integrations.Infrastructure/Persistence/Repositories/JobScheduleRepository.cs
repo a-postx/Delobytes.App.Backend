@@ -33,10 +33,20 @@ public class JobScheduleRepository : IJobScheduleRepository
     }
 
     /// <inheritdoc/>
-    public Task<List<JobSchedule>> GetByTenantAsync(CancellationToken cancellationToken)
+    public Task<List<JobSchedule>> GetByConnectionIdsAsync(
+        IReadOnlyCollection<Guid> connectionIds,
+        CancellationToken cancellationToken)
     {
+        if (connectionIds.Count == 0)
+        {
+            return Task.FromResult(new List<JobSchedule>());
+        }
+
+        List<Guid> ids = connectionIds.ToList();
+
         return _context.JobSchedules
             .AsNoTracking()
+            .Where(schedule => ids.Contains(schedule.ConnectionId))
             .ToListAsync(cancellationToken);
     }
 

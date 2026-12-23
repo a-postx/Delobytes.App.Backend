@@ -68,9 +68,13 @@ public class GetSyncStatusQueryHandlerTests
     {
         _connections.Setup(c => c.GetAllByTenantAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(connections);
-        _schedules.Setup(s => s.GetByTenantAsync(It.IsAny<CancellationToken>()))
+        _schedules.Setup(s => s.GetByConnectionIdsAsync(
+                It.IsAny<IReadOnlyCollection<Guid>>(),
+                It.IsAny<CancellationToken>()))
             .ReturnsAsync(schedules ?? new List<JobSchedule>());
-        _jobRuns.Setup(r => r.GetSyncSnapshotsAsync(It.IsAny<CancellationToken>()))
+        _jobRuns.Setup(r => r.GetSyncSnapshotsAsync(
+                It.IsAny<IReadOnlyCollection<Guid>>(),
+                It.IsAny<CancellationToken>()))
             .ReturnsAsync(snapshots ?? new List<JobRunSyncSnapshot>());
     }
 
@@ -344,6 +348,32 @@ public class GetSyncStatusQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ReadsSchedulesAndSnapshotsOnlyForCurrentConnections()
+    {
+        SystemChannelTemplate template = BuildTemplate();
+        Connection historical = BuildConnection(template, ConnectionStatus.Inactive);
+        historical.CreatedAt = _time.Now.AddDays(-40);
+        Connection current = BuildConnection(template, ConnectionStatus.Active);
+        current.CreatedAt = _time.Now.AddDays(-1);
+
+        SetupBasics(new List<Connection> { historical, current });
+        SetupJobTypes("wildberries", JobType.WbOrdersImport);
+
+        await CreateHandler().Handle(new GetSyncStatusQuery(), CancellationToken.None);
+
+        _schedules.Verify(
+            s => s.GetByConnectionIdsAsync(
+                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(current.Id)),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        _jobRuns.Verify(
+            r => r.GetSyncSnapshotsAsync(
+                It.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 1 && ids.Contains(current.Id)),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
     public async Task Handle_ActiveConnectionWinsOverNewerInactiveOne()
     {
         SystemChannelTemplate template = BuildTemplate();
@@ -358,6 +388,45 @@ public class GetSyncStatusQueryHandlerTests
         GetSyncStatusResponse result = await CreateHandler().Handle(new GetSyncStatusQuery(), CancellationToken.None);
 
         result.Streams.Should().ContainSingle().Which.ConnectionId.Should().Be(active.Id);
+    }
+
+    [Fact]
+    public async Task Handle_ManualStreamWithoutSchedule_IsSortedAfterHealthyScheduledStreams()
+    {
+        SystemChannelTemplate wb = BuildTemplate("wildberries", "Wildberries");
+        SystemChannelTemplate ozon = BuildTemplate("ozon", "Ozon");
+        Connection wbConnection = BuildConnection(wb);
+        Connection ozonConnection = BuildConnection(ozon);
+
+        JobSchedule ordersSchedule = new JobSchedule
+        {
+            Id = Guid.NewGuid(),
+            ConnectionId = wbConnection.Id,
+            JobType = JobType.WbOrdersImport,
+            IsEnabled = true,
+            NextRunAt = _time.Now.AddMinutes(10),
+        };
+        JobRunSyncSnapshot ordersSnapshot = new JobRunSyncSnapshot
+        {
+            ConnectionId = wbConnection.Id,
+            JobType = JobType.WbOrdersImport,
+            LastStatus = JobStatus.Success,
+            LastAttemptAt = _time.Now.AddMinutes(-5),
+            LastSuccessAt = _time.Now.AddMinutes(-5),
+        };
+
+        SetupBasics(
+            new List<Connection> { ozonConnection, wbConnection },
+            new List<JobSchedule> { ordersSchedule },
+            new List<JobRunSyncSnapshot> { ordersSnapshot });
+        SetupJobTypes("wildberries", JobType.WbOrdersImport);
+        SetupJobTypes("ozon", JobType.OzonProductsImport);
+
+        GetSyncStatusResponse result = await CreateHandler().Handle(new GetSyncStatusQuery(), CancellationToken.None);
+
+        result.Streams.Should().HaveCount(2);
+        result.Streams[0].State.Should().Be(SyncStreamStates.Ok);
+        result.Streams[1].State.Should().Be(SyncStreamStates.NoSchedule);
     }
 
     [Fact]
