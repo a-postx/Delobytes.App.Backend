@@ -96,11 +96,7 @@ public class ChannelProductUpserter
         // a value it stopped reporting is stale here even though the product may still carry it
         // canonically. The two sets are allowed to disagree — the canonical one is the catalogue's
         // identity for the product, this one is a copy of what the channel currently says.
-        bool barcodesReplaced = ReplaceChannelBarcodes(
-            link,
-            barcodes,
-            ProductCardNormalizer.ResolveBarcodeType(card),
-            now);
+        bool barcodesReplaced = ReplaceChannelBarcodes(link, barcodes, now);
 
         PackingDimensions dimensions = ToPackingDimensions(card);
 
@@ -120,12 +116,11 @@ public class ChannelProductUpserter
     private bool ReplaceChannelBarcodes(
         ChannelProduct link,
         IReadOnlyList<string> barcodes,
-        string barcodeType,
         DateTimeOffset now)
     {
         HashSet<ChannelProductBarcode> before = link.Barcodes.ToHashSet();
 
-        if (!link.ReplaceBarcodes(barcodes, barcodeType, now))
+        if (!link.ReplaceBarcodes(barcodes, now))
         {
             return false;
         }

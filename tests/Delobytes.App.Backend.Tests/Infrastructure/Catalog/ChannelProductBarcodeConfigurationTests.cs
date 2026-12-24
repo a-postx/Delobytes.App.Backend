@@ -76,10 +76,6 @@ public class ChannelProductBarcodeConfigurationTests
         value.IsNullable.Should().BeFalse();
         value.GetMaxLength().Should().Be(100);
 
-        IProperty type = entityType.FindProperty(nameof(ChannelProductBarcode.Type))!;
-        type.GetMaxLength().Should().Be(50);
-        type.IsNullable.Should().BeTrue("a channel may report a value without naming the barcode system");
-
         entityType.FindProperty(nameof(ChannelProductBarcode.ChannelProductId))!.IsNullable.Should().BeFalse();
     }
 

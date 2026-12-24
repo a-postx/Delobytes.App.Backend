@@ -145,7 +145,6 @@ public class ProductRepositoryChannelIncludeTests
             Id = Guid.NewGuid(),
             ProductId = product.Id,
             Value = "4600000000001",
-            Type = "EAN13",
             IsDefault = true,
             CreatedAt = DateTimeOffset.UtcNow,
         });

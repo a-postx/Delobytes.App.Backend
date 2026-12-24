@@ -61,7 +61,6 @@ public class OzonCardMapperTests
         card.ExternalProductId.Should().Be("5918369809");
         card.OfferId.Should().Be("offer-1");
         card.ChannelCode.Should().Be("ozon");
-        card.BarcodeType.Should().Be("ozon");
     }
 
     [Fact]

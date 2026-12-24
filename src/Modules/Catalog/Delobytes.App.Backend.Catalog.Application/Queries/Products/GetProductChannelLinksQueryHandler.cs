@@ -84,7 +84,6 @@ public class GetProductChannelLinksQueryHandler
                     .Select(barcode => new ChannelProductBarcodeDto
                     {
                         Value = barcode.Value,
-                        Type = barcode.Type,
                     })
                     .ToList(),
                 Photos = link.Photos

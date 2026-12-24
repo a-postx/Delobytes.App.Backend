@@ -430,7 +430,6 @@ public class OzonApiClientGetProductCardsTests
         ChannelProductCard card = await GetSingleCardAsync(Payload());
 
         card.ChannelCode.Should().Be("ozon");
-        card.BarcodeType.Should().Be("ozon");
     }
 
     [Fact]

@@ -44,8 +44,8 @@ public class GetProductChannelLinksQueryHandlerTests
         Product product = BuildProduct();
 
         ChannelProduct link = BuildLink(product.Id, channelId, "Wildberries", "wildberries", "1088660899");
-        link.Barcodes.Add(BuildBarcode(link.Id, "4600000000002", "EAN13"));
-        link.Barcodes.Add(BuildBarcode(link.Id, "4600000000001", "wildberries"));
+        link.Barcodes.Add(BuildBarcode(link.Id, "4600000000002"));
+        link.Barcodes.Add(BuildBarcode(link.Id, "4600000000001"));
 
         link.Photos.Add(BuildPhoto(1, "large", "product-photos/1-large.webp", ProductPhotoStatus.Uploaded));
         link.Photos.Add(BuildPhoto(1, "thumbnail", "product-photos/1-thumb.webp", ProductPhotoStatus.Uploaded));
@@ -246,14 +246,13 @@ public class GetProductChannelLinksQueryHandlerTests
         };
     }
 
-    private static ChannelProductBarcode BuildBarcode(Guid linkId, string value, string type)
+    private static ChannelProductBarcode BuildBarcode(Guid linkId, string value)
     {
         return new ChannelProductBarcode
         {
             Id = Guid.NewGuid(),
             ChannelProductId = linkId,
             Value = value,
-            Type = type,
             CreatedAt = DateTimeOffset.UtcNow,
         };
     }

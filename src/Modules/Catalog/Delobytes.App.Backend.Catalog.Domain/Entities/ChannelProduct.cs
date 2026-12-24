@@ -196,10 +196,9 @@ public class ChannelProduct : ITenantScoped
     /// the stored set untouched.
     /// </summary>
     /// <param name="barcodes">Normalised barcodes of the card.</param>
-    /// <param name="barcodeType">Type the channel reports for its barcodes.</param>
     /// <param name="now">Time of the import.</param>
     /// <returns><see langword="true"/> when a row was added or removed.</returns>
-    public bool ReplaceBarcodes(IReadOnlyList<string> barcodes, string barcodeType, DateTimeOffset now)
+    public bool ReplaceBarcodes(IReadOnlyList<string> barcodes, DateTimeOffset now)
     {
         HashSet<string> newValues = barcodes.ToHashSet(StringComparer.Ordinal);
 
@@ -234,7 +233,6 @@ public class ChannelProduct : ITenantScoped
             {
                 ChannelProductId = Id,
                 Value = barcodeValue,
-                Type = barcodeType,
                 CreatedAt = now,
             });
 

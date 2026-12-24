@@ -53,7 +53,6 @@ public class ProductBatchImporterSkuAllocationTests : ProductBatchImporterTestBa
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product with a taken vendor code",
             OfferId = "TAKEN-SKU",
             Barcodes = new List<string>(),
@@ -88,7 +87,6 @@ public class ProductBatchImporterSkuAllocationTests : ProductBatchImporterTestBa
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product needing a second attempt",
             OfferId = "TAKEN-SKU",
             Barcodes = new List<string>(),
@@ -130,7 +128,6 @@ public class ProductBatchImporterSkuAllocationTests : ProductBatchImporterTestBa
         {
             ExternalProductId = "111111111",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product that cannot get a code",
             OfferId = "TAKEN-SKU",
             Barcodes = new List<string>(),
@@ -140,7 +137,6 @@ public class ProductBatchImporterSkuAllocationTests : ProductBatchImporterTestBa
         {
             ExternalProductId = "222222222",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product with a free vendor code",
             OfferId = "FREE-SKU",
             Barcodes = new List<string>(),

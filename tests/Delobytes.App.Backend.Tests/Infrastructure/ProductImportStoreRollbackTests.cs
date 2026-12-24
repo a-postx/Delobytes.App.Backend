@@ -89,7 +89,6 @@ public class ProductImportStoreRollbackTests
         {
             ChannelProductId = link.Id,
             Value = "4600000000099",
-            Type = "wildberries",
             CreatedAt = DateTimeOffset.UtcNow,
         };
 
@@ -169,7 +168,6 @@ public class ProductImportStoreRollbackTests
             Id = Guid.NewGuid(),
             ChannelProductId = link.Id,
             Value = "4600000000001",
-            Type = "wildberries",
             CreatedAt = DateTimeOffset.UtcNow.AddDays(-1),
         });
 

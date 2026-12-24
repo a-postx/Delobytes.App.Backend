@@ -34,12 +34,6 @@ public class ChannelProductBarcode : ITenantScoped
     /// <summary>Gets or sets the barcode value exactly as the channel reports it.</summary>
     public string Value { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the barcode system the channel reports (<c>EAN13</c>, <c>BARCODE</c>, ...).
-    /// Free text, so a new marketplace needs no migration.
-    /// </summary>
-    public string? Type { get; set; }
-
     /// <summary>Gets or sets the date and time when this row was first written.</summary>
     public DateTimeOffset CreatedAt { get; set; }
 

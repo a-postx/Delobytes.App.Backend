@@ -221,7 +221,6 @@ public class ProductImportStoreBarcodeLookupTests
             Id = Guid.NewGuid(),
             ProductId = productId,
             Value = value,
-            Type = ChannelCodes.Wildberries,
             IsDefault = true,
             CreatedAt = DateTimeOffset.UtcNow.AddDays(-1),
         };
@@ -234,7 +233,6 @@ public class ProductImportStoreBarcodeLookupTests
             Id = Guid.NewGuid(),
             ChannelProductId = channelProductId,
             Value = value,
-            Type = ChannelCodes.Wildberries,
             CreatedAt = DateTimeOffset.UtcNow.AddDays(-1),
         };
     }

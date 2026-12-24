@@ -32,11 +32,6 @@ public record ChannelProductCard
     public List<string> Barcodes { get; init; } = new();
 
     /// <summary>
-    /// Channel whose barcodes these are, so Catalog can label them without knowing the channel.
-    /// </summary>
-    public string? BarcodeType { get; init; }
-
-    /// <summary>
     /// Outer package length in cm, as reported by the marketplace.
     /// </summary>
     public decimal? LengthCm { get; init; }

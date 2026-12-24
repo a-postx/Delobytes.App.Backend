@@ -377,7 +377,6 @@ public class UpdateProductCommandHandlerTests
             Id = Guid.NewGuid(),
             ProductId = product.Id,
             Value = "4600000000001",
-            Type = "wildberries",
             IsDefault = true,
         });
 

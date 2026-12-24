@@ -397,7 +397,6 @@ public class PnlLineAggregatorTests
             ExternalLineId = "eBl.rbcae8cd5eb1f4ed7848aed79801a9d95.0.0",
             ExternalProductId = "174371959",
             Kind = kind,
-            Type = type,
             Amount = amount,
             Direction = direction,
             Currency = "RUB",

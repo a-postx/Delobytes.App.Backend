@@ -409,7 +409,6 @@ public class ProductsImportOrchestratorPagingTests
                 ExternalProductId = (firstId + index).ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Name = "Card " + (firstId + index),
                 ChannelCode = "ozon",
-                BarcodeType = "ozon",
             });
         }
 

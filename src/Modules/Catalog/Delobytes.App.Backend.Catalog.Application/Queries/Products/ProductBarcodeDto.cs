@@ -11,9 +11,5 @@ public class ProductBarcodeDto
     public Guid? Id { get; set; }
 
     public string Value { get; set; } = default!;
-
-    /// <summary>Barcode symbology, e.g. "EAN13". A missing value is stored as "EAN13".</summary>
-    public string? Type { get; set; }
-
     public bool IsDefault { get; set; }
 }

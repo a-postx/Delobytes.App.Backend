@@ -15,13 +15,6 @@ public class ProductBarcode : ITenantScoped, IAuditableEntity, IRowVersionedEnti
 
     public string Value { get; set; } = default!;
 
-    /// <summary>
-    /// Barcode symbology, e.g. <see cref="BarcodeTypes.Ean13"/>. Not a channel code: the channel's
-    /// own copy of a barcode and its reported type live on <see cref="ChannelProductBarcode"/>.
-    /// Stored as free text so a new symbology needs no migration.
-    /// </summary>
-    public string? Type { get; set; }
-
     /// <summary>True for the barcode printed on the product label.</summary>
     public bool IsDefault { get; set; }
 

@@ -1,5 +1,4 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
-using Delobytes.App.Backend.Catalog.Domain;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 
@@ -106,18 +105,6 @@ public static class ProductCardNormalizer
         }
 
         return sources;
-    }
-
-    /// <summary>
-    /// Type the channel reports for its barcode. Used for
-    /// <see cref="Delobytes.App.Backend.Catalog.Domain.Entities.ChannelProductBarcode"/> only:
-    /// canonical barcodes carry a symbology (<see cref="BarcodeTypes.Ean13"/>), not a channel code.
-    /// </summary>
-    /// <param name="card">Card of the channel.</param>
-    /// <returns>The barcode type of the card.</returns>
-    public static string ResolveBarcodeType(ChannelProductCard card)
-    {
-        return card.BarcodeType ?? card.ChannelCode;
     }
 
     /// <summary>Maps the channel code to the value stored as <c>ProductPhoto.Source</c>.</summary>

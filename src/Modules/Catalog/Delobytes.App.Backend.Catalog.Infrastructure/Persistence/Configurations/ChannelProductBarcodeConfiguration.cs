@@ -23,9 +23,6 @@ public class ChannelProductBarcodeConfiguration : IEntityTypeConfiguration<Chann
             .HasMaxLength(100)
             .IsRequired();
 
-        builder.Property(cpb => cpb.Type)
-            .HasMaxLength(50);
-
         builder.Property(cpb => cpb.CreatedAt)
             .IsRequired();
 

@@ -1,6 +1,9 @@
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Contracts.Interfaces;
 
+// Layer rule: the domain holds entity invariants and pure calculations over entities and enums.
+// No I/O, repositories, clocks or external contract models live here. Orchestration, persistence,
+// mapping of external payloads and user-facing messages belong to the application layer.
 namespace Delobytes.App.Backend.Catalog.Domain.Entities;
 
 /// <summary>
@@ -253,7 +256,6 @@ public class Product : ITenantScoped, IAuditableEntity, IRowVersionedEntity
             {
                 ProductId = Id,
                 Value = barcodeValue,
-                Type = BarcodeTypes.Ean13,
                 IsDefault = added.Count == 0,
             };
 

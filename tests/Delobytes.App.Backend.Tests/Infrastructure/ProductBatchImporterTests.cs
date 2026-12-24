@@ -68,7 +68,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
 
         product.Barcodes.Should().HaveCount(1);
         product.Barcodes.First().Value.Should().Be("1234567890123");
-        product.Barcodes.First().Type.Should().Be(BarcodeTypes.Ean13);
 
         product.ChannelProducts.Should().HaveCount(1);
         ChannelProduct channelProduct = product.ChannelProducts.First();
@@ -102,7 +101,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Test Product",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" },
@@ -223,7 +221,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Updated Name",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" },
@@ -317,7 +314,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Updated Name",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" },
@@ -458,7 +454,7 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
 
         products.Should().HaveCount(1);
         products[0].ChannelProducts.Should().HaveCount(1);
-        products[0].Barcodes.Where(b => b.Type == BarcodeTypes.Ean13).Should().HaveCount(1);
+        products[0].Barcodes.Should().ContainSingle();
 
         publishEndpointMock.Verify(
             p => p.Publish(
@@ -512,7 +508,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product from WB",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" }
@@ -569,7 +564,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
             Id = Guid.NewGuid(),
             ProductId = existingProduct.Id,
             Value = "9876543210987",
-            Type = "EAN13",
             IsDefault = true,
             CreatedAt = DateTimeOffset.UtcNow.AddDays(-10)
         };
@@ -587,7 +581,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product from WB",
             OfferId = "WB-SKU-001",
             Barcodes = new List<string> { "9876543210987", "1111111111111" }
@@ -667,7 +660,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Ambiguous Product",
             OfferId = "SKU-001",
             Barcodes = new List<string>()
@@ -736,7 +728,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
             Id = Guid.NewGuid(),
             ProductId = existingProduct.Id,
             Value = "1111111111111",
-            Type = "WB",
             IsDefault = false,
             CreatedAt = DateTimeOffset.UtcNow.AddDays(-1)
         };
@@ -755,7 +746,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1111111111111", "2222222222222" }
@@ -800,7 +790,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1111111111111", "2222222222222" }
@@ -848,7 +837,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Shared Product",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" }
@@ -885,7 +873,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product Without Channel",
             OfferId = "SKU-001",
             Barcodes = new List<string>()
@@ -950,7 +937,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Updated Product Name",
             OfferId = "NEW-VENDOR-CODE", // Изменился!
             Barcodes = new List<string> { "1234567890123" },
@@ -1033,7 +1019,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product With Photos",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" },
@@ -1112,7 +1097,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product With Broken Photos",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" },
@@ -1328,7 +1312,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Test Product",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" },
@@ -1436,7 +1419,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Test Product",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" },
@@ -1489,7 +1471,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
             Id = Guid.NewGuid(),
             ProductId = existingProduct.Id,
             Value = "1111111111111",
-            Type = ChannelCodes.Wildberries,
             IsDefault = true,
             CreatedAt = DateTimeOffset.UtcNow.AddDays(-10),
         });
@@ -1505,7 +1486,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "777000111",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Card Name",
             OfferId = "CARD-ART",
             Barcodes = new List<string> { "1111111111111" },
@@ -1548,7 +1528,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "555000222",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Channel draft",
             OfferId = null,
             Barcodes = new List<string>(),
@@ -1612,7 +1591,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "777000333",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Card with the same seller article",
             OfferId = "SHARED-ART",
             Barcodes = new List<string>(),
@@ -1668,7 +1646,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "777000444",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Ambiguous card",
             OfferId = "DUP-ART",
             Barcodes = new List<string>(),
@@ -1706,7 +1683,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Card name",
             Description = "Card description",
             OfferId = "SKU-COPY",
@@ -1766,7 +1742,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "111000111",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Card on the first channel",
             OfferId = "ART-WB",
             Barcodes = new List<string> { "4600000000009" },
@@ -1776,7 +1751,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "222000222",
             ChannelCode = "ozon",
-            BarcodeType = "ozon",
             Name = "Card on the second channel",
             OfferId = "ART-OZON",
             Barcodes = new List<string> { "4600000000009" },
@@ -1814,7 +1788,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product",
             OfferId = "ART-1",
             Barcodes = new List<string> { "4600000000002" },
@@ -1834,7 +1807,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product",
             OfferId = "ART-2",
             Barcodes = new List<string> { "4600000000002" },
@@ -1877,7 +1849,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "new-external-id",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Second card of the same product",
             OfferId = "ART-X",
             Barcodes = new List<string>(),
@@ -1925,7 +1896,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "777000555",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Card pointing at two products",
             OfferId = "NO-MATCH",
             Barcodes = new List<string> { "1111111111111", "2222222222222" },
@@ -1962,7 +1932,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product without dimensions",
             OfferId = "SKU-DIM",
             Barcodes = new List<string> { "4600000000003" },
@@ -1986,7 +1955,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product without dimensions",
             OfferId = "SKU-DIM",
             Barcodes = new List<string> { "4600000000003" },
@@ -2026,7 +1994,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product",
             OfferId = "SKU-ONCE",
             Barcodes = new List<string> { "4600000000004" },
@@ -2043,7 +2010,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product",
             OfferId = "SKU-ONCE",
             Barcodes = new List<string> { "4600000000004" },
@@ -2091,7 +2057,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product",
             OfferId = "SKU-PARTIAL",
             Barcodes = new List<string> { "4600000000005" },
@@ -2108,7 +2073,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product",
             OfferId = "SKU-PARTIAL",
             Barcodes = new List<string> { "4600000000005" },
@@ -2201,7 +2165,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Test Product",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" },
@@ -2247,7 +2210,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
             Id = Guid.NewGuid(),
             ProductId = productId,
             Value = value,
-            Type = ChannelCodes.Wildberries,
             IsDefault = false,
             CreatedAt = DateTimeOffset.UtcNow.AddDays(-10)
         };
@@ -2271,7 +2233,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Test Product",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" },
@@ -2286,7 +2247,6 @@ public class ProductBatchImporterTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Test Product",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" },

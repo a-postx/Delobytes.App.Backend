@@ -115,7 +115,6 @@ internal static class WildberriesCardMapper
             ExternalProductId = dto.NmId.ToString(CultureInfo.InvariantCulture),
             OfferId = dto.VendorCode ?? string.Empty,
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = dto.Title ?? string.Empty,
             Description = dto.Description,
             Barcodes = barcodes,

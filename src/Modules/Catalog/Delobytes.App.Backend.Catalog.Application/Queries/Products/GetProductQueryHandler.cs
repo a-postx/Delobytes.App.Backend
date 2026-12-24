@@ -92,7 +92,6 @@ public class GetProductQueryHandler : IRequestHandler<GetProductQuery, GetProduc
                 {
                     Id = b.Id,
                     Value = b.Value,
-                    Type = b.Type,
                     IsDefault = b.IsDefault,
                 })
                 .ToList(),

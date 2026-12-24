@@ -359,7 +359,6 @@ public class ProductPhotoSplitTests
         {
             ExternalProductId = externalProductId,
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Card " + externalProductId,
             OfferId = offerId,
             Barcodes = new List<string> { barcode },
@@ -377,7 +376,6 @@ public class ProductPhotoSplitTests
         {
             ExternalProductId = externalProductId,
             ChannelCode = ChannelCodes.Ozon,
-            BarcodeType = ChannelCodes.Ozon,
             Name = "Card " + externalProductId,
             OfferId = offerId,
             Barcodes = new List<string> { barcode },

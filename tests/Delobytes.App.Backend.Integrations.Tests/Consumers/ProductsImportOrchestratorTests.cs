@@ -179,7 +179,6 @@ public class ProductsImportOrchestratorTests
             Name = $"Product {nmId}",
             OfferId = $"SKU-{nmId}",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
         };
     }
 

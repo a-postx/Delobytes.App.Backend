@@ -52,7 +52,6 @@ internal static class OzonCardMapper
             Photos = photos,
             ChannelSpecificData = BuildChannelSpecificData(item, photos),
             ChannelCode = ChannelCatalog.OzonCode,
-            BarcodeType = ChannelCatalog.OzonCode,
         };
     }
 

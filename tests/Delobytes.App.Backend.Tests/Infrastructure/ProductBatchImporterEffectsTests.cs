@@ -110,7 +110,6 @@ public class ProductBatchImporterEffectsTests : ProductBatchImporterTestBase
         {
             ExternalProductId = externalProductId,
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Imported product",
             OfferId = offerId,
             Barcodes = new List<string> { barcode },

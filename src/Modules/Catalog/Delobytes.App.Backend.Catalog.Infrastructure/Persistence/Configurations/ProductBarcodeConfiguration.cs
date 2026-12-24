@@ -20,9 +20,6 @@ public class ProductBarcodeConfiguration : IEntityTypeConfiguration<ProductBarco
             .HasMaxLength(100)
             .IsRequired();
 
-        builder.Property(pb => pb.Type)
-            .HasMaxLength(50);
-
         builder.Property(pb => pb.IsDefault)
             .IsRequired();
 

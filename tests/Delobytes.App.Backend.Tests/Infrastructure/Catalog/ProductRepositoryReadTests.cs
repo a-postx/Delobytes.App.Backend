@@ -256,7 +256,6 @@ public class ProductRepositoryReadTests
             Id = Guid.NewGuid(),
             ProductId = productId,
             Value = value,
-            Type = "EAN13",
             IsDefault = isDefault,
             CreatedAt = DateTimeOffset.UtcNow,
         };
@@ -313,7 +312,6 @@ public class ProductRepositoryReadTests
             Id = Guid.NewGuid(),
             ChannelProductId = link.Id,
             Value = "4600000000001",
-            Type = "EAN13",
             CreatedAt = DateTimeOffset.UtcNow,
         });
 

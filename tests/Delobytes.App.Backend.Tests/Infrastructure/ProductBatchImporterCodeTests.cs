@@ -53,7 +53,6 @@ public class ProductBatchImporterCodeTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Product with a code",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" },
@@ -98,7 +97,6 @@ public class ProductBatchImporterCodeTests : ProductBatchImporterTestBase
         {
             ExternalProductId = "123456789",
             ChannelCode = ChannelCodes.Wildberries,
-            BarcodeType = ChannelCodes.Wildberries,
             Name = "Renamed product",
             OfferId = "SKU-001",
             Barcodes = new List<string> { "1234567890123" },
