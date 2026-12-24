@@ -42,13 +42,13 @@ public class IntegrationsControllerJobTests
                     && q.Status == statuses
                     && q.Page == 2
                     && q.PageSize == 10
-                    && q.SortBy == "completedAt"
+                    && q.SortBy == "createdAt"
                     && q.SortDir == "asc"),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(expected);
 
         ActionResult<GetJobsResponse> result = await _controller.GetJobs(
-            "products-import", types, connectionId, statuses, 2, 10, "completedAt", "asc", CancellationToken.None);
+            "products-import", types, connectionId, statuses, 2, 10, "createdAt", "asc", CancellationToken.None);
 
         OkObjectResult okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
         okResult.Value.Should().BeSameAs(expected);

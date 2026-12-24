@@ -114,19 +114,9 @@ public class JobRunRepository : IJobRunRepository
     {
         // Whitelist only: a client string never reaches EF.Property or an expression build.
         // ThenBy(Id) keeps paging stable when the sort key has duplicates.
-        switch (sortBy?.ToLowerInvariant())
-        {
-            case "completedat":
-                // Unfinished runs have no completion date and stay at the end in either direction.
-                return descending
-                    ? query.OrderBy(j => j.CompletedAt == null).ThenByDescending(j => j.CompletedAt).ThenBy(j => j.Id)
-                    : query.OrderBy(j => j.CompletedAt == null).ThenBy(j => j.CompletedAt).ThenBy(j => j.Id);
-            case "createdat":
-            default:
-                return descending
-                    ? query.OrderByDescending(j => j.CreatedAt).ThenBy(j => j.Id)
-                    : query.OrderBy(j => j.CreatedAt).ThenBy(j => j.Id);
-        }
+        return descending
+            ? query.OrderByDescending(j => j.CreatedAt).ThenBy(j => j.Id)
+            : query.OrderBy(j => j.CreatedAt).ThenBy(j => j.Id);
     }
 
     /// <inheritdoc/>

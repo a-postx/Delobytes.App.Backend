@@ -48,8 +48,7 @@ public class GetJobsQuery : IRequest<GetJobsResponse>
     public int? PageSize { get; set; }
 
     /// <summary>
-    /// Gets or sets the sort key, resolved against a whitelist: createdAt (default) or completedAt.
-    /// Unknown or missing values fall back to createdAt.
+    /// Gets or sets the sort key. Only createdAt is supported; unknown or missing values fall back to it.
     /// </summary>
     public string? SortBy { get; set; }
 

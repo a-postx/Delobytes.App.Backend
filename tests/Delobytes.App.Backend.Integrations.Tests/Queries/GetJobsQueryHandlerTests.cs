@@ -373,7 +373,7 @@ public class GetJobsQueryHandlerTests
         SetupPage(0, new List<JobRun>());
 
         await CreateHandler().Handle(
-            new GetJobsQuery { SortBy = "completedAt", SortDir = "asc" },
+            new GetJobsQuery { SortBy = "createdAt", SortDir = "asc" },
             CancellationToken.None);
 
         _jobRunRepo.Verify(
@@ -383,7 +383,7 @@ public class GetJobsQueryHandlerTests
                 It.IsAny<JobStatus[]?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
-                "completedAt",
+                "createdAt",
                 false,
                 It.IsAny<CancellationToken>()),
             Times.Once);

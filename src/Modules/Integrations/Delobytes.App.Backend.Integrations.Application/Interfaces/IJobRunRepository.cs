@@ -40,7 +40,7 @@ public interface IJobRunRepository
     /// <param name="statuses">Optional status filter; null or empty means "all statuses".</param>
     /// <param name="skip">Rows to skip, or null for no paging.</param>
     /// <param name="take">Page size, or null for no paging.</param>
-    /// <param name="sortBy">Sort key: "createdAt" (default) or "completedAt".</param>
+    /// <param name="sortBy">Sort key; only "createdAt" is supported.</param>
     /// <param name="descending">Sort direction; defaults to newest first for the chosen key.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     public Task<(int TotalCount, List<JobRun> Items)> GetPagedAsync(
