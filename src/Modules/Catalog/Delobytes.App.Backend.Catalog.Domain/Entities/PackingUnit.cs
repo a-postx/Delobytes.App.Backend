@@ -6,8 +6,6 @@ namespace Delobytes.App.Backend.Catalog.Domain.Entities;
 /// Represents one packed unit of a product as it is shipped to a sales channel.
 /// Holds the outer dimensions and gross weight that marketplace volume tariffs
 /// and carrier APIs are calculated from.
-/// Packaging material is a separate <see cref="Component"/>: one purchased roll
-/// or box serves many shipped units, so dimensions cannot live on the component.
 /// </summary>
 public class PackingUnit : ITenantScoped
 {

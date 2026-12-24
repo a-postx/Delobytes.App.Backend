@@ -17,7 +17,7 @@ namespace Delobytes.App.Backend.Catalog.Application.Products;
 /// that the projection receives the primary photo URL together with the link, instead of learning
 /// the link first and the photo never.
 /// </remarks>
-public class ProductImportEffectsPublisher
+public class ProductImportPostProcessingPublisher
 {
     /// <summary>
     /// Size variant of the photo the Sales-side projection shows for a product. Matches the
@@ -28,20 +28,20 @@ public class ProductImportEffectsPublisher
     private readonly IProductImportStore _store;
     private readonly IProductPhotoService _photoService;
     private readonly IEventPublisher _eventPublisher;
-    private readonly ILogger<ProductImportEffectsPublisher> _logger;
+    private readonly ILogger<ProductImportPostProcessingPublisher> _logger;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="ProductImportEffectsPublisher"/> class.
+    /// Initializes a new instance of the <see cref="ProductImportPostProcessingPublisher"/> class.
     /// </summary>
     /// <param name="store">Persistence port of the import.</param>
     /// <param name="photoService">Photo import service.</param>
     /// <param name="eventPublisher">Event publisher.</param>
     /// <param name="logger">Logger instance.</param>
-    public ProductImportEffectsPublisher(
+    public ProductImportPostProcessingPublisher(
         IProductImportStore store,
         IProductPhotoService photoService,
         IEventPublisher eventPublisher,
-        ILogger<ProductImportEffectsPublisher> logger)
+        ILogger<ProductImportPostProcessingPublisher> logger)
     {
         _store = store;
         _photoService = photoService;
@@ -50,17 +50,17 @@ public class ProductImportEffectsPublisher
     }
 
     /// <summary>Applies the effects of the cards the batch saved.</summary>
-    /// <param name="effects">Effects of the cards that reached the commit.</param>
+    /// <param name="processingData">Effects of the cards that reached the commit.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    public async Task PublishAsync(IReadOnlyList<CardEffects> effects, CancellationToken cancellationToken)
+    public async Task PublishAsync(IReadOnlyList<CardPostProcessingData> processingData, CancellationToken cancellationToken)
     {
-        if (effects.Count == 0)
+        if (processingData.Count == 0)
         {
             return;
         }
 
-        await ImportPhotosAsync(effects, cancellationToken);
-        await PublishLinksAsync(effects, cancellationToken);
+        await ImportPhotosAsync(processingData, cancellationToken);
+        await PublishLinksAsync(processingData, cancellationToken);
     }
 
     /// <summary>
@@ -68,11 +68,11 @@ public class ProductImportEffectsPublisher
     /// imported is logged and skipped: it must neither fail the batch nor distort its counters,
     /// since the photo service keeps a Failed row so the next import retries it.
     /// </summary>
-    private async Task ImportPhotosAsync(IReadOnlyList<CardEffects> effects, CancellationToken cancellationToken)
+    private async Task ImportPhotosAsync(IReadOnlyList<CardPostProcessingData> processingData, CancellationToken cancellationToken)
     {
-        foreach (CardEffects effect in effects)
+        foreach (CardPostProcessingData element in processingData)
         {
-            if (effect.CanonicalPhotoOwner is not Product product)
+            if (element.CanonicalPhotoOwner is not Product product)
             {
                 continue;
             }
@@ -81,10 +81,10 @@ public class ProductImportEffectsPublisher
             {
                 ProductPhotoImportResult photoResult = await _photoService.ImportCanonicalPhotosAsync(
                     product,
-                    effect.CanonicalPhotoSources,
+                    element.CanonicalPhotoSources,
                     cancellationToken);
 
-                LogPhotoResult(effect.ExternalProductId, product.Id, photoResult);
+                LogPhotoResult(element.ExternalProductId, product.Id, photoResult);
             }
             catch (OperationCanceledException)
             {
@@ -95,14 +95,14 @@ public class ProductImportEffectsPublisher
                 _logger.LogError(
                     ex,
                     "Failed to import canonical photos for ExternalProductId={ExternalProductId}, ProductId={ProductId}",
-                    effect.ExternalProductId,
+                    element.ExternalProductId,
                     product.Id);
             }
         }
 
-        foreach (CardEffects effect in effects)
+        foreach (CardPostProcessingData element in processingData)
         {
-            if (effect.ChannelPhotoOwner is not ChannelProduct link)
+            if (element.ChannelPhotoOwner is not ChannelProduct link)
             {
                 continue;
             }
@@ -111,10 +111,10 @@ public class ProductImportEffectsPublisher
             {
                 ProductPhotoImportResult photoResult = await _photoService.SyncChannelPhotosAsync(
                     link,
-                    effect.ChannelPhotoSources,
+                    element.ChannelPhotoSources,
                     cancellationToken);
 
-                LogPhotoResult(effect.ExternalProductId, link.ProductId, photoResult);
+                LogPhotoResult(element.ExternalProductId, link.ProductId, photoResult);
             }
             catch (OperationCanceledException)
             {
@@ -125,7 +125,7 @@ public class ProductImportEffectsPublisher
                 _logger.LogError(
                     ex,
                     "Failed to import channel photos for ExternalProductId={ExternalProductId}, ProductId={ProductId}",
-                    effect.ExternalProductId,
+                    element.ExternalProductId,
                     link.ProductId);
             }
         }
@@ -161,13 +161,13 @@ public class ProductImportEffectsPublisher
     /// which re-publishes unconditionally. Publication is not transactional with the database, and
     /// this method does not pretend otherwise.
     /// </remarks>
-    private async Task PublishLinksAsync(IReadOnlyList<CardEffects> effects, CancellationToken cancellationToken)
+    private async Task PublishLinksAsync(IReadOnlyList<CardPostProcessingData> processingData, CancellationToken cancellationToken)
     {
         HashSet<Guid> published = new HashSet<Guid>();
 
-        foreach (CardEffects effect in effects)
+        foreach (CardPostProcessingData element in processingData)
         {
-            if (effect.LinkToPublish is not ChannelProduct link)
+            if (element.LinkToPublish is not ChannelProduct link)
             {
                 continue;
             }

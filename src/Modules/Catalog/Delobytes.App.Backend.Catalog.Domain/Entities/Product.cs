@@ -148,4 +148,134 @@ public class Product : ITenantScoped, IAuditableEntity, IRowVersionedEntity
         DeletionRequestedAt = null;
         return true;
     }
+
+    /// <summary>
+    /// Creates the canonical packing unit when the product has none and the dimensions are usable.
+    /// An existing canonical unit is never touched: it is the catalogue's own value, written once.
+    /// </summary>
+    /// <param name="dimensions">Dimensions reported by the channel.</param>
+    /// <param name="now">Time of the import.</param>
+    /// <returns><see langword="true"/> when a row was added.</returns>
+    public bool TryAddCanonicalPackingUnit(PackingDimensions dimensions, DateTimeOffset now)
+    {
+        if (!dimensions.IsUsable)
+        {
+            return false;
+        }
+
+        // Any canonical row, active or not, occupies the filtered unique index.
+        if (PackingUnits.Any(unit => unit.ChannelId == null))
+        {
+            return false;
+        }
+
+        PackingUnits.Add(CreatePackingUnit(channelId: null, dimensions, now));
+        return true;
+    }
+
+    /// <summary>
+    /// Creates or refreshes the packing unit this channel reports. The canonical row is left alone.
+    /// </summary>
+    /// <param name="channelId">Channel the unit belongs to.</param>
+    /// <param name="dimensions">Dimensions reported by the channel.</param>
+    /// <param name="now">Time of the import.</param>
+    /// <returns><see langword="true"/> when a row was created or changed.</returns>
+    public bool TrySynchronizeChannelPackingUnit(Guid channelId, PackingDimensions dimensions, DateTimeOffset now)
+    {
+        if (!dimensions.IsUsable)
+        {
+            return false;
+        }
+
+        // Matched by channel regardless of IsActive: the unique index on (ProductId, ChannelId) does
+        // not filter inactivity, so a new row would collide with a deactivated one.
+        PackingUnit? existing = PackingUnits.FirstOrDefault(unit => unit.ChannelId == channelId);
+
+        if (existing == null)
+        {
+            PackingUnits.Add(CreatePackingUnit(channelId, dimensions, now));
+            return true;
+        }
+
+        bool hasChanges = false;
+
+        if (existing.LengthCm != dimensions.LengthCm)
+        {
+            existing.LengthCm = dimensions.LengthCm;
+            hasChanges = true;
+        }
+
+        if (existing.WidthCm != dimensions.WidthCm)
+        {
+            existing.WidthCm = dimensions.WidthCm;
+            hasChanges = true;
+        }
+
+        if (existing.HeightCm != dimensions.HeightCm)
+        {
+            existing.HeightCm = dimensions.HeightCm;
+            hasChanges = true;
+        }
+
+        if (existing.WeightKg != dimensions.WeightKg)
+        {
+            existing.WeightKg = dimensions.WeightKg;
+            hasChanges = true;
+        }
+
+        if (!existing.IsActive)
+        {
+            existing.IsActive = true;
+            hasChanges = true;
+        }
+
+        if (hasChanges)
+        {
+            existing.UpdatedAt = now;
+        }
+
+        return hasChanges;
+    }
+
+    /// <summary>
+    /// Gives the product its canonical barcodes. Only values the caller has already verified as free
+    /// are passed; the first one is marked default.
+    /// </summary>
+    /// <param name="barcodes">Available barcode values in the order reported by the channel.</param>
+    /// <returns>The rows added to the canonical set.</returns>
+    public IReadOnlyList<ProductBarcode> AssignCanonicalBarcodes(IReadOnlyList<string> barcodes)
+    {
+        List<ProductBarcode> added = new List<ProductBarcode>(barcodes.Count);
+
+        foreach (string barcodeValue in barcodes)
+        {
+            ProductBarcode barcode = new ProductBarcode
+            {
+                ProductId = Id,
+                Value = barcodeValue,
+                Type = BarcodeTypes.Ean13,
+                IsDefault = added.Count == 0,
+            };
+
+            Barcodes.Add(barcode);
+            added.Add(barcode);
+        }
+
+        return added;
+    }
+
+    private PackingUnit CreatePackingUnit(Guid? channelId, PackingDimensions dimensions, DateTimeOffset now)
+    {
+        return new PackingUnit
+        {
+            ProductId = Id,
+            ChannelId = channelId,
+            LengthCm = dimensions.LengthCm,
+            WidthCm = dimensions.WidthCm,
+            HeightCm = dimensions.HeightCm,
+            WeightKg = dimensions.WeightKg,
+            IsActive = true,
+            CreatedAt = now,
+        };
+    }
 }

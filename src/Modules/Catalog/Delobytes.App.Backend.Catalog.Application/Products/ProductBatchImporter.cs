@@ -22,9 +22,8 @@ public class ProductBatchImporter
     private readonly IProductImportStore _store;
     private readonly ProductCardMatcher _matcher;
     private readonly ChannelProductUpserter _upserter;
-    private readonly CardBarcodePolicy _barcodes;
     private readonly ProductCodeResolver _codes;
-    private readonly ProductImportEffectsPublisher _effects;
+    private readonly ProductImportPostProcessingPublisher _postProcessingPublisher;
     private readonly IEventPublisher _eventPublisher;
     private readonly ILogger<ProductBatchImporter> _logger;
     private readonly TimeProvider _timeProvider;
@@ -35,9 +34,8 @@ public class ProductBatchImporter
     /// <param name="store">Persistence port of the import.</param>
     /// <param name="matcher">Resolves a card to a catalogue product.</param>
     /// <param name="upserter">Writes a card onto a channel-product link.</param>
-    /// <param name="barcodes">Barcode rules of the import.</param>
     /// <param name="codes">Issues product codes and SKUs.</param>
-    /// <param name="effects">Post-commit photos and link publication.</param>
+    /// <param name="publisher">Post-commit photos and link publication.</param>
     /// <param name="eventPublisher">Event publisher.</param>
     /// <param name="logger">Logger instance.</param>
     /// <param name="timeProvider">Clock source.</param>
@@ -45,9 +43,8 @@ public class ProductBatchImporter
         IProductImportStore store,
         ProductCardMatcher matcher,
         ChannelProductUpserter upserter,
-        CardBarcodePolicy barcodes,
         ProductCodeResolver codes,
-        ProductImportEffectsPublisher effects,
+        ProductImportPostProcessingPublisher publisher,
         IEventPublisher eventPublisher,
         ILogger<ProductBatchImporter> logger,
         TimeProvider timeProvider)
@@ -55,9 +52,8 @@ public class ProductBatchImporter
         _store = store;
         _matcher = matcher;
         _upserter = upserter;
-        _barcodes = barcodes;
         _codes = codes;
-        _effects = effects;
+        _postProcessingPublisher = publisher;
         _eventPublisher = eventPublisher;
         _logger = logger;
         _timeProvider = timeProvider;
@@ -79,13 +75,13 @@ public class ProductBatchImporter
             message.IsLastBatch);
 
         ProductImportCounters counters = new ProductImportCounters();
-        List<CardEffects> effects = new List<CardEffects>();
+        List<CardPostProcessingData> postProcessingData = new List<CardPostProcessingData>();
 
         using (IProductImportBatchTransaction transaction = await _store.BeginBatchAsync(cancellationToken))
         {
             try
             {
-                await ProcessCardsAsync(message, transaction, counters, effects, cancellationToken);
+                await ProcessCardsAsync(message, transaction, counters, postProcessingData, cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
             }
             catch (Exception ex)
@@ -105,7 +101,7 @@ public class ProductBatchImporter
         // The transaction is closed: products, channel products, barcodes and packing units are
         // durable. Photos are downloaded and the links are announced now, outside any database
         // transaction, and failures there are logged instead of failing the batch.
-        await _effects.PublishAsync(effects, cancellationToken);
+        await _postProcessingPublisher.PublishAsync(postProcessingData, cancellationToken);
 
         ProductBatchImportCompletedEvent completedEvent = new ProductBatchImportCompletedEvent
         {
@@ -136,7 +132,7 @@ public class ProductBatchImporter
         ProductBatchImportRequestedEvent message,
         IProductImportBatchTransaction transaction,
         ProductImportCounters counters,
-        List<CardEffects> effects,
+        List<CardPostProcessingData> postProcessingElements,
         CancellationToken cancellationToken)
     {
         Channel? channel = await _store.FindChannelAsync(message.ChannelId, cancellationToken);
@@ -162,16 +158,15 @@ public class ProductBatchImporter
                         message.ChannelId,
                         cancellationToken);
 
-                    // Now one flush per card instead of one per batch.
                     await cardScope.SaveAsync(cancellationToken);
 
                     counters.Record(outcome.Status);
 
                     // Only a card that reached this point may leave work behind: a card that was
                     // rolled back must not have its photos downloaded or its link announced.
-                    if (outcome.Effects != null)
+                    if (outcome.PostProcessingData != null)
                     {
-                        effects.Add(outcome.Effects);
+                        postProcessingElements.Add(outcome.PostProcessingData);
                     }
                 }
                 catch (Exception ex)
@@ -214,11 +209,11 @@ public class ProductBatchImporter
 
         if (existingLink != null)
         {
-            bool changed = _upserter.Apply(existingLink, card, barcodes, now);
+            bool changed = _upserter.RefreshExisting(existingLink, card, barcodes, now);
 
             return new CardImportOutcome(
                 changed ? ImportStatus.Updated : ImportStatus.Skipped,
-                BuildEffects(card, existingLink, canonicalPhotoOwner: null));
+                BuildProcessingData(card, existingLink, canonicalPhotoOwner: null));
         }
 
         // A card with neither barcode nor seller article carries nothing that could identify it.
@@ -232,7 +227,7 @@ public class ProductBatchImporter
                 channelId,
                 card.ExternalProductId);
 
-            return new CardImportOutcome(ImportStatus.Skipped, Effects: null);
+            return new CardImportOutcome(ImportStatus.Skipped, PostProcessingData: null);
         }
 
         ProductMatch match = await _matcher.MatchAsync(card, barcodes, channelId, cancellationToken);
@@ -248,7 +243,7 @@ public class ProductBatchImporter
                 channelId,
                 card.ExternalProductId);
 
-            return new CardImportOutcome(ImportStatus.Skipped, Effects: null);
+            return new CardImportOutcome(ImportStatus.Skipped, PostProcessingData: null);
         }
 
         if (match.Product != null)
@@ -303,14 +298,14 @@ public class ProductBatchImporter
                 product.Id,
                 existingLink.ExternalProductId);
 
-            return new CardImportOutcome(ImportStatus.Skipped, Effects: null);
+            return new CardImportOutcome(ImportStatus.Skipped, PostProcessingData: null);
         }
 
         ChannelProduct link = _upserter.Create(product, card, channelId, barcodes, now);
 
         return new CardImportOutcome(
             ImportStatus.Updated,
-            BuildEffects(card, link, canonicalPhotoOwner: null));
+            BuildProcessingData(card, link, canonicalPhotoOwner: null));
     }
 
     private async Task<CardImportOutcome> CreateNewProductAsync(
@@ -334,7 +329,6 @@ public class ProductBatchImporter
             Name = ProductCardNormalizer.TrimName(card.Name),
             Description = ProductCardNormalizer.TrimDescription(card.Description),
             CreationSource = ProductCardNormalizer.ResolveCreationSource(card),
-            CreatedAt = now,
         };
 
         _store.AddProduct(product);
@@ -344,17 +338,55 @@ public class ProductBatchImporter
         // The only place canonical barcodes are written by an import: this is the product's first
         // appearance, so its card's values are the best statement of its identity the catalogue will
         // ever get. Later imports keep the channel's values on the link instead.
-        await _barcodes.AssignCanonicalAsync(
+        await AssignCanonicalBarcodesAsync(
             product,
             channelId,
             card.ExternalProductId,
             barcodes,
-            now,
             cancellationToken);
 
         return new CardImportOutcome(
             ImportStatus.Created,
-            BuildEffects(card, link, canonicalPhotoOwner: product));
+            BuildProcessingData(card, link, canonicalPhotoOwner: product));
+    }
+
+    public async Task AssignCanonicalBarcodesAsync(
+        Product product,
+        Guid channelId,
+        string externalProductId,
+        IReadOnlyList<string> barcodes,
+        CancellationToken cancellationToken)
+    {
+        if (barcodes.Count == 0)
+        {
+            return;
+        }
+
+        IReadOnlySet<string> taken = await _store
+            .FindTakenCanonicalBarcodesAsync(barcodes, product.Id, cancellationToken);
+
+        List<string> available = new List<string>(barcodes.Count);
+
+        foreach (string barcodeValue in barcodes)
+        {
+            if (taken.Contains(barcodeValue))
+            {
+                _logger.LogWarning(
+                    "ChannelId={ChannelId}, ExternalProductId={ExternalProductId}: barcode {Barcode} is already the canonical barcode of another product; keeping it on the channel link only.",
+                    channelId,
+                    externalProductId,
+                    barcodeValue);
+
+                continue;
+            }
+
+            available.Add(barcodeValue);
+        }
+
+        foreach (ProductBarcode barcode in product.AssignCanonicalBarcodes(available))
+        {
+            _store.AddProductBarcode(barcode);
+        }
     }
 
     /// <summary>
@@ -363,14 +395,11 @@ public class ProductBatchImporter
     /// and re-announces the link: a link created before this event existed, or one whose earlier
     /// publication failed, is healed by the next import of the same card.
     /// </summary>
-    private static CardEffects BuildEffects(
-        ChannelProductCard card,
-        ChannelProduct link,
-        Product? canonicalPhotoOwner)
+    private static CardPostProcessingData BuildProcessingData(ChannelProductCard card, ChannelProduct link, Product? canonicalPhotoOwner)
     {
         List<MarketplacePhotoSource> sources = ProductCardNormalizer.BuildPhotoSources(card);
 
-        return new CardEffects
+        return new CardPostProcessingData
         {
             ExternalProductId = card.ExternalProductId,
             CanonicalPhotoOwner = canonicalPhotoOwner,

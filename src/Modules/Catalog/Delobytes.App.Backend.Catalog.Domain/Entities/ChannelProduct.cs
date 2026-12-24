@@ -122,4 +122,125 @@ public class ChannelProduct : ITenantScoped
     /// Navigation property: the channel.
     /// </summary>
     public Channel Channel { get; set; } = default!;
+
+    /// <summary>
+    /// Refreshes the channel-owned card fields from the latest import and reactivates the link.
+    /// </summary>
+    /// <param name="name">Trimmed card name.</param>
+    /// <param name="description">Trimmed card description.</param>
+    /// <param name="externalSku">Trimmed seller's article.</param>
+    /// <param name="channelSpecificData">Channel-specific payload.</param>
+    /// <param name="now">Time of the import.</param>
+    /// <returns><see langword="true"/> when a stored value changed.</returns>
+    public bool SynchronizeCard(
+        string? name,
+        string? description,
+        string? externalSku,
+        string? channelSpecificData,
+        DateTimeOffset now)
+    {
+        bool hasChanges = false;
+
+        if (!string.Equals(Name, name, StringComparison.Ordinal))
+        {
+            Name = name;
+            hasChanges = true;
+        }
+
+        if (!string.Equals(Description, description, StringComparison.Ordinal))
+        {
+            Description = description;
+            hasChanges = true;
+        }
+
+        if (!string.Equals(ExternalSku, externalSku, StringComparison.Ordinal))
+        {
+            ExternalSku = externalSku;
+            hasChanges = true;
+        }
+
+        if (!string.Equals(ChannelSpecificData, channelSpecificData, StringComparison.Ordinal))
+        {
+            ChannelSpecificData = channelSpecificData;
+            hasChanges = true;
+        }
+
+        // Reactivation is unconditional: the card is in the listing, so the link is live again.
+        if (!IsActive)
+        {
+            IsActive = true;
+            hasChanges = true;
+        }
+
+        if (Status != ChannelProductStatus.Active)
+        {
+            Status = ChannelProductStatus.Active;
+            hasChanges = true;
+        }
+
+        if (ExternalStatus != null)
+        {
+            ExternalStatus = null;
+            hasChanges = true;
+        }
+
+        LastSyncedAt = now;
+
+        return hasChanges;
+    }
+
+    /// <summary>
+    /// Replaces the barcodes the channel reports for the card with <paramref name="barcodes"/>:
+    /// values the channel no longer reports are removed, the rest are added. An empty incoming set
+    /// is read as "the channel said nothing", not "the channel dropped every barcode", and leaves
+    /// the stored set untouched.
+    /// </summary>
+    /// <param name="barcodes">Normalised barcodes of the card.</param>
+    /// <param name="barcodeType">Type the channel reports for its barcodes.</param>
+    /// <param name="now">Time of the import.</param>
+    /// <returns><see langword="true"/> when a row was added or removed.</returns>
+    public bool ReplaceBarcodes(IReadOnlyList<string> barcodes, string barcodeType, DateTimeOffset now)
+    {
+        HashSet<string> newValues = barcodes.ToHashSet(StringComparer.Ordinal);
+
+        if (newValues.Count == 0)
+        {
+            return false;
+        }
+
+        bool hasChanges = false;
+
+        foreach (ChannelProductBarcode existing in Barcodes.ToList())
+        {
+            if (!newValues.Contains(existing.Value))
+            {
+                Barcodes.Remove(existing);
+                hasChanges = true;
+            }
+        }
+
+        HashSet<string> storedValues = Barcodes
+            .Select(barcode => barcode.Value)
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (string barcodeValue in newValues)
+        {
+            if (storedValues.Contains(barcodeValue))
+            {
+                continue;
+            }
+
+            Barcodes.Add(new ChannelProductBarcode
+            {
+                ChannelProductId = Id,
+                Value = barcodeValue,
+                Type = barcodeType,
+                CreatedAt = now,
+            });
+
+            hasChanges = true;
+        }
+
+        return hasChanges;
+    }
 }

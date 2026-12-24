@@ -1,4 +1,4 @@
-namespace Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
+namespace Delobytes.App.Backend.Catalog.Domain.Calculation;
 
 /// <summary>
 /// Reason a cost breakdown is not complete.

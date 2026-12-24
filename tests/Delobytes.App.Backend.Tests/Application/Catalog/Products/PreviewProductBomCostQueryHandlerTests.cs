@@ -3,6 +3,7 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
 using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
+using Delobytes.App.Backend.Catalog.Domain.Calculation;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Contracts.Accounting;
@@ -366,9 +367,8 @@ public class PreviewProductBomCostQueryHandlerTests
         DateOnly asOf = new DateOnly(2026, 3, 15);
 
         CostWarning missingBomWarning = new CostWarning(
-            CostWarningType.MissingBom,
-            "Состав товара не определён на дату 2026-03-15.",
-            null);
+            CostWarningReason.BomMissing,
+            AsOfDate: asOf);
 
         // An empty draft is valid input: it means "no composition", so labour is still reported on its own.
         CostBreakdown previewBreakdown = new CostBreakdown(
@@ -825,7 +825,11 @@ public class PreviewProductBomCostQueryHandlerTests
             ? new List<CostWarning>()
             : new List<CostWarning>
             {
-                new CostWarning(CostWarningType.MissingComponentPrice, "Нет цены на компонент.", Guid.NewGuid()),
+                new CostWarning(
+                    CostWarningReason.ComponentPriceMissing,
+                    Guid.NewGuid(),
+                    "Компонент",
+                    AsOfDate: asOf),
             };
 
         // In the single-figure basis the buckets stay zero and the figure is the total, exactly as

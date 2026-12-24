@@ -1,6 +1,6 @@
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 
-namespace Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
+namespace Delobytes.App.Backend.Catalog.Domain.Calculation;
 
 /// <summary>
 /// One BOM position as it contributes to the product cost.

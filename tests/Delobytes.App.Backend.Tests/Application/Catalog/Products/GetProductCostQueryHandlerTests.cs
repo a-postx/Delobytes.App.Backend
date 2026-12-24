@@ -3,6 +3,7 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
 using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
+using Delobytes.App.Backend.Catalog.Domain.Calculation;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
@@ -191,9 +192,10 @@ public class GetProductCostQueryHandlerTests
         DateOnly asOf = new DateOnly(2026, 3, 15);
 
         CostWarning warning = new CostWarning(
-            CostWarningType.MissingComponentPrice,
-            "No price found for component",
-            componentId);
+            CostWarningReason.ComponentPriceMissing,
+            componentId,
+            "Фурнитура",
+            AsOfDate: asOf);
 
         CostBreakdown breakdown = new CostBreakdown(
             ProductId: productId,

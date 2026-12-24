@@ -1,6 +1,6 @@
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 
-namespace Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
+namespace Delobytes.App.Backend.Catalog.Domain.Calculation;
 
 /// <summary>
 /// The result of a product cost calculation for one date.

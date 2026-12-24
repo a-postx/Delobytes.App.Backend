@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
+using Delobytes.App.Backend.Catalog.Domain.Calculation;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using FluentAssertions;
@@ -584,7 +585,7 @@ public class ProductCostCalculatorTests
         breakdown.Lines.Should().BeEmpty();
         breakdown.IsComplete.Should().BeTrue(breakdown.Warnings.Count == 0
             ? "the figure needs no other input"
-            : string.Join("; ", breakdown.Warnings.Select(warning => warning.Message)));
+            : string.Join("; ", breakdown.Warnings.Select(warning => CostWarningText.Describe(warning))));
 
         _bomLineRepositoryMock.Verify(
             repository => repository.GetEffectiveAtAsync(It.IsAny<Guid>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()),

@@ -1,3 +1,6 @@
+// Layer rule: the domain holds entity invariants and pure calculations over entities and enums.
+// No I/O, repositories, clocks or external contract models live here. Orchestration, persistence,
+// mapping of external payloads and user-facing messages belong to the application layer.
 namespace Delobytes.App.Backend.Catalog.Domain;
 
 /// <summary>

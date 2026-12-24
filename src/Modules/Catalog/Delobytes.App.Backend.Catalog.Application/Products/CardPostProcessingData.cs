@@ -8,7 +8,7 @@ namespace Delobytes.App.Backend.Catalog.Application.Products;
 /// link to announce to Sales. Collected per card and enqueued only once the card's savepoint has
 /// been released, so a card that was rolled back leaves no effect behind.
 /// </summary>
-public sealed record CardEffects
+public sealed record CardPostProcessingData
 {
     /// <summary>Card identifier, for logging.</summary>
     public string ExternalProductId { get; init; } = string.Empty;
@@ -35,9 +35,9 @@ public sealed record CardEffects
 }
 
 /// <summary>
-/// Outcome of one card: the counter it reports and the effects that follow its commit. Effects are
+/// Outcome of one card: the counter it reports and the post processing data that follow its commit. Data elements are
 /// <c>null</c> for a card that deliberately wrote nothing.
 /// </summary>
 /// <param name="Status">Counter to record.</param>
-/// <param name="Effects">Post-commit work, or <c>null</c>.</param>
-public sealed record CardImportOutcome(ImportStatus Status, CardEffects? Effects);
+/// <param name="PostProcessingData">Post-commit work, or <c>null</c>.</param>
+public sealed record CardImportOutcome(ImportStatus Status, CardPostProcessingData? PostProcessingData);

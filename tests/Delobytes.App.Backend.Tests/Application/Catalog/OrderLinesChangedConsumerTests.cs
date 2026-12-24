@@ -7,6 +7,7 @@ using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 using Delobytes.App.Backend.Catalog.Contracts.Events;
+using Delobytes.App.Backend.Catalog.Domain.Calculation;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Contracts.Accounting;
@@ -182,7 +183,7 @@ public class OrderLinesChangedConsumerTests
     {
         RecordingCostCalculator calculator = new RecordingCostCalculator(
             unitTotal: 10m,
-            warnings: new[] { new CostWarning(CostWarningType.MissingBom, "no bom", null) });
+            warnings: new[] { new CostWarning(CostWarningReason.BomMissing) });
 
         Guid channelProductId = Guid.NewGuid();
 

@@ -104,9 +104,8 @@ public static class ServiceCollectionExtensions
         // tracker, so one card is processed by one graph of collaborators.
         services.AddScoped<ProductCardMatcher>();
         services.AddScoped<ChannelProductUpserter>();
-        services.AddScoped<CardBarcodePolicy>();
         services.AddScoped<ProductCodeResolver>();
-        services.AddScoped<ProductImportEffectsPublisher>();
+        services.AddScoped<ProductImportPostProcessingPublisher>();
         services.AddScoped<ProductBatchImporter>();
         services.AddScoped<ChannelProductStateImporter>();
         services.AddScoped<ProductDeletionService>();

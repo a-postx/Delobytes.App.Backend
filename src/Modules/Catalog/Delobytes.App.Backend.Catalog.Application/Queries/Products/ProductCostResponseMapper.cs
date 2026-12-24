@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
+using Delobytes.App.Backend.Catalog.Domain.Calculation;
 
 namespace Delobytes.App.Backend.Catalog.Application.Queries.Products;
 
@@ -46,7 +47,7 @@ public static class ProductCostResponseMapper
                 .Select(warning => new GetProductCostWarningDto
                 {
                     Type = warning.Type.ToString(),
-                    Message = warning.Message,
+                    Message = CostWarningText.Describe(warning),
                     ComponentId = warning.ComponentId,
                 })
                 .ToList(),

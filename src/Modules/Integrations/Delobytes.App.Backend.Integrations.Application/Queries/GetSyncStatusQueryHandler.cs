@@ -66,9 +66,7 @@ public class GetSyncStatusQueryHandler : IRequestHandler<GetSyncStatusQuery, Get
         _timeProvider = timeProvider;
     }
 
-    public async Task<GetSyncStatusResponse> Handle(
-        GetSyncStatusQuery request,
-        CancellationToken cancellationToken)
+    public async Task<GetSyncStatusResponse> Handle(GetSyncStatusQuery request, CancellationToken cancellationToken)
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
 

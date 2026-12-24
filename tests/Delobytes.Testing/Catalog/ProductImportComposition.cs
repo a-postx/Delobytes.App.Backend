@@ -25,23 +25,20 @@ public static class ProductImportComposition
         INumberAllocator? numberAllocator = null,
         TimeProvider? timeProvider = null)
     {
-        CardBarcodePolicy barcodes = new CardBarcodePolicy(store, Mock.Of<ILogger<CardBarcodePolicy>>());
-
         return new ProductBatchImporter(
             store,
             new ProductCardMatcher(store, Mock.Of<ILogger<ProductCardMatcher>>()),
-            new ChannelProductUpserter(store, barcodes),
-            barcodes,
+            new ChannelProductUpserter(store),
             new ProductCodeResolver(
                 store,
                 numberingSchemes ?? new FakeNumberingSchemeProvider(),
                 numberAllocator ?? new FakeNumberAllocator(),
                 Mock.Of<ILogger<ProductCodeResolver>>()),
-            new ProductImportEffectsPublisher(
+            new ProductImportPostProcessingPublisher(
                 store,
                 photoService,
                 new MassTransitEventPublisher(publishEndpoint),
-                Mock.Of<ILogger<ProductImportEffectsPublisher>>()),
+                Mock.Of<ILogger<ProductImportPostProcessingPublisher>>()),
             new MassTransitEventPublisher(publishEndpoint),
             Mock.Of<ILogger<ProductBatchImporter>>(),
             timeProvider ?? TimeProvider.System);
