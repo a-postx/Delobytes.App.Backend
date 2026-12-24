@@ -65,6 +65,66 @@ jobs:
             TestResults/*.trx
             TestResults/*.cobertura*.xml
 
+  postgres-tests:
+    name: PostgreSQL Integration Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # The fixture skips Testcontainers when this is set and creates its test databases on the
+      # service container instead.
+      DELOBYTES_TEST_PG_CONNECTION: Host=localhost;Port=5432;Database=postgres;Username=postgres;Password=postgres
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore tests/Delobytes.App.Backend.Postgres.Tests/Delobytes.App.Backend.Postgres.Tests.csproj
+
+      - name: Build (Release)
+        run: >
+          dotnet build tests/Delobytes.App.Backend.Postgres.Tests/Delobytes.App.Backend.Postgres.Tests.csproj
+          --no-restore --configuration Release
+
+      - name: Run PostgreSQL integration tests
+        run: >
+          dotnet test --project tests/Delobytes.App.Backend.Postgres.Tests/Delobytes.App.Backend.Postgres.Tests.csproj
+          --no-build
+          --no-restore
+          --configuration Release
+          --verbosity normal
+          --report-trx
+          --report-trx-filename postgres-test-results.trx
+          --results-directory ./TestResults
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: postgres-test-results
+          path: TestResults/postgres-test-results.trx
+
   formatting:
     name: Formatting
     runs-on: ubuntu-latest
