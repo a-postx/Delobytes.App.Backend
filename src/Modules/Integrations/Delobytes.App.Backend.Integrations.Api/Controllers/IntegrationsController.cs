@@ -141,20 +141,26 @@ public class IntegrationsController : ControllerBase
     [ProducesResponseType(typeof(GetJobsResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<GetJobsResponse>> GetJobs(
         [FromQuery] string? type,
+        [FromQuery] string[]? types,
         [FromQuery] Guid? connectionId,
         [FromQuery] JobStatus[]? status,
         [FromQuery] int? page,
         [FromQuery] int? pageSize,
+        [FromQuery] string? sortBy,
+        [FromQuery] string? sortDir,
         CancellationToken cancellationToken)
     {
         GetJobsResponse response = await _mediator.Send(
             new GetJobsQuery
             {
                 Type = type,
+                Types = types,
                 ConnectionId = connectionId,
                 Status = status,
                 Page = page,
                 PageSize = pageSize,
+                SortBy = sortBy,
+                SortDir = sortDir,
             },
             cancellationToken);
 

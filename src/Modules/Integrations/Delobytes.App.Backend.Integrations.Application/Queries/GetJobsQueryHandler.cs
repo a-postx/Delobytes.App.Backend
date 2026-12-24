@@ -21,6 +21,12 @@ public class GetJobsQuery : IRequest<GetJobsResponse>
     public string? Type { get; set; }
 
     /// <summary>
+    /// Gets or sets additional API type token filters. Combined with <see cref="Type"/>; unknown
+    /// tokens are rejected the same way.
+    /// </summary>
+    public string[]? Types { get; set; }
+
+    /// <summary>
     /// Gets or sets the connection filter. Null means "all connections of the tenant".
     /// </summary>
     public Guid? ConnectionId { get; set; }
@@ -40,6 +46,17 @@ public class GetJobsQuery : IRequest<GetJobsResponse>
     /// Gets or sets the page size, clamped to 1..200. Applied on every request; omitted means 50.
     /// </summary>
     public int? PageSize { get; set; }
+
+    /// <summary>
+    /// Gets or sets the sort key, resolved against a whitelist: createdAt (default) or completedAt.
+    /// Unknown or missing values fall back to createdAt.
+    /// </summary>
+    public string? SortBy { get; set; }
+
+    /// <summary>
+    /// Gets or sets the sort direction: "desc" (default, newest first) or "asc".
+    /// </summary>
+    public string? SortDir { get; set; }
 }
 
 public class GetJobsQueryHandler : IRequestHandler<GetJobsQuery, GetJobsResponse>
@@ -57,22 +74,7 @@ public class GetJobsQueryHandler : IRequestHandler<GetJobsQuery, GetJobsResponse
 
     public async Task<GetJobsResponse> Handle(GetJobsQuery request, CancellationToken cancellationToken)
     {
-        JobType? jobType = null;
-
-        if (!string.IsNullOrWhiteSpace(request.Type))
-        {
-            if (!JobTypeExtensions.TryFromString(request.Type, out JobType parsed))
-            {
-                throw new AppException(
-                    IntegrationsErrorCodes.UnknownJobType,
-                    $"Неизвестный тип задачи '{request.Type}'. Допустимые значения: " +
-                    $"'{JobTypeExtensions.ProductsImport}', '{JobTypeExtensions.WbOrdersImport}', " +
-                    $"'{JobTypeExtensions.OzonOrdersImportFbo}', '{JobTypeExtensions.OzonOrdersImportFbs}', " +
-                    $"'{JobTypeExtensions.OzonProductsImport}'.");
-            }
-
-            jobType = parsed;
-        }
+        List<JobType> jobTypes = ParseJobTypes(request);
 
         int page = Math.Max(request.Page ?? 1, 1);
         int pageSize = Math.Clamp(request.PageSize ?? DefaultPageSize, MinPageSize, MaxPageSize);
@@ -80,13 +82,16 @@ public class GetJobsQueryHandler : IRequestHandler<GetJobsQuery, GetJobsResponse
         int take = pageSize;
 
         JobStatus[]? statuses = request.Status is { Length: > 0 } ? request.Status : null;
+        bool descending = !string.Equals(request.SortDir, "asc", StringComparison.OrdinalIgnoreCase);
 
         (int totalCount, List<JobRun> jobRuns) = await _jobRunRepository.GetPagedAsync(
-            jobType,
+            jobTypes.Count > 0 ? jobTypes.ToArray() : null,
             request.ConnectionId,
             statuses,
             skip,
             take,
+            request.SortBy,
+            descending,
             cancellationToken);
 
         List<JobDto> jobs = jobRuns.Select(MapToDto).ToList();
@@ -98,6 +103,46 @@ public class GetJobsQueryHandler : IRequestHandler<GetJobsQuery, GetJobsResponse
             Page = page,
             PageSize = pageSize,
         };
+    }
+
+    private static List<JobType> ParseJobTypes(GetJobsQuery request)
+    {
+        List<JobType> parsedTypes = new List<JobType>();
+
+        if (!string.IsNullOrWhiteSpace(request.Type))
+        {
+            parsedTypes.Add(ParseJobType(request.Type));
+        }
+
+        if (request.Types is { Length: > 0 })
+        {
+            foreach (string token in request.Types)
+            {
+                if (string.IsNullOrWhiteSpace(token))
+                {
+                    continue;
+                }
+
+                parsedTypes.Add(ParseJobType(token));
+            }
+        }
+
+        return parsedTypes.Distinct().ToList();
+    }
+
+    private static JobType ParseJobType(string token)
+    {
+        if (!JobTypeExtensions.TryFromString(token, out JobType parsed))
+        {
+            throw new AppException(
+                IntegrationsErrorCodes.UnknownJobType,
+                $"Неизвестный тип задачи '{token}'. Допустимые значения: " +
+                $"'{JobTypeExtensions.ProductsImport}', '{JobTypeExtensions.WbOrdersImport}', " +
+                $"'{JobTypeExtensions.OzonOrdersImportFbo}', '{JobTypeExtensions.OzonOrdersImportFbs}', " +
+                $"'{JobTypeExtensions.OzonProductsImport}'.");
+        }
+
+        return parsed;
     }
 
     private static JobDto MapToDto(JobRun jobRun)

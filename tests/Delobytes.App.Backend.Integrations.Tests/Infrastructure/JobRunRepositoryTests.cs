@@ -457,7 +457,7 @@ public partial class JobRunRepositoryTests
             JobRunRepository repository = new JobRunRepository(ctx);
 
             (int totalCount, List<JobRun> items) = await repository.GetPagedAsync(
-                null, null, null, null, null, CancellationToken.None);
+                null, null, null, null, null, null, true, CancellationToken.None);
 
             totalCount.Should().Be(2, "the global tenant filter must exclude other tenants' rows");
             items.Should().HaveCount(2);
@@ -488,7 +488,7 @@ public partial class JobRunRepositoryTests
             JobRunRepository repository = new JobRunRepository(ctx);
 
             (int totalCount, List<JobRun> items) = await repository.GetPagedAsync(
-                JobType.WbOrdersImport, null, null, null, null, CancellationToken.None);
+                new[] { JobType.WbOrdersImport }, null, null, null, null, null, true, CancellationToken.None);
 
             totalCount.Should().Be(1);
             items.Should().ContainSingle().Which.JobType.Should().Be(JobType.WbOrdersImport);
@@ -519,7 +519,7 @@ public partial class JobRunRepositoryTests
             JobRunRepository repository = new JobRunRepository(ctx);
 
             (int totalCount, List<JobRun> items) = await repository.GetPagedAsync(
-                null, second.Id, null, null, null, CancellationToken.None);
+                null, second.Id, null, null, null, null, true, CancellationToken.None);
 
             totalCount.Should().Be(1);
             items.Should().ContainSingle().Which.ConnectionId.Should().Be(second.Id);
@@ -555,6 +555,8 @@ public partial class JobRunRepositoryTests
                 new[] { JobStatus.Pending, JobStatus.Running },
                 null,
                 null,
+                null,
+                true,
                 CancellationToken.None);
 
             totalCount.Should().Be(2);
@@ -585,7 +587,7 @@ public partial class JobRunRepositoryTests
             JobRunRepository repository = new JobRunRepository(ctx);
 
             (int totalCount, List<JobRun> items) = await repository.GetPagedAsync(
-                null, null, Array.Empty<JobStatus>(), null, null, CancellationToken.None);
+                null, null, Array.Empty<JobStatus>(), null, null, null, true, CancellationToken.None);
 
             totalCount.Should().Be(2);
             items.Should().HaveCount(2);
@@ -623,16 +625,131 @@ public partial class JobRunRepositoryTests
             JobRunRepository repository = new JobRunRepository(ctx);
 
             (int totalCount, List<JobRun> page) = await repository.GetPagedAsync(
-                null, null, null, 2, 2, CancellationToken.None);
+                null, null, null, 2, 2, null, true, CancellationToken.None);
 
             totalCount.Should().Be(5, "TotalCount ignores paging");
             page.Should().HaveCount(2);
 
             (int _, List<JobRun> firstPage) = await repository.GetPagedAsync(
-                null, null, null, 0, 2, CancellationToken.None);
+                null, null, null, 0, 2, null, true, CancellationToken.None);
 
             page.Select(j => j.Id).Should().NotIntersectWith(firstPage.Select(j => j.Id));
             page[0].CreatedAt.Should().BeBefore(firstPage[0].CreatedAt);
+        }
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_MultipleTypes_KeepsOnlyRequestedTypes()
+    {
+        DbContextOptions<IntegrationsDbContext> options = IntegrationsTestData.Options("jobrun-repo");
+        Mock<ITenantContext> tenantMock = IntegrationsTestData.Tenant(Guid.NewGuid());
+        SystemChannelTemplate template = IntegrationsTestData.Template();
+        Connection connection = IntegrationsTestData.Connection(template.Id);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object))
+        {
+            ctx.SystemChannelTemplates.Add(template);
+            ctx.Connections.Add(connection);
+            ctx.JobRuns.Add(IntegrationsTestData.JobRun(connection.Id, JobType.ProductsImport, JobStatus.Success, now.AddMinutes(-30)));
+            ctx.JobRuns.Add(IntegrationsTestData.JobRun(connection.Id, JobType.OzonProductsImport, JobStatus.Success, now.AddMinutes(-20)));
+            ctx.JobRuns.Add(IntegrationsTestData.JobRun(connection.Id, JobType.WbOrdersImport, JobStatus.Success, now.AddMinutes(-10)));
+            await ctx.SaveChangesAsync();
+        }
+
+        using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object))
+        {
+            JobRunRepository repository = new JobRunRepository(ctx);
+
+            (int totalCount, List<JobRun> items) = await repository.GetPagedAsync(
+                new[] { JobType.ProductsImport, JobType.OzonProductsImport },
+                null,
+                null,
+                null,
+                null,
+                null,
+                true,
+                CancellationToken.None);
+
+            totalCount.Should().Be(2);
+            items.Should().OnlyContain(j =>
+                j.JobType == JobType.ProductsImport || j.JobType == JobType.OzonProductsImport);
+        }
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_SortByCompletedAtDesc_PutsUnfinishedRunsLast()
+    {
+        DbContextOptions<IntegrationsDbContext> options = IntegrationsTestData.Options("jobrun-repo");
+        Mock<ITenantContext> tenantMock = IntegrationsTestData.Tenant(Guid.NewGuid());
+        SystemChannelTemplate template = IntegrationsTestData.Template();
+        Connection connection = IntegrationsTestData.Connection(template.Id);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object))
+        {
+            ctx.SystemChannelTemplates.Add(template);
+            ctx.Connections.Add(connection);
+
+            JobRun olderCompleted = IntegrationsTestData.JobRun(connection.Id, JobType.ProductsImport, JobStatus.Success, now.AddHours(-3));
+            olderCompleted.CompletedAt = now.AddHours(-2);
+            JobRun newerCompleted = IntegrationsTestData.JobRun(connection.Id, JobType.ProductsImport, JobStatus.Success, now.AddHours(-2));
+            newerCompleted.CompletedAt = now.AddHours(-1);
+            JobRun unfinished = IntegrationsTestData.JobRun(connection.Id, JobType.ProductsImport, JobStatus.Running, now.AddMinutes(-1));
+
+            ctx.JobRuns.AddRange(olderCompleted, newerCompleted, unfinished);
+            await ctx.SaveChangesAsync();
+        }
+
+        using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object))
+        {
+            JobRunRepository repository = new JobRunRepository(ctx);
+
+            (int _, List<JobRun> items) = await repository.GetPagedAsync(
+                null, null, null, null, null, "completedAt", true, CancellationToken.None);
+
+            items.Should().HaveCount(3);
+            items[0].CompletedAt.Should().Be(now.AddHours(-1));
+            items[1].CompletedAt.Should().Be(now.AddHours(-2));
+            items[2].CompletedAt.Should().BeNull("unfinished runs stay at the end");
+        }
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_SortByCompletedAtAsc_PutsUnfinishedRunsLast()
+    {
+        DbContextOptions<IntegrationsDbContext> options = IntegrationsTestData.Options("jobrun-repo");
+        Mock<ITenantContext> tenantMock = IntegrationsTestData.Tenant(Guid.NewGuid());
+        SystemChannelTemplate template = IntegrationsTestData.Template();
+        Connection connection = IntegrationsTestData.Connection(template.Id);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object))
+        {
+            ctx.SystemChannelTemplates.Add(template);
+            ctx.Connections.Add(connection);
+
+            JobRun olderCompleted = IntegrationsTestData.JobRun(connection.Id, JobType.ProductsImport, JobStatus.Success, now.AddHours(-3));
+            olderCompleted.CompletedAt = now.AddHours(-2);
+            JobRun newerCompleted = IntegrationsTestData.JobRun(connection.Id, JobType.ProductsImport, JobStatus.Success, now.AddHours(-2));
+            newerCompleted.CompletedAt = now.AddHours(-1);
+            JobRun unfinished = IntegrationsTestData.JobRun(connection.Id, JobType.ProductsImport, JobStatus.Running, now.AddMinutes(-1));
+
+            ctx.JobRuns.AddRange(olderCompleted, newerCompleted, unfinished);
+            await ctx.SaveChangesAsync();
+        }
+
+        using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object))
+        {
+            JobRunRepository repository = new JobRunRepository(ctx);
+
+            (int _, List<JobRun> items) = await repository.GetPagedAsync(
+                null, null, null, null, null, "completedAt", false, CancellationToken.None);
+
+            items.Should().HaveCount(3);
+            items[0].CompletedAt.Should().Be(now.AddHours(-2));
+            items[1].CompletedAt.Should().Be(now.AddHours(-1));
+            items[2].CompletedAt.Should().BeNull("unfinished runs stay at the end");
         }
     }
 

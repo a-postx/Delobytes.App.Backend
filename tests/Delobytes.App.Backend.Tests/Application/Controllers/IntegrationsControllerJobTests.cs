@@ -30,21 +30,25 @@ public class IntegrationsControllerJobTests
     {
         Guid connectionId = Guid.NewGuid();
         JobStatus[] statuses = new[] { JobStatus.Running };
+        string[] types = new[] { "products-import", "ozon-products-import" };
         GetJobsResponse expected = new GetJobsResponse { TotalCount = 1, Page = 2, PageSize = 10 };
 
         _mediator
             .Setup(m => m.Send(
                 It.Is<GetJobsQuery>(q =>
                     q.Type == "products-import"
+                    && q.Types == types
                     && q.ConnectionId == connectionId
                     && q.Status == statuses
                     && q.Page == 2
-                    && q.PageSize == 10),
+                    && q.PageSize == 10
+                    && q.SortBy == "completedAt"
+                    && q.SortDir == "asc"),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(expected);
 
         ActionResult<GetJobsResponse> result = await _controller.GetJobs(
-            "products-import", connectionId, statuses, 2, 10, CancellationToken.None);
+            "products-import", types, connectionId, statuses, 2, 10, "completedAt", "asc", CancellationToken.None);
 
         OkObjectResult okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
         okResult.Value.Should().BeSameAs(expected);
@@ -57,12 +61,13 @@ public class IntegrationsControllerJobTests
             .Setup(m => m.Send(It.IsAny<GetJobsQuery>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new GetJobsResponse());
 
-        await _controller.GetJobs(null, null, null, null, null, CancellationToken.None);
+        await _controller.GetJobs(null, null, null, null, null, null, null, null, CancellationToken.None);
 
         _mediator.Verify(
             m => m.Send(
                 It.Is<GetJobsQuery>(q =>
-                    q.Type == null && q.ConnectionId == null && q.Status == null && q.Page == null),
+                    q.Type == null && q.Types == null && q.ConnectionId == null
+                    && q.Status == null && q.Page == null && q.SortBy == null && q.SortDir == null),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }

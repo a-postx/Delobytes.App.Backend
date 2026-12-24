@@ -59,18 +59,23 @@ public class JobRunRepository : IJobRunRepository
 
     /// <inheritdoc/>
     public async Task<(int TotalCount, List<JobRun> Items)> GetPagedAsync(
-        JobType? jobType,
+        JobType[]? jobTypes,
         Guid? connectionId,
         JobStatus[]? statuses,
         int? skip,
         int? take,
+        string? sortBy,
+        bool descending,
         CancellationToken cancellationToken)
     {
         IQueryable<JobRun> query = _context.JobRuns.AsNoTracking();
 
-        if (jobType.HasValue)
+        if (jobTypes is { Length: > 0 })
         {
-            query = query.Where(j => j.JobType == jobType.Value);
+            // Materialised to a List because an array captured in the expression tree is not
+            // translated reliably against the int-mapped enum column.
+            List<JobType> typeList = jobTypes.Distinct().ToList();
+            query = query.Where(j => typeList.Contains(j.JobType));
         }
 
         if (connectionId.HasValue)
@@ -88,9 +93,7 @@ public class JobRunRepository : IJobRunRepository
 
         int totalCount = await query.CountAsync(cancellationToken);
 
-        query = query
-            .OrderByDescending(j => j.CreatedAt)
-            .ThenByDescending(j => j.Id);
+        query = ApplyOrdering(query, sortBy, descending);
 
         if (skip.HasValue)
         {
@@ -105,6 +108,25 @@ public class JobRunRepository : IJobRunRepository
         List<JobRun> items = await query.ToListAsync(cancellationToken);
 
         return (totalCount, items);
+    }
+
+    private static IQueryable<JobRun> ApplyOrdering(IQueryable<JobRun> query, string? sortBy, bool descending)
+    {
+        // Whitelist only: a client string never reaches EF.Property or an expression build.
+        // ThenBy(Id) keeps paging stable when the sort key has duplicates.
+        switch (sortBy?.ToLowerInvariant())
+        {
+            case "completedat":
+                // Unfinished runs have no completion date and stay at the end in either direction.
+                return descending
+                    ? query.OrderBy(j => j.CompletedAt == null).ThenByDescending(j => j.CompletedAt).ThenBy(j => j.Id)
+                    : query.OrderBy(j => j.CompletedAt == null).ThenBy(j => j.CompletedAt).ThenBy(j => j.Id);
+            case "createdat":
+            default:
+                return descending
+                    ? query.OrderByDescending(j => j.CreatedAt).ThenBy(j => j.Id)
+                    : query.OrderBy(j => j.CreatedAt).ThenBy(j => j.Id);
+        }
     }
 
     /// <inheritdoc/>

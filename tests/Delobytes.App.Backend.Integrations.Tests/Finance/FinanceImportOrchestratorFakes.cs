@@ -73,11 +73,13 @@ internal sealed class FakeJobRunRepository : IJobRunRepository
     }
 
     public Task<(int TotalCount, List<JobRun> Items)> GetPagedAsync(
-        JobType? jobType,
+        JobType[]? jobTypes,
         Guid? connectionId,
         JobStatus[]? statuses,
         int? skip,
         int? take,
+        string? sortBy,
+        bool descending,
         CancellationToken cancellationToken)
     {
         throw new NotSupportedException();

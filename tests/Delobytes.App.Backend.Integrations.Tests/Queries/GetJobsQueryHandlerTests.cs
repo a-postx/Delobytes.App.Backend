@@ -26,11 +26,13 @@ public class GetJobsQueryHandlerTests
     {
         _jobRunRepo
             .Setup(r => r.GetPagedAsync(
-                It.IsAny<JobType?>(),
+                It.IsAny<JobType[]?>(),
                 It.IsAny<Guid?>(),
                 It.IsAny<JobStatus[]?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((totalCount, items));
     }
@@ -99,11 +101,13 @@ public class GetJobsQueryHandlerTests
 
         _jobRunRepo.Verify(
             r => r.GetPagedAsync(
-                JobType.WbOrdersImport,
+                It.Is<JobType[]?>(types => types != null && types.Length == 1 && types[0] == JobType.WbOrdersImport),
                 It.IsAny<Guid?>(),
                 It.IsAny<JobStatus[]?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -119,11 +123,13 @@ public class GetJobsQueryHandlerTests
 
         _jobRunRepo.Verify(
             r => r.GetPagedAsync(
-                JobType.ProductsImport,
+                It.Is<JobType[]?>(types => types != null && types.Length == 1 && types[0] == JobType.ProductsImport),
                 It.IsAny<Guid?>(),
                 It.IsAny<JobStatus[]?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -143,11 +149,13 @@ public class GetJobsQueryHandlerTests
 
         _jobRunRepo.Verify(
             r => r.GetPagedAsync(
-                It.IsAny<JobType?>(),
+                It.IsAny<JobType[]?>(),
                 It.IsAny<Guid?>(),
                 It.IsAny<JobStatus[]?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -166,6 +174,8 @@ public class GetJobsQueryHandlerTests
                 It.IsAny<JobStatus[]?>(),
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -189,6 +199,8 @@ public class GetJobsQueryHandlerTests
                 statuses,
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -204,11 +216,13 @@ public class GetJobsQueryHandlerTests
 
         _jobRunRepo.Verify(
             r => r.GetPagedAsync(
-                It.IsAny<JobType?>(),
+                It.IsAny<JobType[]?>(),
                 It.IsAny<Guid?>(),
                 null,
                 It.IsAny<int?>(),
                 It.IsAny<int?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -223,11 +237,13 @@ public class GetJobsQueryHandlerTests
 
         _jobRunRepo.Verify(
             r => r.GetPagedAsync(
-                It.IsAny<JobType?>(),
+                It.IsAny<JobType[]?>(),
                 It.IsAny<Guid?>(),
                 It.IsAny<JobStatus[]?>(),
                 0,
                 50,
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -243,11 +259,13 @@ public class GetJobsQueryHandlerTests
 
         _jobRunRepo.Verify(
             r => r.GetPagedAsync(
-                It.IsAny<JobType?>(),
+                It.IsAny<JobType[]?>(),
                 It.IsAny<Guid?>(),
                 It.IsAny<JobStatus[]?>(),
                 40,
                 20,
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
 
@@ -270,11 +288,13 @@ public class GetJobsQueryHandlerTests
         result.Page.Should().Be(expectedPage);
         _jobRunRepo.Verify(
             r => r.GetPagedAsync(
-                It.IsAny<JobType?>(),
+                It.IsAny<JobType[]?>(),
                 It.IsAny<Guid?>(),
                 It.IsAny<JobStatus[]?>(),
                 0,
                 10,
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -294,11 +314,97 @@ public class GetJobsQueryHandlerTests
         result.PageSize.Should().Be(expectedPageSize);
         _jobRunRepo.Verify(
             r => r.GetPagedAsync(
-                It.IsAny<JobType?>(),
+                It.IsAny<JobType[]?>(),
                 It.IsAny<Guid?>(),
                 It.IsAny<JobStatus[]?>(),
                 0,
                 expectedPageSize,
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_MultipleTypeTokens_AreCombinedAndDeduplicated()
+    {
+        SetupPage(0, new List<JobRun>());
+
+        await CreateHandler().Handle(
+            new GetJobsQuery
+            {
+                Types = new[] { "products-import", "ozon-products-import", "products-import" },
+            },
+            CancellationToken.None);
+
+        _jobRunRepo.Verify(
+            r => r.GetPagedAsync(
+                It.Is<JobType[]?>(types =>
+                    types != null
+                    && types.Length == 2
+                    && types.Contains(JobType.ProductsImport)
+                    && types.Contains(JobType.OzonProductsImport)),
+                It.IsAny<Guid?>(),
+                It.IsAny<JobStatus[]?>(),
+                It.IsAny<int?>(),
+                It.IsAny<int?>(),
+                It.IsAny<string?>(),
+                It.IsAny<bool>(),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_UnknownTypeInTypes_Throws()
+    {
+        GetJobsQueryHandler handler = CreateHandler();
+
+        Func<Task> act = () => handler.Handle(
+            new GetJobsQuery { Types = new[] { "products-import", "mystery" } },
+            CancellationToken.None);
+
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(IntegrationsErrorCodes.UnknownJobType);
+    }
+
+    [Fact]
+    public async Task Handle_SortByAndDirection_AreForwarded()
+    {
+        SetupPage(0, new List<JobRun>());
+
+        await CreateHandler().Handle(
+            new GetJobsQuery { SortBy = "completedAt", SortDir = "asc" },
+            CancellationToken.None);
+
+        _jobRunRepo.Verify(
+            r => r.GetPagedAsync(
+                It.IsAny<JobType[]?>(),
+                It.IsAny<Guid?>(),
+                It.IsAny<JobStatus[]?>(),
+                It.IsAny<int?>(),
+                It.IsAny<int?>(),
+                "completedAt",
+                false,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_NoSortDir_DefaultsToNewestFirst()
+    {
+        SetupPage(0, new List<JobRun>());
+
+        await CreateHandler().Handle(new GetJobsQuery(), CancellationToken.None);
+
+        _jobRunRepo.Verify(
+            r => r.GetPagedAsync(
+                It.IsAny<JobType[]?>(),
+                It.IsAny<Guid?>(),
+                It.IsAny<JobStatus[]?>(),
+                It.IsAny<int?>(),
+                It.IsAny<int?>(),
+                null,
+                true,
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
