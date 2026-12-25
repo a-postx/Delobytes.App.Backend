@@ -119,7 +119,7 @@ public class ProductDeletionService
         ProductOrdersCheckCompletedEvent message,
         CancellationToken cancellationToken)
     {
-        Product? product = await _repository.GetWithChannelProductsByIdAsync(message.ProductId, cancellationToken);
+        Product? product = await _repository.GetWithPhotosByIdAsync(message.ProductId, cancellationToken);
 
         if (product == null)
         {

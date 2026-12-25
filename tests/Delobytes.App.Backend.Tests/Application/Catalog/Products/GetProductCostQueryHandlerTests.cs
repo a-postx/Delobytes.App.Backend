@@ -1,6 +1,6 @@
 // GetProductCostQueryHandlerTests.cs
 
-using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
 using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 using Delobytes.App.Backend.Catalog.Domain.Calculation;
@@ -25,19 +25,19 @@ public class GetProductCostQueryHandlerTests
     // Deliberately not the UTC date: a tenant east of UTC must be priced against its own calendar day.
     private static readonly DateOnly TenantToday = new DateOnly(2026, 11, 9);
 
-    private readonly Mock<IProductRepository> _productRepositoryMock;
+    private readonly Mock<IProductReadStore> _productReadStoreMock;
     private readonly Mock<ICostCalculator> _costCalculatorMock;
     private readonly Mock<ITenantTimeService> _tenantTimeServiceMock;
     private readonly GetProductCostQueryHandler _handler;
 
     public GetProductCostQueryHandlerTests()
     {
-        _productRepositoryMock = new Mock<IProductRepository>();
+        _productReadStoreMock = new Mock<IProductReadStore>();
         _costCalculatorMock = new Mock<ICostCalculator>();
         _tenantTimeServiceMock = TenantTimeTestDoubles.TenantTimeService(TenantToday);
 
         _handler = new GetProductCostQueryHandler(
-            _productRepositoryMock.Object,
+            _productReadStoreMock.Object,
             _costCalculatorMock.Object,
             _tenantTimeServiceMock.Object);
     }
@@ -70,7 +70,7 @@ public class GetProductCostQueryHandlerTests
             WorkRateId: workRateId,
             WorkRateVersionId: workRateVersionId);
 
-        _productRepositoryMock
+        _productReadStoreMock
             .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
@@ -102,7 +102,7 @@ public class GetProductCostQueryHandlerTests
         response.Lines.Should().HaveCount(2);
         response.Warnings.Should().BeEmpty();
 
-        _productRepositoryMock.Verify(
+        _productReadStoreMock.Verify(
             repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()),
             Times.Once);
 
@@ -118,7 +118,7 @@ public class GetProductCostQueryHandlerTests
         Guid productId = Guid.NewGuid();
         DateOnly asOf = new DateOnly(2026, 3, 15);
 
-        _productRepositoryMock
+        _productReadStoreMock
             .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
@@ -158,7 +158,7 @@ public class GetProductCostQueryHandlerTests
             Lines: new List<CostLine>(),
             Warnings: new List<CostWarning>());
 
-        _productRepositoryMock
+        _productReadStoreMock
             .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
@@ -212,7 +212,7 @@ public class GetProductCostQueryHandlerTests
             },
             Warnings: new List<CostWarning> { warning });
 
-        _productRepositoryMock
+        _productReadStoreMock
             .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
@@ -264,7 +264,7 @@ public class GetProductCostQueryHandlerTests
             Lines: new List<CostLine> { line },
             Warnings: new List<CostWarning>());
 
-        _productRepositoryMock
+        _productReadStoreMock
             .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 

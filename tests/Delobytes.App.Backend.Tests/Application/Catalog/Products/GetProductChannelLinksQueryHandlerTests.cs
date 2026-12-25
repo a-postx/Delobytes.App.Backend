@@ -3,7 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
-using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
@@ -21,13 +21,13 @@ namespace Delobytes.App.Backend.Tests.Application.Catalog.Products;
 /// </summary>
 public class GetProductChannelLinksQueryHandlerTests
 {
-    private readonly Mock<IProductRepository> _repositoryMock;
+    private readonly Mock<IProductReadStore> _repositoryMock;
     private readonly Mock<IProductPhotoService> _photoServiceMock;
     private readonly GetProductChannelLinksQueryHandler _handler;
 
     public GetProductChannelLinksQueryHandlerTests()
     {
-        _repositoryMock = new Mock<IProductRepository>();
+        _repositoryMock = new Mock<IProductReadStore>();
         _photoServiceMock = new Mock<IProductPhotoService>();
         _handler = new GetProductChannelLinksQueryHandler(_repositoryMock.Object, _photoServiceMock.Object);
 
@@ -55,7 +55,7 @@ public class GetProductChannelLinksQueryHandlerTests
         product.ChannelProducts.Add(link);
 
         _repositoryMock
-            .Setup(repository => repository.GetWithChannelLinkDetailsAsync(product.Id, It.IsAny<CancellationToken>()))
+            .Setup(repository => repository.GetChannelLinksAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         // Act
@@ -80,7 +80,7 @@ public class GetProductChannelLinksQueryHandlerTests
         dto.Photos!.Should().OnlyContain(photo => photo.Url.StartsWith("https://cdn.test/", StringComparison.Ordinal));
 
         _repositoryMock.Verify(
-            repository => repository.GetWithChannelLinkDetailsAsync(product.Id, It.IsAny<CancellationToken>()),
+            repository => repository.GetChannelLinksAsync(product.Id, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -97,7 +97,7 @@ public class GetProductChannelLinksQueryHandlerTests
         product.ChannelProducts.Add(link);
 
         _repositoryMock
-            .Setup(repository => repository.GetWithChannelLinkDetailsAsync(product.Id, It.IsAny<CancellationToken>()))
+            .Setup(repository => repository.GetChannelLinksAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         // Act
@@ -125,7 +125,7 @@ public class GetProductChannelLinksQueryHandlerTests
         product.ChannelProducts.Add(BuildLink(product.Id, channelId, "Ozon", "ozon", "987654321"));
 
         _repositoryMock
-            .Setup(repository => repository.GetWithChannelLinkDetailsAsync(product.Id, It.IsAny<CancellationToken>()))
+            .Setup(repository => repository.GetChannelLinksAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         // Act
@@ -151,7 +151,7 @@ public class GetProductChannelLinksQueryHandlerTests
         product.ChannelProducts.Add(BuildLink(product.Id, channelId, "Ozon", "ozon", "987654321"));
 
         _repositoryMock
-            .Setup(repository => repository.GetWithChannelLinkDetailsAsync(product.Id, It.IsAny<CancellationToken>()))
+            .Setup(repository => repository.GetChannelLinksAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         // Act
@@ -173,7 +173,7 @@ public class GetProductChannelLinksQueryHandlerTests
         product.ChannelProducts.Add(BuildLink(product.Id, Guid.NewGuid(), "Wildberries", "wildberries", "1"));
 
         _repositoryMock
-            .Setup(repository => repository.GetWithChannelLinkDetailsAsync(product.Id, It.IsAny<CancellationToken>()))
+            .Setup(repository => repository.GetChannelLinksAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         // Act
@@ -190,7 +190,7 @@ public class GetProductChannelLinksQueryHandlerTests
     {
         // Arrange
         _repositoryMock
-            .Setup(repository => repository.GetWithChannelLinkDetailsAsync(
+            .Setup(repository => repository.GetChannelLinksAsync(
                 It.IsAny<Guid>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((Product?)null);

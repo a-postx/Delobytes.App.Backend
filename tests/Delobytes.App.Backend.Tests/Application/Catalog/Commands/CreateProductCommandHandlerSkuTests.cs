@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Application.Commands.Products;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.Testing.Numbering;
@@ -24,8 +25,9 @@ public class CreateProductCommandHandlerSkuTests
     {
         // Arrange
         List<Product> added = new List<Product>();
-        Mock<IProductRepository> repositoryMock = BuildRepositoryMock(added, skuExists: true);
-        CreateProductCommandHandler handler = BuildHandler(repositoryMock);
+        Mock<IProductRepository> repositoryMock = BuildRepositoryMock(added);
+        Mock<IProductReadStore> readStoreMock = BuildReadStoreMock(skuExists: true);
+        CreateProductCommandHandler handler = BuildHandler(repositoryMock, readStoreMock);
 
         // Act
         Func<Task> act = () => handler.Handle(BuildCommand("TAKEN-SKU"), CancellationToken.None);
@@ -44,8 +46,9 @@ public class CreateProductCommandHandlerSkuTests
     {
         // Arrange
         List<Product> added = new List<Product>();
-        Mock<IProductRepository> repositoryMock = BuildRepositoryMock(added, skuExists: false);
-        CreateProductCommandHandler handler = BuildHandler(repositoryMock);
+        Mock<IProductRepository> repositoryMock = BuildRepositoryMock(added);
+        Mock<IProductReadStore> readStoreMock = BuildReadStoreMock(skuExists: false);
+        CreateProductCommandHandler handler = BuildHandler(repositoryMock, readStoreMock);
 
         // Act
         await handler.Handle(BuildCommand("FREE-SKU"), CancellationToken.None);
@@ -65,22 +68,22 @@ public class CreateProductCommandHandlerSkuTests
         };
     }
 
-    private static CreateProductCommandHandler BuildHandler(Mock<IProductRepository> repositoryMock)
+    private static CreateProductCommandHandler BuildHandler(
+        Mock<IProductRepository> repositoryMock,
+        Mock<IProductReadStore> readStoreMock)
     {
         return new CreateProductCommandHandler(
             repositoryMock.Object,
+            readStoreMock.Object,
             new FakeNumberingSchemeProvider(),
             new FakeNumberAllocator(),
             new FakeCatalogTransactionFactory(),
             TimeProvider.System);
     }
 
-    private static Mock<IProductRepository> BuildRepositoryMock(List<Product> added, bool skuExists)
+    private static Mock<IProductRepository> BuildRepositoryMock(List<Product> added)
     {
         Mock<IProductRepository> repositoryMock = new Mock<IProductRepository>();
-        repositoryMock
-            .Setup(r => r.SkuExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(skuExists);
         repositoryMock
             .Setup(r => r.Add(It.IsAny<Product>()))
             .Callback<Product>(added.Add);
@@ -89,5 +92,15 @@ public class CreateProductCommandHandlerSkuTests
             .ReturnsAsync(1);
 
         return repositoryMock;
+    }
+
+    private static Mock<IProductReadStore> BuildReadStoreMock(bool skuExists)
+    {
+        Mock<IProductReadStore> readStoreMock = new Mock<IProductReadStore>();
+        readStoreMock
+            .Setup(r => r.SkuExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(skuExists);
+
+        return readStoreMock;
     }
 }

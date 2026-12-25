@@ -8,6 +8,7 @@ using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Repositories;
+using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Stores;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -17,16 +18,16 @@ using Xunit;
 namespace Delobytes.App.Backend.Tests.Infrastructure.Catalog;
 
 /// <summary>
-/// ProductRepository must eagerly load ChannelProducts.Channel through a single fixed
-/// Include chain (no per-call Select projections that would hide an N+1), so query handlers
-/// can read cp.Channel.Name/Code without a second round-trip per product.
+/// The product loaders and the list query must eagerly load only the channel-link data their
+/// scenario reads: the write loader reads the links without the photo gallery, the card and the
+/// list resolve ChannelProducts.Channel without a per-product round trip.
 /// </summary>
-public class ProductRepositoryChannelIncludeTests
+public class ProductChannelIncludeTests
 {
     private readonly Guid _tenantId = Guid.NewGuid();
 
     [Fact]
-    public async Task GetByIdAsync_LoadsChannelProductsWithChannelNavigation()
+    public async Task GetWithChannelProductsByIdAsync_LoadsChannelLinksWithoutThePhotoGallery()
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
@@ -41,15 +42,9 @@ public class ProductRepositoryChannelIncludeTests
             CreatedAt = DateTimeOffset.UtcNow,
         };
 
-        Product product = new Product
-        {
-            Id = Guid.NewGuid(),
-            Code = "P-000001",
-            Sku = "SKU-001",
-            Name = "Test product",
-            CreatedAt = DateTimeOffset.UtcNow,
-        };
+        Product product = BuildProduct("P-000001", "SKU-001", "Test product");
 
+        product.Photos.Add(BuildPhoto(product.Id, ProductPhoto.ThumbnailSizeVariant, "product-photos/thumb.webp"));
         product.ChannelProducts.Add(new ChannelProduct
         {
             Id = Guid.NewGuid(),
@@ -68,15 +63,13 @@ public class ProductRepositoryChannelIncludeTests
         ProductRepository repository = new ProductRepository(readContext);
 
         // Act
-        Product? loaded = await repository.GetByIdAsync(product.Id, CancellationToken.None);
+        Product? loaded = await repository.GetWithChannelProductsByIdAsync(product.Id, CancellationToken.None);
 
         // Assert
         loaded.Should().NotBeNull();
         loaded!.ChannelProducts.Should().ContainSingle();
-        ChannelProduct loadedLink = loaded.ChannelProducts.First();
-        loadedLink.Channel.Should().NotBeNull("the handler maps cp.Channel.Name/Code and must not hit a lazy-load exception");
-        loadedLink.Channel.Name.Should().Be("Wildberries");
-        loadedLink.Channel.Code.Should().Be("wildberries");
+        loaded.ChannelProducts.First().ChannelId.Should().Be(channel.Id);
+        loaded.Photos.Should().BeEmpty("the deletion request does not read the photo gallery");
     }
 
     [Fact]
@@ -107,10 +100,10 @@ public class ProductRepositoryChannelIncludeTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<ProductListRow> rows) = await repository.GetListPageAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> rows) = await readStore.GetListPageAsync(
             null, null, null, null, false, CancellationToken.None);
 
         // Assert
@@ -156,10 +149,10 @@ public class ProductRepositoryChannelIncludeTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int _, IReadOnlyList<ProductListRow> rows) = await repository.GetListPageAsync(
+        (int _, IReadOnlyList<ProductListRow> rows) = await readStore.GetListPageAsync(
             null, null, null, null, false, CancellationToken.None);
 
         // Assert

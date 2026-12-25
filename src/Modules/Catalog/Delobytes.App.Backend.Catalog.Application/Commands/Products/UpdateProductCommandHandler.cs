@@ -83,7 +83,7 @@ public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommand,
 
     public async Task<UpdateProductResponse> Handle(UpdateProductCommand request, CancellationToken cancellationToken)
     {
-        Product? product = await _repository.GetByIdAsync(request.Id, cancellationToken);
+        Product? product = await _repository.GetWithBarcodesAndPackingUnitsByIdAsync(request.Id, cancellationToken);
 
         if (product == null || product.Status == ProductStatus.Deleted)
         {

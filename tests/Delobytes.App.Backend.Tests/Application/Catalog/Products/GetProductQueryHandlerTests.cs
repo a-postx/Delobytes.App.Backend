@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
-using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
@@ -21,13 +21,13 @@ namespace Delobytes.App.Backend.Tests.Application.Catalog.Products;
 /// </summary>
 public class GetProductQueryHandlerTests
 {
-    private readonly Mock<IProductRepository> _repositoryMock;
+    private readonly Mock<IProductReadStore> _repositoryMock;
     private readonly Mock<IProductPhotoService> _photoServiceMock;
     private readonly GetProductQueryHandler _handler;
 
     public GetProductQueryHandlerTests()
     {
-        _repositoryMock = new Mock<IProductRepository>();
+        _repositoryMock = new Mock<IProductReadStore>();
         _photoServiceMock = new Mock<IProductPhotoService>();
         _handler = new GetProductQueryHandler(_repositoryMock.Object, _photoServiceMock.Object);
 
@@ -50,7 +50,7 @@ public class GetProductQueryHandlerTests
         product.Photos.Add(BuildPhoto(2, "thumbnail", ProductPhotoStatus.Uploaded));
 
         _repositoryMock
-            .Setup(r => r.GetReadOnlyByIdAsync(product.Id, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetProductCardAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         GetProductResponse response = await _handler.Handle(
@@ -75,7 +75,7 @@ public class GetProductQueryHandlerTests
         product.Photos.Add(BuildPhoto(4, "thumbnail", ProductPhotoStatus.Pending));
 
         _repositoryMock
-            .Setup(r => r.GetReadOnlyByIdAsync(product.Id, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetProductCardAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         GetProductResponse response = await _handler.Handle(
@@ -91,7 +91,7 @@ public class GetProductQueryHandlerTests
     public async Task Handle_WhenProductMissing_ReturnsNotFoundWithoutPhotos()
     {
         _repositoryMock
-            .Setup(r => r.GetReadOnlyByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetProductCardAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Product?)null);
 
         // Act
@@ -181,7 +181,7 @@ public class GetProductQueryHandlerTests
         });
 
         _repositoryMock
-            .Setup(r => r.GetReadOnlyByIdAsync(product.Id, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetProductCardAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         GetProductResponse response = await _handler.Handle(
@@ -241,7 +241,7 @@ public class GetProductQueryHandlerTests
         });
 
         _repositoryMock
-            .Setup(r => r.GetReadOnlyByIdAsync(product.Id, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetProductCardAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         GetProductResponse response = await _handler.Handle(

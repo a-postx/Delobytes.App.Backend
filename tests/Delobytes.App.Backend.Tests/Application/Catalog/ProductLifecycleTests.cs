@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Application.Commands.Products;
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
 using Delobytes.App.Backend.Catalog.Application.Services;
 using Delobytes.App.Backend.Catalog.Contracts.Events;
@@ -14,6 +15,7 @@ using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Catalog.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Repositories;
+using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Stores;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Sales.Application.Services;
@@ -552,7 +554,7 @@ public class ProductLifecycleTests
         // Arrange
         Mock<IProductRepository> repositoryMock = new Mock<IProductRepository>();
         repositoryMock
-            .Setup(r => r.GetWithChannelProductsByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetWithPhotosByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((Product?)null);
 
         ProductDeletionService service = BuildDeletionService(
@@ -594,8 +596,8 @@ public class ProductLifecycleTests
 
         await catalogContext.SaveChangesAsync();
 
-        ProductRepository repository = new ProductRepository(catalogContext);
-        GetProductsQueryHandler handler = new GetProductsQueryHandler(repository, BuildPhotoServiceMock().Object);
+        ProductReadStore readStore = new ProductReadStore(catalogContext);
+        GetProductsQueryHandler handler = new GetProductsQueryHandler(readStore, BuildPhotoServiceMock().Object);
 
         // Act
         GetProductsResponse response = await handler.Handle(new GetProductsQuery(), CancellationToken.None);
@@ -625,8 +627,8 @@ public class ProductLifecycleTests
 
         await catalogContext.SaveChangesAsync();
 
-        ProductRepository repository = new ProductRepository(catalogContext);
-        GetProductsQueryHandler handler = new GetProductsQueryHandler(repository, BuildPhotoServiceMock().Object);
+        ProductReadStore readStore = new ProductReadStore(catalogContext);
+        GetProductsQueryHandler handler = new GetProductsQueryHandler(readStore, BuildPhotoServiceMock().Object);
 
         // Act
         GetProductsResponse response = await handler.Handle(
@@ -654,7 +656,7 @@ public class ProductLifecycleTests
 
         await catalogContext.SaveChangesAsync();
 
-        GetProductsQueryHandler handler = new GetProductsQueryHandler(new ProductRepository(catalogContext), BuildPhotoServiceMock().Object);
+        GetProductsQueryHandler handler = new GetProductsQueryHandler(new ProductReadStore(catalogContext), BuildPhotoServiceMock().Object);
 
         // Act
         GetProductsResponse response = await handler.Handle(
@@ -679,7 +681,7 @@ public class ProductLifecycleTests
 
         await catalogContext.SaveChangesAsync();
 
-        GetProductsQueryHandler handler = new GetProductsQueryHandler(new ProductRepository(catalogContext), BuildPhotoServiceMock().Object);
+        GetProductsQueryHandler handler = new GetProductsQueryHandler(new ProductReadStore(catalogContext), BuildPhotoServiceMock().Object);
 
         // Act
         GetProductsResponse response = await handler.Handle(new GetProductsQuery(), CancellationToken.None);
@@ -694,7 +696,7 @@ public class ProductLifecycleTests
         // Arrange
         Product product = BuildProduct(ProductStatus.DeletionPending);
 
-        Mock<IProductRepository> repositoryMock = new Mock<IProductRepository>();
+        Mock<IProductReadStore> repositoryMock = new Mock<IProductReadStore>();
         repositoryMock
             .Setup(r => r.GetDeletionStateAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ToDeletionState(product));
@@ -713,7 +715,7 @@ public class ProductLifecycleTests
         response.DeletedAt.Should().BeNull();
 
         repositoryMock.Verify(
-            r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            r => r.GetProductCardAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -723,7 +725,7 @@ public class ProductLifecycleTests
         // Arrange
         Product product = BuildProduct(ProductStatus.DeletionFailed);
 
-        Mock<IProductRepository> repositoryMock = new Mock<IProductRepository>();
+        Mock<IProductReadStore> repositoryMock = new Mock<IProductReadStore>();
         repositoryMock
             .Setup(r => r.GetDeletionStateAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ToDeletionState(product));
@@ -746,7 +748,7 @@ public class ProductLifecycleTests
         // Arrange
         Product product = BuildProduct(ProductStatus.Deleted);
 
-        Mock<IProductRepository> repositoryMock = new Mock<IProductRepository>();
+        Mock<IProductReadStore> repositoryMock = new Mock<IProductReadStore>();
         repositoryMock
             .Setup(r => r.GetDeletionStateAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ToDeletionState(product));
@@ -767,7 +769,7 @@ public class ProductLifecycleTests
     public async Task GetProductDeletionStatus_UnknownProduct_ThrowsProductNotFound()
     {
         // Arrange
-        Mock<IProductRepository> repositoryMock = new Mock<IProductRepository>();
+        Mock<IProductReadStore> repositoryMock = new Mock<IProductReadStore>();
         repositoryMock
             .Setup(r => r.GetDeletionStateAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((ProductDeletionState?)null);
@@ -1014,6 +1016,10 @@ public class ProductLifecycleTests
 
         repositoryMock
             .Setup(r => r.GetByIdAsync(product.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(product);
+
+        repositoryMock
+            .Setup(r => r.GetWithPhotosByIdAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         repositoryMock

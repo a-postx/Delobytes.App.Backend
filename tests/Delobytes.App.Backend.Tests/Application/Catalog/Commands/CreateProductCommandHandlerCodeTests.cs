@@ -8,6 +8,7 @@ using Delobytes.App.Backend.Catalog.Api.Controllers;
 using Delobytes.App.Backend.Catalog.Application.Commands.Products;
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Numbering;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.Testing.Numbering;
@@ -85,6 +86,7 @@ public class CreateProductCommandHandlerCodeTests
 
         CreateProductCommandHandler handler = new CreateProductCommandHandler(
             repositoryMock.Object,
+            BuildReadStoreMock().Object,
             schemeProvider,
             allocator,
             new FakeCatalogTransactionFactory(),
@@ -112,6 +114,7 @@ public class CreateProductCommandHandlerCodeTests
     {
         return new CreateProductCommandHandler(
             BuildRepositoryMock(added).Object,
+            BuildReadStoreMock().Object,
             new FakeNumberingSchemeProvider(),
             new FakeNumberAllocator(),
             new FakeCatalogTransactionFactory(),
@@ -122,9 +125,6 @@ public class CreateProductCommandHandlerCodeTests
     {
         Mock<IProductRepository> repositoryMock = new Mock<IProductRepository>();
         repositoryMock
-            .Setup(r => r.SkuExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
-        repositoryMock
             .Setup(r => r.Add(It.IsAny<Product>()))
             .Callback<Product>(added.Add);
         repositoryMock
@@ -132,5 +132,15 @@ public class CreateProductCommandHandlerCodeTests
             .ReturnsAsync(1);
 
         return repositoryMock;
+    }
+
+    private static Mock<IProductReadStore> BuildReadStoreMock()
+    {
+        Mock<IProductReadStore> readStoreMock = new Mock<IProductReadStore>();
+        readStoreMock
+            .Setup(r => r.SkuExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        return readStoreMock;
     }
 }

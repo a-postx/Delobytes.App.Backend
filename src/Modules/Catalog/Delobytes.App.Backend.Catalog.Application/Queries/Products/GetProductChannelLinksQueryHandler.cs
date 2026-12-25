@@ -1,5 +1,5 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
-using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Packing;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
@@ -38,16 +38,16 @@ public class GetProductChannelLinksResponse
 public class GetProductChannelLinksQueryHandler
     : IRequestHandler<GetProductChannelLinksQuery, GetProductChannelLinksResponse>
 {
-    private readonly IProductRepository _repository;
+    private readonly IProductReadStore _readStore;
     private readonly IProductPhotoService _photoService;
 
-    /// <param name="repository">Product repository.</param>
+    /// <param name="readStore">Product read store.</param>
     /// <param name="photoService">Public URL resolver of stored photos.</param>
     public GetProductChannelLinksQueryHandler(
-        IProductRepository repository,
+        IProductReadStore readStore,
         IProductPhotoService photoService)
     {
-        _repository = repository;
+        _readStore = readStore;
         _photoService = photoService;
     }
 
@@ -56,7 +56,7 @@ public class GetProductChannelLinksQueryHandler
         GetProductChannelLinksQuery request,
         CancellationToken cancellationToken)
     {
-        Product? product = await _repository.GetWithChannelLinkDetailsAsync(request.ProductId, cancellationToken);
+        Product? product = await _readStore.GetChannelLinksAsync(request.ProductId, cancellationToken);
 
         if (product == null)
         {

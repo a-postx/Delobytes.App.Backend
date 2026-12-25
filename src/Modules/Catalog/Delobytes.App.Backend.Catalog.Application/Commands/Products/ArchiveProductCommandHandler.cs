@@ -32,7 +32,7 @@ public class ArchiveProductCommandHandler : IRequestHandler<ArchiveProductComman
 
     public async Task<ArchiveProductResponse> Handle(ArchiveProductCommand request, CancellationToken cancellationToken)
     {
-        Product? product = await _repository.GetWithChannelProductsByIdAsync(request.ProductId, cancellationToken);
+        Product? product = await _repository.GetByIdAsync(request.ProductId, cancellationToken);
 
         if (product == null || product.Status == ProductStatus.Deleted)
         {

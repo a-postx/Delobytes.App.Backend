@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Application.Commands.Products;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Numbering;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Contracts.Errors;
@@ -32,6 +33,7 @@ public class CreateProductCommandHandlerTransactionTests
 
         CreateProductCommandHandler handler = new CreateProductCommandHandler(
             repositoryMock.Object,
+            BuildReadStoreMock().Object,
             new FakeNumberingSchemeProvider(),
             allocatorMock.Object,
             transactionFactory,
@@ -60,6 +62,7 @@ public class CreateProductCommandHandlerTransactionTests
 
         CreateProductCommandHandler handler = new CreateProductCommandHandler(
             repositoryMock.Object,
+            BuildReadStoreMock().Object,
             new FakeNumberingSchemeProvider(),
             allocatorMock.Object,
             transactionFactory,
@@ -87,6 +90,7 @@ public class CreateProductCommandHandlerTransactionTests
 
         CreateProductCommandHandler handler = new CreateProductCommandHandler(
             repositoryMock.Object,
+            BuildReadStoreMock().Object,
             new FakeNumberingSchemeProvider(),
             new FakeNumberAllocator(),
             transactionFactory,
@@ -128,9 +132,6 @@ public class CreateProductCommandHandlerTransactionTests
     {
         Mock<IProductRepository> repositoryMock = new Mock<IProductRepository>();
         repositoryMock
-            .Setup(r => r.SkuExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
-        repositoryMock
             .Setup(r => r.Add(It.IsAny<Product>()));
 
         if (saveException == null)
@@ -149,5 +150,15 @@ public class CreateProductCommandHandlerTransactionTests
         }
 
         return repositoryMock;
+    }
+
+    private static Mock<IProductReadStore> BuildReadStoreMock()
+    {
+        Mock<IProductReadStore> readStoreMock = new Mock<IProductReadStore>();
+        readStoreMock
+            .Setup(r => r.SkuExistsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        return readStoreMock;
     }
 }

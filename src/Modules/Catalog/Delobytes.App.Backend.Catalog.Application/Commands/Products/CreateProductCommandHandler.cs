@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Numbering;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
 using Delobytes.App.Backend.Catalog.Domain;
@@ -38,6 +39,7 @@ public class CreateProductResponse
 public class CreateProductCommandHandler : IRequestHandler<CreateProductCommand, CreateProductResponse>
 {
     private readonly IProductRepository _repository;
+    private readonly IProductReadStore _readStore;
     private readonly INumberingSchemeProvider _numberingSchemes;
     private readonly INumberAllocator _numberAllocator;
     private readonly ICatalogTransactionFactory _transactionFactory;
@@ -45,12 +47,14 @@ public class CreateProductCommandHandler : IRequestHandler<CreateProductCommand,
 
     public CreateProductCommandHandler(
         IProductRepository repository,
+        IProductReadStore readStore,
         INumberingSchemeProvider numberingSchemes,
         INumberAllocator numberAllocator,
         ICatalogTransactionFactory transactionFactory,
         TimeProvider timeProvider)
     {
         _repository = repository;
+        _readStore = readStore;
         _numberingSchemes = numberingSchemes;
         _numberAllocator = numberAllocator;
         _transactionFactory = transactionFactory;
@@ -68,7 +72,7 @@ public class CreateProductCommandHandler : IRequestHandler<CreateProductCommand,
             NumberingScheme scheme = await _numberingSchemes.GetDefaultProductSchemeAsync(cancellationToken);
             string code = await _numberAllocator.AllocateAsync(scheme.Id, cancellationToken);
 
-            if (await _repository.SkuExistsAsync(request.Sku, cancellationToken))
+            if (await _readStore.SkuExistsAsync(request.Sku, cancellationToken))
             {
                 throw new AppException(CatalogErrorCodes.ProductSkuConflict);
             }

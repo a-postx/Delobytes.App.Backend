@@ -1,6 +1,7 @@
 using System.Reflection;
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Numbering;
 using Delobytes.App.Backend.Catalog.Application.Products;
 using Delobytes.App.Backend.Catalog.Application.Services;
@@ -14,6 +15,7 @@ using Delobytes.App.Backend.Catalog.Infrastructure.Messaging;
 using Delobytes.App.Backend.Catalog.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Repositories;
+using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Stores;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Modules;
 using Delobytes.App.Backend.Persistence;
@@ -62,6 +64,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBomLineRepository, BomLineRepository>();
         services.AddScoped<IProductDirectCostRepository, ProductDirectCostRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IProductReadStore, ProductReadStore>();
         services.AddScoped<IChannelProductRepository, ChannelProductRepository>();
 
         // The read contract other modules resolve SKUs through. Scoped: it reads the scoped

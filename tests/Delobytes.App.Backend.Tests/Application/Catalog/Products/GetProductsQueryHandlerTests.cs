@@ -2,6 +2,7 @@
 
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using FluentAssertions;
@@ -19,13 +20,13 @@ namespace Delobytes.App.Backend.Tests.Application.Catalog.Products;
 /// </summary>
 public class GetProductsQueryHandlerTests
 {
-    private readonly Mock<IProductRepository> _repositoryMock;
+    private readonly Mock<IProductReadStore> _repositoryMock;
     private readonly Mock<IProductPhotoService> _photoServiceMock;
     private readonly GetProductsQueryHandler _handler;
 
     public GetProductsQueryHandlerTests()
     {
-        _repositoryMock = new Mock<IProductRepository>();
+        _repositoryMock = new Mock<IProductReadStore>();
         _photoServiceMock = new Mock<IProductPhotoService>();
         _handler = new GetProductsQueryHandler(_repositoryMock.Object, _photoServiceMock.Object);
 

@@ -30,7 +30,7 @@ public class RestoreProductCommandHandler : IRequestHandler<RestoreProductComman
 
     public async Task<RestoreProductResponse> Handle(RestoreProductCommand request, CancellationToken cancellationToken)
     {
-        Product? product = await _repository.GetWithChannelProductsByIdAsync(request.ProductId, cancellationToken);
+        Product? product = await _repository.GetByIdAsync(request.ProductId, cancellationToken);
 
         if (product == null)
         {

@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
@@ -15,17 +14,16 @@ using Xunit;
 namespace Delobytes.App.Backend.Tests.Infrastructure.Catalog;
 
 /// <summary>
-/// The product card is read by several callers that differ only in what they need: the card itself,
-/// a yes/no answer, or the deletion lifecycle. Each of them must read what it asked for — the tracked
-/// card for commands, an untracked graph for the card page, a single row for the deletion poll — and
-/// none of them may drag the whole graph along with it.
+/// The tracked write-side loaders of <see cref="ProductRepository"/>: each command loads only the
+/// collections it changes and never pulls the rest of the card graph with it. Read-side scenarios
+/// live in <see cref="ProductReadStoreTests"/>.
 /// </summary>
 public class ProductRepositoryReadTests
 {
     private readonly Guid _tenantId = Guid.NewGuid();
 
     [Fact]
-    public async Task GetByIdAsync_KeepsTheGraphTrackedForCommandHandlers()
+    public async Task GetByIdAsync_LoadsOnlyTheProductTracked()
     {
         // Arrange
         string databaseName = Guid.NewGuid().ToString();
@@ -39,8 +37,59 @@ public class ProductRepositoryReadTests
 
         // Assert
         loaded.Should().NotBeNull();
+        loaded!.Barcodes.Should().BeEmpty("lifecycle transitions never read the barcodes");
+        loaded.PackingUnits.Should().BeEmpty("lifecycle transitions never read the packing units");
+        loaded.Photos.Should().BeEmpty("lifecycle transitions never read the photos");
+        loaded.ChannelProducts.Should().BeEmpty("lifecycle transitions never read the channel links");
         readContext.ChangeTracker.Entries<Product>().Should().ContainSingle(
             "a command handler changes the product and relies on SaveChanges to persist it");
+    }
+
+    [Fact]
+    public async Task GetWithBarcodesAndPackingUnitsByIdAsync_LoadsTheCollectionsTheUpdateReplaces()
+    {
+        // Arrange
+        string databaseName = Guid.NewGuid().ToString();
+        Guid productId = await SeedProductAsync(databaseName);
+
+        CatalogDbContext readContext = BuildContext(databaseName);
+        ProductRepository repository = new ProductRepository(readContext);
+
+        // Act
+        Product? loaded = await repository.GetWithBarcodesAndPackingUnitsByIdAsync(
+            productId, CancellationToken.None);
+
+        // Assert
+        loaded.Should().NotBeNull();
+        loaded!.Barcodes.Should().HaveCount(2);
+        loaded.PackingUnits.Should().ContainSingle();
+        loaded.Photos.Should().BeEmpty("the update command never touches the gallery");
+        loaded.ChannelProducts.Should().BeEmpty("the update command never touches the channel links");
+        readContext.ChangeTracker.Entries<Product>().Should().ContainSingle(
+            "the update command changes the product and relies on SaveChanges to persist it");
+    }
+
+    [Fact]
+    public async Task GetWithChannelProductsByIdAsync_LoadsOnlyChannelLinksTracked()
+    {
+        // Arrange
+        string databaseName = Guid.NewGuid().ToString();
+        Guid productId = await SeedProductAsync(databaseName);
+
+        CatalogDbContext readContext = BuildContext(databaseName);
+        ProductRepository repository = new ProductRepository(readContext);
+
+        // Act
+        Product? loaded = await repository.GetWithChannelProductsByIdAsync(productId, CancellationToken.None);
+
+        // Assert
+        loaded.Should().NotBeNull();
+        loaded!.ChannelProducts.Should().ContainSingle();
+        loaded.Photos.Should().BeEmpty("a deletion request does not read the photo gallery");
+        loaded.Barcodes.Should().BeEmpty("a deletion request does not read the barcodes");
+        loaded.PackingUnits.Should().BeEmpty("a deletion request does not read the packing units");
+        readContext.ChangeTracker.Entries<Product>().Should().ContainSingle(
+            "a deletion request changes the product and relies on SaveChanges to persist it");
     }
 
     [Fact]
@@ -64,141 +113,6 @@ public class ProductRepositoryReadTests
         loaded.ChannelProducts.Should().BeEmpty("photo commands never read the channel links");
         readContext.ChangeTracker.Entries<Product>().Should().ContainSingle(
             "photo commands mutate the tracked product and rely on SaveChanges");
-    }
-
-    [Fact]
-    public async Task GetReadOnlyByIdAsync_LoadsTheWholeGraphWithoutTrackingIt()
-    {
-        // Arrange
-        string databaseName = Guid.NewGuid().ToString();
-        Guid productId = await SeedProductAsync(databaseName);
-
-        CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
-
-        // Act
-        Product? loaded = await repository.GetReadOnlyByIdAsync(productId, CancellationToken.None);
-
-        // Assert
-        loaded.Should().NotBeNull();
-        loaded!.Barcodes.Should().HaveCount(2);
-        loaded.PackingUnits.Should().ContainSingle();
-        loaded.Photos.Should().ContainSingle();
-
-        ChannelProduct link = loaded.ChannelProducts.Should().ContainSingle().Subject;
-        link.Channel.Should().NotBeNull("the response maps the channel name and code");
-        link.Channel.Name.Should().Be("Wildberries");
-
-        // The card carries the identity of the link only: the channel's own barcodes and photos are
-        // read by the channels tab, so they must not be joined into every card open.
-        link.Barcodes.Should().BeEmpty();
-        link.Photos.Should().BeEmpty();
-
-        readContext.ChangeTracker.Entries().Should().BeEmpty(
-            "the card page reads the graph and never writes it back");
-    }
-
-    [Fact]
-    public async Task GetWithChannelLinkDetailsAsync_LoadsChannelOwnedContentWithoutTheCardGalleries()
-    {
-        // Arrange
-        string databaseName = Guid.NewGuid().ToString();
-        Guid productId = await SeedProductAsync(databaseName);
-
-        CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
-
-        // Act
-        Product? loaded = await repository.GetWithChannelLinkDetailsAsync(productId, CancellationToken.None);
-
-        // Assert
-        loaded.Should().NotBeNull();
-
-        ChannelProduct link = loaded!.ChannelProducts.Should().ContainSingle().Subject;
-        link.Channel.Should().NotBeNull();
-        link.Barcodes.Should().ContainSingle();
-        link.Photos.Should().ContainSingle();
-
-        // The tab resolves the link dimensions from the product's packing units, so they are loaded.
-        loaded.PackingUnits.Should().ContainSingle();
-
-        // The product's own gallery and canonical barcodes are not shown by the tab and stay out.
-        loaded.Barcodes.Should().BeEmpty();
-        loaded.Photos.Should().BeEmpty();
-
-        readContext.ChangeTracker.Entries().Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task GetReadOnlyByIdAsync_UnknownProduct_ReturnsNull()
-    {
-        // Arrange
-        CatalogDbContext readContext = BuildContext(Guid.NewGuid().ToString());
-        ProductRepository repository = new ProductRepository(readContext);
-
-        // Act
-        Product? loaded = await repository.GetReadOnlyByIdAsync(Guid.NewGuid(), CancellationToken.None);
-
-        // Assert
-        loaded.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task ExistsAsync_AnswersForBothAKnownAndAnUnknownProduct()
-    {
-        // Arrange
-        string databaseName = Guid.NewGuid().ToString();
-        Guid productId = await SeedProductAsync(databaseName);
-
-        CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
-
-        // Act
-        bool known = await repository.ExistsAsync(productId, CancellationToken.None);
-        bool unknown = await repository.ExistsAsync(Guid.NewGuid(), CancellationToken.None);
-
-        // Assert
-        known.Should().BeTrue();
-        unknown.Should().BeFalse();
-        readContext.ChangeTracker.Entries().Should().BeEmpty("an existence check loads no entity");
-    }
-
-    [Fact]
-    public async Task GetDeletionStateAsync_ReturnsTheLifecycleColumnsOfAPendingDeletion()
-    {
-        // Arrange
-        string databaseName = Guid.NewGuid().ToString();
-        DateTimeOffset requestedAt = new DateTimeOffset(2026, 11, 20, 10, 0, 0, TimeSpan.Zero);
-        Guid productId = await SeedProductAsync(databaseName, product => product.TryRequestDeletion(requestedAt));
-
-        CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
-
-        // Act
-        ProductDeletionState? state = await repository.GetDeletionStateAsync(productId, CancellationToken.None);
-
-        // Assert
-        state.Should().NotBeNull();
-        state!.ProductId.Should().Be(productId);
-        state.Status.Should().Be(ProductStatus.DeletionPending);
-        state.DeletionRequestedAt.Should().Be(requestedAt);
-        state.DeletedAt.Should().BeNull();
-        readContext.ChangeTracker.Entries().Should().BeEmpty(
-            "the deletion poll projects three columns and materialises no card graph");
-    }
-
-    [Fact]
-    public async Task GetDeletionStateAsync_UnknownProduct_ReturnsNull()
-    {
-        // Arrange
-        CatalogDbContext readContext = BuildContext(Guid.NewGuid().ToString());
-        ProductRepository repository = new ProductRepository(readContext);
-
-        // Act
-        ProductDeletionState? state = await repository.GetDeletionStateAsync(Guid.NewGuid(), CancellationToken.None);
-
-        // Assert
-        state.Should().BeNull();
     }
 
     private async Task<Guid> SeedProductAsync(string databaseName, Action<Product>? configure = null)

@@ -7,7 +7,7 @@ using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
-using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Repositories;
+using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Stores;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -17,12 +17,12 @@ using Xunit;
 namespace Delobytes.App.Backend.Tests.Infrastructure.Catalog;
 
 /// <summary>
-/// ProductRepository resolves sortBy against a whitelist. The list view now opens on the
+/// ProductReadStore resolves sortBy against a whitelist. The list view now opens on the
 /// "Изменено" column, so ordering by updatedat has to work for products that were never
 /// edited: their UpdatedAt is null and the order must fall back to CreatedAt, matching
 /// what the UI shows in that column.
 /// </summary>
-public class ProductRepositoryOrderingTests
+public class ProductReadStoreOrderingTests
 {
     private readonly Guid _tenantId = Guid.NewGuid();
 
@@ -50,10 +50,10 @@ public class ProductRepositoryOrderingTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await readStore.GetListPageAsync(
             null,
             null,
             null,
@@ -85,10 +85,10 @@ public class ProductRepositoryOrderingTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int _, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
+        (int _, IReadOnlyList<ProductListRow> items) = await readStore.GetListPageAsync(
             null,
             null,
             null,
@@ -114,10 +114,10 @@ public class ProductRepositoryOrderingTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int _, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
+        (int _, IReadOnlyList<ProductListRow> items) = await readStore.GetListPageAsync(
             null,
             null,
             null,
@@ -146,10 +146,10 @@ public class ProductRepositoryOrderingTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int _, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
+        (int _, IReadOnlyList<ProductListRow> items) = await readStore.GetListPageAsync(
             null,
             null,
             null,

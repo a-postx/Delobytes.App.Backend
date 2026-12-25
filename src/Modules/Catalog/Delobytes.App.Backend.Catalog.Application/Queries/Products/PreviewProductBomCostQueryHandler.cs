@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 using Delobytes.App.Backend.Catalog.Domain.Calculation;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
@@ -120,7 +121,7 @@ public class PreviewProductBomCostDelta
 
 public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductBomCostQuery, PreviewProductBomCostResponse>
 {
-    private readonly IProductRepository _productRepository;
+    private readonly IProductReadStore _productReadStore;
     private readonly IComponentRepository _componentRepository;
     private readonly IProductDirectCostRepository _directCostRepository;
     private readonly IBomLineRepository _bomLineRepository;
@@ -128,14 +129,14 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
     private readonly ITenantTimeService _tenantTimeService;
 
     public PreviewProductBomCostQueryHandler(
-        IProductRepository productRepository,
+        IProductReadStore productReadStore,
         IComponentRepository componentRepository,
         IProductDirectCostRepository directCostRepository,
         IBomLineRepository bomLineRepository,
         ICostCalculator costCalculator,
         ITenantTimeService tenantTimeService)
     {
-        _productRepository = productRepository;
+        _productReadStore = productReadStore;
         _componentRepository = componentRepository;
         _directCostRepository = directCostRepository;
         _bomLineRepository = bomLineRepository;
@@ -150,7 +151,7 @@ public class PreviewProductBomCostQueryHandler : IRequestHandler<PreviewProductB
         // Only the product's existence matters here: the draft is priced from the lines the client
         // sent, and the baseline from its stored composition, so loading the card graph would add
         // five joins to every debounced keystroke for a boolean.
-        bool productExists = await _productRepository.ExistsAsync(request.ProductId, cancellationToken);
+        bool productExists = await _productReadStore.ExistsAsync(request.ProductId, cancellationToken);
 
         if (!productExists)
         {

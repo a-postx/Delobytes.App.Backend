@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Contracts.Errors;
 using MediatR;
@@ -25,18 +26,18 @@ public class GetProductDeletionStatusResponse
 
 public class GetProductDeletionStatusQueryHandler : IRequestHandler<GetProductDeletionStatusQuery, GetProductDeletionStatusResponse>
 {
-    private readonly IProductRepository _repository;
+    private readonly IProductReadStore _readStore;
 
-    public GetProductDeletionStatusQueryHandler(IProductRepository repository)
+    public GetProductDeletionStatusQueryHandler(IProductReadStore readStore)
     {
-        _repository = repository;
+        _readStore = readStore;
     }
 
     public async Task<GetProductDeletionStatusResponse> Handle(GetProductDeletionStatusQuery request, CancellationToken cancellationToken)
     {
         // The client polls this endpoint every couple of seconds while a deletion is in flight, so it
         // reads the three lifecycle columns instead of the card graph the response never shows.
-        ProductDeletionState? state = await _repository.GetDeletionStateAsync(request.ProductId, cancellationToken);
+        ProductDeletionState? state = await _readStore.GetDeletionStateAsync(request.ProductId, cancellationToken);
 
         if (state == null)
         {

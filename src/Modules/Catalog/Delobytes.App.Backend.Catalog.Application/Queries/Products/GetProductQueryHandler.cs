@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Packing;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
@@ -56,18 +57,18 @@ public class GetProductResponse
 
 public class GetProductQueryHandler : IRequestHandler<GetProductQuery, GetProductResponse>
 {
-    private readonly IProductRepository _repository;
+    private readonly IProductReadStore _readStore;
     private readonly IProductPhotoService _photoService;
 
-    public GetProductQueryHandler(IProductRepository repository, IProductPhotoService photoService)
+    public GetProductQueryHandler(IProductReadStore readStore, IProductPhotoService photoService)
     {
-        _repository = repository;
+        _readStore = readStore;
         _photoService = photoService;
     }
 
     public async Task<GetProductResponse> Handle(GetProductQuery request, CancellationToken cancellationToken)
     {
-        Product? product = await _repository.GetReadOnlyByIdAsync(request.Id, cancellationToken);
+        Product? product = await _readStore.GetProductCardAsync(request.Id, cancellationToken);
 
         if (product == null)
         {

@@ -1,6 +1,7 @@
 // PreviewProductBomCostQueryHandlerTests.cs
 
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
 using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 using Delobytes.App.Backend.Catalog.Domain.Calculation;
@@ -28,7 +29,7 @@ public class PreviewProductBomCostQueryHandlerTests
 
     private static readonly DateOnly TenantToday = new DateOnly(2026, 11, 9);
 
-    private readonly Mock<IProductRepository> _productRepositoryMock;
+    private readonly Mock<IProductReadStore> _productReadStoreMock;
     private readonly Mock<IComponentRepository> _componentRepositoryMock;
     private readonly Mock<IProductDirectCostRepository> _directCostRepositoryMock;
     private readonly Mock<IBomLineRepository> _bomLineRepositoryMock;
@@ -38,7 +39,7 @@ public class PreviewProductBomCostQueryHandlerTests
 
     public PreviewProductBomCostQueryHandlerTests()
     {
-        _productRepositoryMock = new Mock<IProductRepository>();
+        _productReadStoreMock = new Mock<IProductReadStore>();
         _componentRepositoryMock = new Mock<IComponentRepository>();
         _directCostRepositoryMock = new Mock<IProductDirectCostRepository>();
         _bomLineRepositoryMock = new Mock<IBomLineRepository>();
@@ -46,7 +47,7 @@ public class PreviewProductBomCostQueryHandlerTests
         _tenantTimeServiceMock = TenantTimeTestDoubles.TenantTimeService(TenantToday);
 
         _handler = new PreviewProductBomCostQueryHandler(
-            _productRepositoryMock.Object,
+            _productReadStoreMock.Object,
             _componentRepositoryMock.Object,
             _directCostRepositoryMock.Object,
             _bomLineRepositoryMock.Object,
@@ -436,7 +437,7 @@ public class PreviewProductBomCostQueryHandlerTests
         // Arrange
         Guid productId = Guid.NewGuid();
 
-        _productRepositoryMock
+        _productReadStoreMock
             .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
@@ -614,7 +615,7 @@ public class PreviewProductBomCostQueryHandlerTests
 
     private void SetupProduct(Guid productId)
     {
-        _productRepositoryMock
+        _productReadStoreMock
             .Setup(repository => repository.ExistsAsync(productId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
     }

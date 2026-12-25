@@ -400,7 +400,7 @@ public class UpdateProductCommandHandlerTests
         Mock<IProductRepository> repositoryMock = new Mock<IProductRepository>();
 
         repositoryMock
-            .Setup(r => r.GetByIdAsync(product.Id, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetWithBarcodesAndPackingUnitsByIdAsync(product.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(product);
 
         repositoryMock

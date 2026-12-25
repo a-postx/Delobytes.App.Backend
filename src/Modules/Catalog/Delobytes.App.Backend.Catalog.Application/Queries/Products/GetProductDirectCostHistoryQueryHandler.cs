@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Contracts.Errors;
 using MediatR;
@@ -46,14 +47,14 @@ public class ProductDirectCostVersionDto
 public class GetProductDirectCostHistoryQueryHandler
     : IRequestHandler<GetProductDirectCostHistoryQuery, GetProductDirectCostHistoryResponse>
 {
-    private readonly IProductRepository _productRepository;
+    private readonly IProductReadStore _productReadStore;
     private readonly IProductDirectCostRepository _directCostRepository;
 
     public GetProductDirectCostHistoryQueryHandler(
-        IProductRepository productRepository,
+        IProductReadStore productReadStore,
         IProductDirectCostRepository directCostRepository)
     {
-        _productRepository = productRepository;
+        _productReadStore = productReadStore;
         _directCostRepository = directCostRepository;
     }
 
@@ -61,7 +62,7 @@ public class GetProductDirectCostHistoryQueryHandler
         GetProductDirectCostHistoryQuery request,
         CancellationToken cancellationToken)
     {
-        bool productExists = await _productRepository.ExistsAsync(request.ProductId, cancellationToken);
+        bool productExists = await _productReadStore.ExistsAsync(request.ProductId, cancellationToken);
 
         if (!productExists)
         {

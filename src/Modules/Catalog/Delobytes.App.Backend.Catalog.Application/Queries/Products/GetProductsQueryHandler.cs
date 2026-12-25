@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
+using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using MediatR;
 
@@ -167,12 +168,12 @@ public class GetProductsQueryHandler : IRequestHandler<GetProductsQuery, GetProd
     private const int MaxPageSize = 200;
     private const int MinPageSize = 1;
 
-    private readonly IProductRepository _repository;
+    private readonly IProductReadStore _readStore;
     private readonly IProductPhotoService _photoService;
 
-    public GetProductsQueryHandler(IProductRepository repository, IProductPhotoService photoService)
+    public GetProductsQueryHandler(IProductReadStore readStore, IProductPhotoService photoService)
     {
-        _repository = repository;
+        _readStore = readStore;
         _photoService = photoService;
     }
 
@@ -185,7 +186,7 @@ public class GetProductsQueryHandler : IRequestHandler<GetProductsQuery, GetProd
 
         bool descending = string.Equals(request.SortDir, "desc", StringComparison.OrdinalIgnoreCase);
 
-        (int totalCount, IReadOnlyList<ProductListRow> rows) = await _repository.GetListPageAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> rows) = await _readStore.GetListPageAsync(
             request.Status,
             skip,
             take,
@@ -205,7 +206,7 @@ public class GetProductsQueryHandler : IRequestHandler<GetProductsQuery, GetProd
 
         if (request.IncludeCounts)
         {
-            (int active, int archived, int all) = await _repository.GetStatusCountsAsync(cancellationToken, request.Search);
+            (int active, int archived, int all) = await _readStore.GetStatusCountsAsync(cancellationToken, request.Search);
             response.StatusCounts = new ProductStatusCounts
             {
                 Active = active,

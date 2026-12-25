@@ -7,7 +7,7 @@ using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
-using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Repositories;
+using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Stores;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -17,12 +17,12 @@ using Xunit;
 namespace Delobytes.App.Backend.Tests.Infrastructure.Catalog;
 
 /// <summary>
-/// ProductRepository free-text search over Product.Name and Product.Sku.
+/// ProductReadStore free-text search over Product.Name and Product.Sku.
 /// The contract: case-insensitive substring, "name OR sku", a blank term means "no filter",
 /// the term is trimmed and capped at the name column length, and the search narrows the set
 /// before paging and before the status counters are computed.
 /// </summary>
-public class ProductRepositorySearchTests
+public class ProductReadStoreSearchTests
 {
     private readonly Guid _tenantId = Guid.NewGuid();
 
@@ -40,10 +40,10 @@ public class ProductRepositorySearchTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act: the stored name is "Blue Widget", the term arrives in lower case.
-        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await readStore.GetListPageAsync(
             null,
             null,
             null,
@@ -71,10 +71,10 @@ public class ProductRepositorySearchTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await readStore.GetListPageAsync(
             null,
             null,
             null,
@@ -102,10 +102,10 @@ public class ProductRepositorySearchTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act: the stored SKU is upper case, the term is lower case.
-        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await readStore.GetListPageAsync(
             null,
             null,
             null,
@@ -134,10 +134,10 @@ public class ProductRepositorySearchTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await readStore.GetListPageAsync(
             null,
             null,
             null,
@@ -165,10 +165,10 @@ public class ProductRepositorySearchTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act: user typed trailing/leading spaces around the term.
-        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await readStore.GetListPageAsync(
             null,
             null,
             null,
@@ -199,10 +199,10 @@ public class ProductRepositorySearchTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await readStore.GetListPageAsync(
             null,
             null,
             null,
@@ -231,12 +231,12 @@ public class ProductRepositorySearchTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         string overlongSearch = new string('a', 200) + "ZZZ";
 
         // Act
-        (int totalCount, IReadOnlyList<ProductListRow> _) = await repository.GetListPageAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> _) = await readStore.GetListPageAsync(
             null,
             null,
             null,
@@ -262,10 +262,10 @@ public class ProductRepositorySearchTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await readStore.GetListPageAsync(
             null,
             null,
             null,
@@ -296,10 +296,10 @@ public class ProductRepositorySearchTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await readStore.GetListPageAsync(
             ProductStatus.Archived,
             null,
             null,
@@ -337,10 +337,10 @@ public class ProductRepositorySearchTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act: skip 2, take 2 out of the filtered set.
-        (int totalCount, IReadOnlyList<ProductListRow> items) = await repository.GetListPageAsync(
+        (int totalCount, IReadOnlyList<ProductListRow> items) = await readStore.GetListPageAsync(
             null,
             skip: 2,
             take: 2,
@@ -373,10 +373,10 @@ public class ProductRepositorySearchTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int active, int archived, int all) = await repository.GetStatusCountsAsync(
+        (int active, int archived, int all) = await readStore.GetStatusCountsAsync(
             CancellationToken.None,
             "widget");
 
@@ -400,10 +400,10 @@ public class ProductRepositorySearchTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int active, int archived, int all) = await repository.GetStatusCountsAsync(CancellationToken.None);
+        (int active, int archived, int all) = await readStore.GetStatusCountsAsync(CancellationToken.None);
 
         // Assert
         active.Should().Be(2);
@@ -435,10 +435,10 @@ public class ProductRepositorySearchTests
         await setupContext.SaveChangesAsync();
 
         CatalogDbContext readContext = BuildContext(databaseName);
-        ProductRepository repository = new ProductRepository(readContext);
+        ProductReadStore readStore = new ProductReadStore(readContext);
 
         // Act
-        (int totalCount, _) = await repository.GetListPageAsync(
+        (int totalCount, _) = await readStore.GetListPageAsync(
             null,
             null,
             null,
