@@ -14,7 +14,5 @@ public record ProductDeletionRequestedEvent
     /// <summary>ChannelProduct IDs linked to this product at the time of the request.</summary>
     public List<Guid> ChannelProductIds { get; init; } = new();
 
-    public Guid TenantId { get; init; }
-
     public DateTimeOffset RequestedAt { get; init; }
 }

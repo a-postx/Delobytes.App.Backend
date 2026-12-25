@@ -226,7 +226,6 @@ public class ProductLifecycleTests
             p => p.PublishAsync(
                 It.Is<ProductDeletionRequestedEvent>(e =>
                     e.ProductId == product.Id &&
-                    e.TenantId == _tenantId &&
                     e.ChannelProductIds.Count == 2 &&
                     expectedChannelProductIds.All(id => e.ChannelProductIds.Contains(id))),
                 It.IsAny<CancellationToken>()),
@@ -276,7 +275,6 @@ public class ProductLifecycleTests
         {
             ProductId = productId,
             ChannelProductIds = new List<Guid> { Guid.NewGuid(), Guid.NewGuid() },
-            TenantId = _tenantId,
             RequestedAt = DateTimeOffset.UtcNow,
         };
 
@@ -321,7 +319,6 @@ public class ProductLifecycleTests
         {
             ProductId = Guid.NewGuid(),
             ChannelProductIds = new List<Guid> { requestedChannelProductId },
-            TenantId = _tenantId,
             RequestedAt = DateTimeOffset.UtcNow,
         };
 
@@ -382,7 +379,6 @@ public class ProductLifecycleTests
             {
                 ProductId = product.Id,
                 ChannelProductIds = product.ChannelProducts.Select(cp => cp.Id).ToList(),
-                TenantId = _tenantId,
                 RequestedAt = DateTimeOffset.UtcNow,
             },
             CancellationToken.None);
@@ -447,7 +443,6 @@ public class ProductLifecycleTests
             {
                 ProductId = product.Id,
                 ChannelProductIds = product.ChannelProducts.Select(cp => cp.Id).ToList(),
-                TenantId = _tenantId,
                 RequestedAt = DateTimeOffset.UtcNow,
             },
             CancellationToken.None);

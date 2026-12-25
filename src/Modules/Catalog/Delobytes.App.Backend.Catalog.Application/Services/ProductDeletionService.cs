@@ -101,7 +101,6 @@ public class ProductDeletionService
         {
             ProductId = product.Id,
             ChannelProductIds = channelProductIds,
-            TenantId = _tenantContext.TenantId ?? Guid.Empty,
             RequestedAt = _timeProvider.GetUtcNow(),
         };
 
