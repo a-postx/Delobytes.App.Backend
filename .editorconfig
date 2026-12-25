@@ -67,6 +67,9 @@ dotnet_diagnostic.CA1303.severity = silent
 # MA0004: Use .ConfigureAwait(false)
 dotnet_diagnostic.MA0004.severity = silent
 
+# MA0051: Method is too long — порог в строках (по умолчанию 60)
+MA0051.maximum_lines_per_method = 120
+
 # CA2007: Consider calling ConfigureAwait on the awaited task
 dotnet_diagnostic.CA2007.severity = silent
 
