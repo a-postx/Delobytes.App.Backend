@@ -16,7 +16,6 @@ using Delobytes.App.Backend.Catalog.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Repositories;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Stores;
-using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Modules;
 using Delobytes.App.Backend.Persistence;
 using FluentValidation;

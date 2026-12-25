@@ -1,6 +1,5 @@
 using Delobytes.App.Backend.Identity.Application.Commands;
 using FluentValidation.Results;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Identity.Settings;
 

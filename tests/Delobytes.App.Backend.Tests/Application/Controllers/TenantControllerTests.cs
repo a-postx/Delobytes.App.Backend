@@ -4,7 +4,6 @@ using Delobytes.App.Backend.Identity.Application.Commands;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Controllers;
 

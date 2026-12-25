@@ -1,4 +1,3 @@
-using Delobytes.App.Backend.Catalog.Contracts.Lookup;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Catalog.Infrastructure.Lookup;
@@ -7,7 +6,6 @@ using Delobytes.App.Backend.Contracts.Interfaces;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Infrastructure.Catalog;
 

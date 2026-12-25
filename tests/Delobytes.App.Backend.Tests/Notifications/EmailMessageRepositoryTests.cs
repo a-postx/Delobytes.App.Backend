@@ -1,9 +1,7 @@
-using System;
 using Delobytes.App.Backend.Notifications.Infrastructure.Persistence;
 using Delobytes.App.Backend.Notifications.Infrastructure.Persistence.Repositories;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Notifications;
 

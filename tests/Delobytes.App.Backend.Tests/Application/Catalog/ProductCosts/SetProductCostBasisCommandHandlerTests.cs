@@ -1,20 +1,11 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Application.Commands.ProductCosts;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
-using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
-using Delobytes.App.Backend.Contracts.Errors;
-using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Tests.Infrastructure;
 using FluentAssertions;
 using FluentAssertions.Specialized;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Catalog.ProductCosts;
 

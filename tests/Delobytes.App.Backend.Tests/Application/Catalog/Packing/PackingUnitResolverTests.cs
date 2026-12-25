@@ -1,8 +1,6 @@
-using System;
 using Delobytes.App.Backend.Catalog.Application.Packing;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using FluentAssertions;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Catalog.Packing;
 

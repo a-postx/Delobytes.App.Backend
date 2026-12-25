@@ -1,5 +1,4 @@
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
-using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Stores;
 using Delobytes.App.Backend.Catalog.Application.Packing;
 using Delobytes.App.Backend.Catalog.Domain.Entities;

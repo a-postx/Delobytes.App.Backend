@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Application.Projection;
@@ -11,7 +7,6 @@ using Delobytes.App.Backend.Tests.Application.Finance.Fakes;
 using Delobytes.Testing;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Finance;
 

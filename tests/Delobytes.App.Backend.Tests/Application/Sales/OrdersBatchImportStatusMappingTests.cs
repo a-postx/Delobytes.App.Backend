@@ -1,9 +1,6 @@
-using System;
-using System.Collections.Generic;
 using Delobytes.App.Backend.Sales.Application.Orders;
 using Delobytes.App.Backend.Sales.Domain.Enums;
 using FluentAssertions;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Sales;
 

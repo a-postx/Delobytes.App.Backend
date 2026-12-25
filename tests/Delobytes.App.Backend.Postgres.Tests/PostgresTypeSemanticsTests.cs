@@ -2,7 +2,6 @@ using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Repositories;
 using Delobytes.App.Backend.Finance.Domain.Entities;
-using Delobytes.App.Backend.Finance.Domain.Enums;
 using Delobytes.App.Backend.Finance.Infrastructure.Persistence;
 using Delobytes.App.Backend.Postgres.Tests.Infrastructure;
 using FluentAssertions;

@@ -1,8 +1,3 @@
-using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
-using Delobytes.App.Backend.Finance.Infrastructure.Persistence;
-using Delobytes.App.Backend.Integrations.Infrastructure.Persistence;
-using Delobytes.App.Backend.Notifications.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace Delobytes.App.Backend.Postgres.Tests.Infrastructure;

@@ -1,7 +1,5 @@
-using System.Text.Json;
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Integrations.Application.Finance;
-using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;

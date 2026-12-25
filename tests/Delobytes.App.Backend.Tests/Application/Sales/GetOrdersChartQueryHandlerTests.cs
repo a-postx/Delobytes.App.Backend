@@ -1,9 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Contracts.Accounting;
-using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Sales.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Sales.Application.Models;
 using Delobytes.App.Backend.Sales.Application.Queries.Orders;
@@ -11,7 +6,6 @@ using Delobytes.Testing;
 using FluentAssertions;
 using FluentValidation;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Sales;
 

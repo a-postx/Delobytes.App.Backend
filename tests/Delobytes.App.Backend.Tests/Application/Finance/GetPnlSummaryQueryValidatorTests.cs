@@ -1,10 +1,6 @@
-using System;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Finance.Application.Queries;
 using FluentAssertions;
-using FluentValidation;
 using FluentValidation.Results;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Finance;
 

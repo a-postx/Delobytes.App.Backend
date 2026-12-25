@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Contracts.Events;
 using Delobytes.App.Backend.Finance.Application.Projection;
 using Delobytes.App.Backend.Finance.Domain.Entities;
@@ -13,7 +9,6 @@ using FluentAssertions;
 using MassTransit;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using Xunit;
 using ContractCostStatus = Delobytes.App.Backend.Catalog.Contracts.Events.OrderLineCostStatus;
 using DomainCostStatus = Delobytes.App.Backend.Finance.Domain.Enums.OrderLineCostStatus;
 

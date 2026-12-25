@@ -1,12 +1,9 @@
-using System;
-using System.Linq;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Persistence.Converters;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Infrastructure.Persistence;
 

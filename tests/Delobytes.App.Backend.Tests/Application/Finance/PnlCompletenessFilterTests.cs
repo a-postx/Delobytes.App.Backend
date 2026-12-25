@@ -1,7 +1,6 @@
 using Delobytes.App.Backend.Finance.Application.Queries;
 using Delobytes.App.Backend.Finance.Domain.Enums;
 using FluentAssertions;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Finance;
 

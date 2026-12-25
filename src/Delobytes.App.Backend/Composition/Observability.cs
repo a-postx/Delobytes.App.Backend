@@ -1,7 +1,6 @@
 using Delobytes.App.Backend.Contracts.Secrets;
 using Delobytes.App.Backend.Extensions;
 using Delobytes.AspNetCore.Logging;
-using Microsoft.AspNetCore.Http;
 
 namespace Delobytes.App.Backend.Composition;
 

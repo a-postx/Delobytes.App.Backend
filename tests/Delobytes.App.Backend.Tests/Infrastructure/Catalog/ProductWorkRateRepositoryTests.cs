@@ -6,7 +6,6 @@ using Delobytes.App.Backend.Contracts.Interfaces;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Infrastructure.Catalog;
 

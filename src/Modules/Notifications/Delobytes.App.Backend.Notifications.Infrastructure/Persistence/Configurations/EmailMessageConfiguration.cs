@@ -1,4 +1,3 @@
-using Delobytes.App.Backend.Contracts.Notifications;
 using Delobytes.App.Backend.Notifications.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;

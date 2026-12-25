@@ -1,5 +1,3 @@
-using Xunit;
-
 namespace Delobytes.App.Backend.Tests.BackgroundServices;
 
 /// <summary>

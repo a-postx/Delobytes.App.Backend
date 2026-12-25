@@ -1,7 +1,5 @@
-using System;
 using Delobytes.App.Backend.Catalog.Application.Services;
 using FluentAssertions;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Catalog;
 

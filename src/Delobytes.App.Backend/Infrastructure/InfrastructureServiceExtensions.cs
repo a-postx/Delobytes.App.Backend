@@ -1,16 +1,10 @@
 using Amazon.S3;
 using Delobytes.App.Backend.Catalog.Application.Options;
-using Delobytes.App.Backend.Catalog.Infrastructure;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Secrets;
 using Delobytes.App.Backend.Contracts.Storage;
-using Delobytes.App.Backend.Finance.Infrastructure;
-using Delobytes.App.Backend.Identity.Infrastructure;
-using Delobytes.App.Backend.Identity.Infrastructure.Services;
 using Delobytes.App.Backend.Infrastructure.Storage;
-using Delobytes.App.Backend.Integrations.Infrastructure;
 using Delobytes.App.Backend.Options;
-using Delobytes.App.Backend.Sales.Infrastructure;
 using Delobytes.App.Backend.Services;
 using Microsoft.Extensions.Options;
 

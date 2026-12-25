@@ -1,6 +1,5 @@
 using Delobytes.App.Backend.Finance.Application.Queries;
 using FluentAssertions;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Finance;
 

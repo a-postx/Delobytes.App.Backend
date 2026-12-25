@@ -1,4 +1,3 @@
-using System;
 using System.Reflection;
 using Delobytes.App.Backend.Contracts.Modules;
 using Delobytes.App.Backend.Persistence;

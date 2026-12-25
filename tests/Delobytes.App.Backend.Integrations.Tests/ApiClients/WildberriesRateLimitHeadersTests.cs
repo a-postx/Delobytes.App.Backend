@@ -1,6 +1,4 @@
-using System;
 using System.Net;
-using System.Net.Http;
 using System.Text;
 
 using Delobytes.App.Backend.Integrations.Application.Models;

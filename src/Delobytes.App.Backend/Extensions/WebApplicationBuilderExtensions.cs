@@ -7,7 +7,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Unicode;
 using Delobytes.App.Backend.Contracts.Secrets;
-using Delobytes.App.Backend.Options;
 using Microsoft.AspNetCore.Http.Json;
 using Serilog;
 using Serilog.Events;

@@ -1,7 +1,6 @@
 using Delobytes.App.Backend.Catalog.Contracts.Events;
 using Delobytes.App.Backend.Sales.Application.Interfaces;
 using Delobytes.App.Backend.Sales.Application.Interfaces.Repositories;
-using Delobytes.App.Backend.Sales.Application.Models;
 using Delobytes.App.Backend.Sales.Application.Options;
 using Delobytes.App.Backend.Sales.Contracts.Events;
 using Delobytes.App.Backend.Sales.Domain.Entities;

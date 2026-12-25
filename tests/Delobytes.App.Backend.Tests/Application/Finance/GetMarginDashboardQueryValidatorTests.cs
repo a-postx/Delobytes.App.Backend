@@ -1,7 +1,5 @@
-using System;
 using Delobytes.App.Backend.Finance.Application.Queries;
 using FluentValidation.TestHelper;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Finance;
 

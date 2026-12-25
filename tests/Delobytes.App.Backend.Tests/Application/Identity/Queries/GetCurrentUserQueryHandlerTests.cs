@@ -2,9 +2,7 @@ using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Queries;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using FluentAssertions;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Moq;
-using static Yandex.Cloud.Mdb.Clickhouse.V1.Config.ClickhouseConfig.Types.ExternalDictionary.Types.Structure.Types;
 
 namespace Delobytes.App.Backend.Tests.Application.Identity.Queries;
 

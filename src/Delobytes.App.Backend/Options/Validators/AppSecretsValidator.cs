@@ -1,5 +1,4 @@
 using Delobytes.App.Backend.Contracts.Secrets;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 
 namespace Delobytes.App.Backend.Options.Validators;

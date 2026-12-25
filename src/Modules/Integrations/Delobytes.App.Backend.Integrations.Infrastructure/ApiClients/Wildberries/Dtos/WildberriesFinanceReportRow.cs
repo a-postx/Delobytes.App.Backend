@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients;
 
 namespace Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Wildberries.Dtos;
 

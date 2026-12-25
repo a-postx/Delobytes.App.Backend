@@ -1,15 +1,10 @@
-using System;
-using System.IO;
 using System.Net;
 using System.Text.Json;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Constants;
-using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Middleware;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging.Abstractions;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Middleware;
 

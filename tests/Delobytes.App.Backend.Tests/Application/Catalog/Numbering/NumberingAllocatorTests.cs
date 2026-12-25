@@ -1,14 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Application.Exceptions;
 using Delobytes.App.Backend.Catalog.Application.Numbering;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
-using Delobytes.App.Backend.Catalog.Domain.Enums;
-using Delobytes.App.Backend.Tests.Application.Catalog.Numbering;
 using FluentAssertions;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Catalog.Numbering;
 

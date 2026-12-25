@@ -8,13 +8,10 @@ using Delobytes.App.Backend.Catalog.Domain.Calculation;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Contracts.Accounting;
-using Delobytes.App.Backend.Contracts.Errors;
-using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Tests.Infrastructure;
 using FluentAssertions;
 using FluentAssertions.Specialized;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Catalog.Products;
 

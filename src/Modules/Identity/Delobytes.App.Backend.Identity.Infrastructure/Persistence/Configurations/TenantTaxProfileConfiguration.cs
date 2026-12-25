@@ -1,4 +1,3 @@
-using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;

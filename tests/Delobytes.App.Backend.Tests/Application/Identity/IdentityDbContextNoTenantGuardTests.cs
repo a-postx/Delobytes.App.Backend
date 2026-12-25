@@ -1,4 +1,3 @@
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Identity.Domain.Entities;
@@ -6,7 +5,6 @@ using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Identity;
 

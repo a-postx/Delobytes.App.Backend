@@ -1,8 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Contracts.Notifications;
 using Delobytes.App.Backend.Notifications.Domain;
 using Delobytes.App.Backend.Notifications.Infrastructure.Outbox;
@@ -12,7 +8,6 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Notifications;
 

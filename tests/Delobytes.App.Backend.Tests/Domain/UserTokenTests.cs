@@ -1,7 +1,5 @@
-using System;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using FluentAssertions;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Domain;
 

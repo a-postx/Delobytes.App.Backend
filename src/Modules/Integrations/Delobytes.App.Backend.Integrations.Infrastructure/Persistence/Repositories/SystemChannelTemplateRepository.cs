@@ -1,6 +1,5 @@
 using Delobytes.App.Backend.Integrations.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
-using Delobytes.App.Backend.Integrations.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Delobytes.App.Backend.Integrations.Infrastructure.Persistence.Repositories;

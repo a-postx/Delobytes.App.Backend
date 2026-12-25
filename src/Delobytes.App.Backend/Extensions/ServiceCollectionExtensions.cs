@@ -4,7 +4,6 @@ using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Infrastructure;
 using Delobytes.App.Backend.Infrastructure.Health;
 using Delobytes.App.Backend.Infrastructure.Health.System;
-using Delobytes.App.Backend.Options;
 using Delobytes.App.Backend.Options.Validators;
 using Delobytes.App.Backend.Services;
 using Delobytes.AspNetCore.Common.Constants;

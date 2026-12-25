@@ -1,7 +1,6 @@
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
-using Microsoft.EntityFrameworkCore.Metadata.Conventions.Infrastructure;
 
 namespace Delobytes.App.Backend.Persistence.Conventions;
 

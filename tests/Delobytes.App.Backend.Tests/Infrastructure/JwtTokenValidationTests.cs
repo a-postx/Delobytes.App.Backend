@@ -1,17 +1,9 @@
-using System;
-using System.Collections.Generic;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Threading;
-using System.Threading.Tasks;
-using Delobytes.App.Backend.Options;
-using Delobytes.App.Backend.Options.Validators;
 using Delobytes.App.Backend.Services;
 using FluentAssertions;
-using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Infrastructure;
 

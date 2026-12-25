@@ -6,7 +6,6 @@ using Delobytes.App.Backend.Identity.Domain.Constants;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using Microsoft.Extensions.Options;
 using Moq;
-using Xunit;
 namespace Delobytes.App.Backend.Tests.Application.Identity.LegalEntity;
 
 /// <summary>

@@ -1,4 +1,3 @@
-using System;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Persistence;
 using Microsoft.EntityFrameworkCore;

@@ -5,10 +5,8 @@ using Delobytes.App.Backend.Identity.Application.Commands.TaxProfiles;
 using Delobytes.App.Backend.Identity.Application.Queries.TaxProfiles;
 using FluentAssertions;
 using MediatR;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Identity.TaxProfiles;
 

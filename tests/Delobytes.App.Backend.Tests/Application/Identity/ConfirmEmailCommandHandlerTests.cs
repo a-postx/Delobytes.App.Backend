@@ -5,7 +5,6 @@ using Delobytes.Testing;
 using FluentAssertions;
 using MediatR;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Identity;
 

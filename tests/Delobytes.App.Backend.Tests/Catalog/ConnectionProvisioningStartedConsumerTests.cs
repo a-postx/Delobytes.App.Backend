@@ -1,18 +1,13 @@
-using System;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Catalog.Contracts.Events;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Infrastructure.Messaging.Consumers;
-using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
 using FluentAssertions;
 using MassTransit;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Catalog;
 

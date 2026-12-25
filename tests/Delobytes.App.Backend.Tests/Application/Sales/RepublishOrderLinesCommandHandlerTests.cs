@@ -1,11 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Contracts.Accounting;
-using Delobytes.App.Backend.Contracts.Interfaces;
-using Delobytes.App.Backend.Sales.Application.Interfaces;
 using Delobytes.App.Backend.Sales.Application.Interfaces.Repositories;
 using Delobytes.App.Backend.Sales.Application.Models;
 using Delobytes.App.Backend.Sales.Application.Options;
@@ -13,9 +6,7 @@ using Delobytes.App.Backend.Sales.Application.Queries.Orders;
 using Delobytes.App.Backend.Sales.Contracts.Events;
 using Delobytes.Testing;
 using FluentAssertions;
-using Microsoft.Extensions.Options;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Sales;
 

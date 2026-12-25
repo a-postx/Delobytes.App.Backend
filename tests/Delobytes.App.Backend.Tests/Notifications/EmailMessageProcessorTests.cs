@@ -1,9 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Contracts.Notifications;
 using Delobytes.App.Backend.Notifications.Application.Interfaces;
 using Delobytes.App.Backend.Notifications.Application.Options;
@@ -12,9 +7,7 @@ using Delobytes.App.Backend.Notifications.Application.Templates;
 using Delobytes.App.Backend.Notifications.Domain;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Notifications;
 

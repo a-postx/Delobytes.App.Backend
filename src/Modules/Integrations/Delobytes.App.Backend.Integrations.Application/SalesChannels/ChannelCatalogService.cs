@@ -1,5 +1,3 @@
-using Delobytes.App.Backend.Integrations.Domain.Enums;
-
 namespace Delobytes.App.Backend.Integrations.Application.SalesChannels;
 
 /// <summary>

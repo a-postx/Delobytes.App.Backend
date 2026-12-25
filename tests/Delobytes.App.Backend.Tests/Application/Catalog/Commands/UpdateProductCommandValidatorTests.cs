@@ -1,8 +1,6 @@
-using System;
 using Delobytes.App.Backend.Catalog.Application.Commands.Products;
 using Delobytes.App.Backend.Catalog.Application.Queries.Products;
 using FluentValidation.TestHelper;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Catalog.Commands;
 

@@ -1,6 +1,5 @@
 using Delobytes.App.Backend.Notifications.Application.Interfaces;
 using Delobytes.App.Backend.Notifications.Domain;
-using Delobytes.App.Backend.Notifications.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Delobytes.App.Backend.Notifications.Infrastructure.Persistence.Repositories;

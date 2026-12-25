@@ -1,5 +1,3 @@
-using System;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using FluentAssertions;
 using Xunit;

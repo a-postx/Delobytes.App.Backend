@@ -1,5 +1,3 @@
-using System;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
 using Delobytes.App.Backend.Contracts.Identity;

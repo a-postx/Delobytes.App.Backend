@@ -1,17 +1,10 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
-using Delobytes.App.Backend.Sales.Application.Interfaces;
 using Delobytes.App.Backend.Sales.Application.Orders;
 using Delobytes.App.Backend.Sales.Domain.Entities;
 using Delobytes.App.Backend.Sales.Domain.Enums;
 using Delobytes.App.Backend.Sales.Infrastructure.Messaging;
-using Delobytes.App.Backend.Sales.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Sales.Infrastructure.Persistence;
 using FluentAssertions;
 using MassTransit;
@@ -21,7 +14,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Npgsql;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Infrastructure;
 

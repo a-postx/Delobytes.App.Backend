@@ -1,6 +1,5 @@
 using Delobytes.App.Backend.Integrations.Application.Orders;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
-using Delobytes.App.Backend.Integrations.Infrastructure.Services;
 using MassTransit;
 
 namespace Delobytes.App.Backend.Integrations.Infrastructure.Messaging.Consumers;

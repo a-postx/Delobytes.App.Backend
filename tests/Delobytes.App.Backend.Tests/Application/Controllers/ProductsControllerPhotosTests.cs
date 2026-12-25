@@ -1,20 +1,12 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Api.Controllers;
 using Delobytes.App.Backend.Catalog.Application.Commands.ProductPhotos;
 using Delobytes.App.Backend.Catalog.Application.Products;
-using Delobytes.App.Backend.Catalog.Contracts.Errors;
 using Delobytes.App.Backend.Catalog.Application.Services;
-using Delobytes.App.Backend.Contracts.Errors;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Controllers;
 

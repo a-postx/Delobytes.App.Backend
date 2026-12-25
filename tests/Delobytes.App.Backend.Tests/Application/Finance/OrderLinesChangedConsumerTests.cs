@@ -1,7 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Finance.Application.Projection;
 using Delobytes.App.Backend.Finance.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Sales.Contracts.Events;
@@ -11,7 +7,6 @@ using FluentAssertions;
 using MassTransit;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Finance;
 

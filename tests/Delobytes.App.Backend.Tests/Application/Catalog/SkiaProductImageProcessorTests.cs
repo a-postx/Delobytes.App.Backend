@@ -1,10 +1,7 @@
-using System;
-using System.Linq;
 using Delobytes.App.Backend.Catalog.Application.Interfaces;
 using Delobytes.App.Backend.Catalog.Infrastructure.Imaging;
 using FluentAssertions;
 using SkiaSharp;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Catalog;
 

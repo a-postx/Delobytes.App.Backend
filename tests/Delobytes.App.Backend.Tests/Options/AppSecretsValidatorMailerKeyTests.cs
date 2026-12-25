@@ -1,10 +1,8 @@
-using System.Collections.Generic;
 using Delobytes.App.Backend.Contracts.Secrets;
 using Delobytes.App.Backend.Options.Validators;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Options;
 

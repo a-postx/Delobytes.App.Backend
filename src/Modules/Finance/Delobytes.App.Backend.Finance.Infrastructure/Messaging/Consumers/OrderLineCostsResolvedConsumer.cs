@@ -3,7 +3,6 @@ using Delobytes.App.Backend.Finance.Application.Interfaces;
 using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Application.Projection;
 using Delobytes.App.Backend.Finance.Domain.Entities;
-using Delobytes.App.Backend.Finance.Domain.Enums;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 

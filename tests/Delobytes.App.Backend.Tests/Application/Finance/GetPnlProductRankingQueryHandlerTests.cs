@@ -1,21 +1,10 @@
-using System;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Catalog.Contracts.Lookup;
-using Delobytes.App.Backend.Contracts.Accounting;
-using Delobytes.App.Backend.Contracts.Interfaces;
-using Delobytes.App.Backend.Finance.Application.Interfaces;
-using Delobytes.App.Backend.Finance.Application.ProductTable;
 using Delobytes.App.Backend.Finance.Application.Queries;
 using Delobytes.App.Backend.Finance.Application.Ranking;
 using Delobytes.App.Backend.Finance.Application.ReadModels;
-using Delobytes.App.Backend.Finance.Domain.Enums;
 using Delobytes.App.Backend.Tests.Application.Finance.Fakes;
 using FluentAssertions;
-using FluentValidation;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Finance;
 

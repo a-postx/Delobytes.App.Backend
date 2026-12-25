@@ -1,13 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using Delobytes.App.Backend.Composition;
 using Delobytes.App.Backend.Contracts.Modules;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Api;
 

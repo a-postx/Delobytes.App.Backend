@@ -4,7 +4,6 @@ using Delobytes.App.Backend.Identity.Application.Queries.TaxProfiles;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using FluentAssertions;
 using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Identity.TaxProfiles;
 

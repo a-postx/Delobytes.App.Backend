@@ -1,6 +1,4 @@
 using Delobytes.App.Backend.Contracts.Modules;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace Delobytes.App.Backend.Infrastructure;
 

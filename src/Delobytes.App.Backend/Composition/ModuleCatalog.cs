@@ -1,6 +1,5 @@
 using System.Reflection;
 using Delobytes.App.Backend.Contracts.Modules;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyModel;
 
 namespace Delobytes.App.Backend.Composition;

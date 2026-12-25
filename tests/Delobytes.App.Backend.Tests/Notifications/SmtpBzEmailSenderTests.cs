@@ -1,17 +1,11 @@
-using System;
 using System.Net;
-using System.Net.Http;
 using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Notifications.Application.Interfaces;
 using Delobytes.App.Backend.Notifications.Application.Options;
 using Delobytes.App.Backend.Notifications.Application.Templates;
 using Delobytes.App.Backend.Notifications.Infrastructure.Messaging;
 using Delobytes.Testing;
 using FluentAssertions;
-using Microsoft.Extensions.Options;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Notifications;
 

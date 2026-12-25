@@ -1,13 +1,7 @@
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Application.Behaviours;
 using FluentAssertions;
 using FluentValidation;
-using FluentValidation.Results;
 using MediatR;
-using Moq;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Behaviours;
 

@@ -3,12 +3,10 @@ using Delobytes.App.Backend.Catalog.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Filters;
 using Delobytes.App.Backend.Finance.Infrastructure;
 using Delobytes.App.Backend.Finance.Infrastructure.Messaging.Consumers;
-using Delobytes.App.Backend.Integrations.Contracts.Events;
 using Delobytes.App.Backend.Integrations.Infrastructure;
 using Delobytes.App.Backend.Integrations.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Messaging.Consumers;
 using Delobytes.App.Backend.Sales.Infrastructure;
-using Delobytes.App.Backend.Services;
 using MassTransit;
 
 namespace Delobytes.App.Backend.Extensions;

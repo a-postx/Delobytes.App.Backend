@@ -1,4 +1,3 @@
-using System;
 using Delobytes.App.Backend.Integrations.Application.Extensions;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
 using FluentAssertions;

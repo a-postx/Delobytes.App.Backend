@@ -2,7 +2,6 @@ using Delobytes.App.Backend.Constants;
 using Delobytes.App.Backend.Contracts.Secrets;
 using Delobytes.App.Backend.Extensions;
 using Delobytes.App.Backend.Options;
-using Delobytes.Extensions.Configuration;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Serilog;
 

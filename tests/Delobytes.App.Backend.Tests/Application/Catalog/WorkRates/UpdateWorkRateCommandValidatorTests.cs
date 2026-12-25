@@ -1,7 +1,6 @@
 using Delobytes.App.Backend.Catalog.Application.Commands.WorkRates;
 using FluentAssertions;
 using FluentValidation.Results;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Catalog.WorkRates;
 

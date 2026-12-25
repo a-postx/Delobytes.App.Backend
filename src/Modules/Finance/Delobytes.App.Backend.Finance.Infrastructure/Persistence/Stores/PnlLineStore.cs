@@ -1,6 +1,5 @@
 using Delobytes.App.Backend.Finance.Application.Interfaces;
 using Delobytes.App.Backend.Finance.Domain.Entities;
-using Delobytes.App.Backend.Finance.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Delobytes.App.Backend.Finance.Infrastructure.Persistence.Stores;

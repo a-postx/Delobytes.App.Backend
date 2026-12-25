@@ -1,15 +1,9 @@
-using System;
-using System.Collections.Generic;
 using System.Net;
-using System.Net.Http;
 using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 using Delobytes.App.Backend.Identity.Application.Models;
 using Delobytes.App.Backend.Identity.Infrastructure.Services;
 using Delobytes.Testing;
 using FluentAssertions;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Infrastructure.Identity;
 

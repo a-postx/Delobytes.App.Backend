@@ -3,7 +3,6 @@ using Delobytes.App.Backend.Integrations.Contracts.Events;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 using Npgsql;
-using static MassTransit.Monitoring.Performance.BuiltInCounters;
 
 namespace Delobytes.App.Backend.Integrations.Infrastructure.Messaging.Consumers;
 

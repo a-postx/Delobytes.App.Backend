@@ -3,7 +3,6 @@ using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using MediatR;
-using Microsoft.AspNetCore.Http;
 
 namespace Delobytes.App.Backend.Application.Behaviours;
 

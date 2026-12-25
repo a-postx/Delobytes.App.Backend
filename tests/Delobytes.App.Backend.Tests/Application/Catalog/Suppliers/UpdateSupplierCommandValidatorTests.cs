@@ -1,7 +1,6 @@
 using Delobytes.App.Backend.Catalog.Application.Commands.Suppliers;
 using FluentAssertions;
 using FluentValidation.Results;
-using Xunit;
 
 namespace Delobytes.App.Backend.Tests.Application.Catalog.Suppliers;
 
