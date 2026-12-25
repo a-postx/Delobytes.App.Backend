@@ -12,9 +12,6 @@ public class UserTokenRepository : IUserTokenRepository
 {
     private readonly IdentityDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="UserTokenRepository"/> class.
-    /// </summary>
     /// <param name="context">Identity database context.</param>
     public UserTokenRepository(IdentityDbContext context)
     {

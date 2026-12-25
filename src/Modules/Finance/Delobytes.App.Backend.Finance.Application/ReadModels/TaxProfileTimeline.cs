@@ -11,9 +11,6 @@ public sealed class TaxProfileTimeline
 {
     private readonly TenantTaxProfileSnapshot[] _profiles;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TaxProfileTimeline"/> class.
-    /// </summary>
     /// <param name="profiles">Profiles in any order; the timeline sorts them by <c>ValidFrom</c>.</param>
     public TaxProfileTimeline(IReadOnlyList<TenantTaxProfileSnapshot> profiles)
     {

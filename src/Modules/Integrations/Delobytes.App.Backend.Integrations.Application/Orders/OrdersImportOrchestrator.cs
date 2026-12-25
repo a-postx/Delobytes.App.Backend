@@ -31,9 +31,6 @@ public class OrdersImportOrchestrator
     private readonly ILogger<OrdersImportOrchestrator> _logger;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrdersImportOrchestrator"/> class.
-    /// </summary>
     /// <param name="jobRunRepository">Job run repository.</param>
     /// <param name="checkpointStore">Orders import checkpoint store.</param>
     /// <param name="backfillWalker">Backfill walk state accessor.</param>

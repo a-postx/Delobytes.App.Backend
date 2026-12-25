@@ -21,9 +21,6 @@ public class ResendEmailConfirmationCommand : IRequest<Unit>
     public string Email { get; set; } = default!;
 }
 
-/// <summary>
-/// Handler for ResendEmailConfirmationCommand.
-/// </summary>
 public class ResendEmailConfirmationCommandHandler : IRequestHandler<ResendEmailConfirmationCommand, Unit>
 {
     private const string LocalProvider = "Local";
@@ -36,9 +33,6 @@ public class ResendEmailConfirmationCommandHandler : IRequestHandler<ResendEmail
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ResendEmailConfirmationCommandHandler> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ResendEmailConfirmationCommandHandler"/> class.
-    /// </summary>
     public ResendEmailConfirmationCommandHandler(
         IUserRepository userRepository,
         IUserTokenRepository tokenRepository,

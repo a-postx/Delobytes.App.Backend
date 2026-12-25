@@ -13,20 +13,11 @@ namespace Delobytes.App.Backend.Identity.Application.Commands;
 /// </summary>
 public class LoginCommand : IRequest<LoginResponse>
 {
-    /// <summary>
-    /// Gets or sets the email address.
-    /// </summary>
     public string Email { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the password.
-    /// </summary>
     public string Password { get; set; } = default!;
 }
 
-/// <summary>
-/// Handler for LoginCommand.
-/// </summary>
 public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
 {
     private const string LocalProvider = "Local";
@@ -37,9 +28,6 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
     private readonly IdentityOptions _options;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="LoginCommandHandler"/> class.
-    /// </summary>
     public LoginCommandHandler(
         IUserRepository userRepository,
         IUserSessionIssuer sessionIssuer,

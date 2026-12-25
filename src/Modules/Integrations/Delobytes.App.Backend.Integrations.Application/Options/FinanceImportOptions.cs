@@ -17,7 +17,6 @@ public sealed class FinanceImportOptions
     /// <summary>Default Wildberries overlap in days.</summary>
     public const int DefaultWbOverlapDays = 14;
 
-    /// <summary>Default Ozon overlap in days.</summary>
     public const int DefaultOzonOverlapDays = 7;
 
     /// <summary>Default number of entries per published batch.</summary>
@@ -32,7 +31,6 @@ public sealed class FinanceImportOptions
     /// <summary>Gets or sets the Wildberries overlap in days.</summary>
     public int WbOverlapDays { get; set; } = DefaultWbOverlapDays;
 
-    /// <summary>Gets or sets the Ozon overlap in days.</summary>
     public int OzonOverlapDays { get; set; } = DefaultOzonOverlapDays;
 
     /// <summary>Gets or sets the number of entries per published batch.</summary>

@@ -22,9 +22,6 @@ public class FinanceExpectationsController : ControllerBase
 {
     private readonly IMediator _mediator;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FinanceExpectationsController"/> class.
-    /// </summary>
     public FinanceExpectationsController(IMediator mediator)
     {
         _mediator = mediator;

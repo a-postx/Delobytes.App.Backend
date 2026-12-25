@@ -30,9 +30,6 @@ public class ProductImportPostProcessingPublisher
     private readonly IEventPublisher _eventPublisher;
     private readonly ILogger<ProductImportPostProcessingPublisher> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductImportPostProcessingPublisher"/> class.
-    /// </summary>
     /// <param name="store">Persistence port of the import.</param>
     /// <param name="photoService">Photo import service.</param>
     /// <param name="eventPublisher">Event publisher.</param>

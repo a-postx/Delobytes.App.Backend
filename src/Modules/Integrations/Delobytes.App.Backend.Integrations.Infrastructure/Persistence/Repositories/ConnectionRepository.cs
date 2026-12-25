@@ -14,9 +14,6 @@ public class ConnectionRepository : IConnectionRepository
 {
     private readonly IntegrationsDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ConnectionRepository"/> class.
-    /// </summary>
     /// <param name="context">Database context.</param>
     public ConnectionRepository(IntegrationsDbContext context)
     {

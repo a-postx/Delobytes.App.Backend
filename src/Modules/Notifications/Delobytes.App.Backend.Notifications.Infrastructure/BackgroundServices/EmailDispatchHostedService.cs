@@ -20,9 +20,6 @@ public sealed class EmailDispatchHostedService : BackgroundService
     private readonly IOptions<NotificationsOptions> _options;
     private readonly ILogger<EmailDispatchHostedService> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="EmailDispatchHostedService"/> class.
-    /// </summary>
     public EmailDispatchHostedService(
         IServiceScopeFactory scopeFactory,
         TimeProvider timeProvider,

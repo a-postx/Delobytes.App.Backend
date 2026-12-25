@@ -9,8 +9,6 @@ public interface ITenantAlertRecipientProvider
     /// Returns the tenant's contact email, or the email of an active administrator when the
     /// contact address is not set.
     /// </summary>
-    /// <param name="tenantId">Tenant identifier.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The recipient address, or null when no address can be resolved.</returns>
     public Task<string?> GetAlertRecipientAsync(Guid tenantId, CancellationToken cancellationToken);
 }

@@ -10,9 +10,6 @@ namespace Delobytes.App.Backend.Notifications.Domain;
 /// </summary>
 public sealed class EmailMessage
 {
-    /// <summary>
-    /// Gets or sets the primary key.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -65,14 +62,8 @@ public sealed class EmailMessage
     /// </summary>
     public string? ProviderMessageId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the creation instant.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the last update instant.
-    /// </summary>
     public DateTimeOffset UpdatedAt { get; set; }
 
     /// <summary>

@@ -140,7 +140,6 @@ public sealed class PnlMarginDashboardSeriesView
     public List<PnlMarginDashboardPointView> Points { get; set; } = new();
 }
 
-/// <summary>Response of the margin dashboard query.</summary>
 public sealed class PnlMarginDashboardResponse
 {
     public string Currency { get; set; } = default!;

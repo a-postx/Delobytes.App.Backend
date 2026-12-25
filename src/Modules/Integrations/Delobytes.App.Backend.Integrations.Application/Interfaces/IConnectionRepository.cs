@@ -28,8 +28,6 @@ public interface IConnectionRepository
     /// Finds the tenant's connection for a channel template. A channel card equals a marketplace, so
     /// there is at most one such row per tenant.
     /// </summary>
-    /// <param name="systemChannelTemplateId">System channel template identifier.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Connection entity with Template or null.</returns>
     public Task<Connection?> FindByTemplateAsync(Guid systemChannelTemplateId, CancellationToken cancellationToken);
 
@@ -60,7 +58,6 @@ public interface IConnectionRepository
     /// <summary>
     /// Persists all pending changes.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The number of state entries written to the database.</returns>
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

@@ -21,9 +21,6 @@ public class AuthController : TenantApiControllerBase
     private readonly IMediator _mediator;
     private readonly ILogger<AuthController> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="AuthController"/> class.
-    /// </summary>
     /// <param name="mediator">Mediator instance.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="userContext">Current user context.</param>

@@ -28,9 +28,6 @@ public class ProductBatchImporter
     private readonly ILogger<ProductBatchImporter> _logger;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductBatchImporter"/> class.
-    /// </summary>
     /// <param name="store">Persistence port of the import.</param>
     /// <param name="matcher">Resolves a card to a catalogue product.</param>
     /// <param name="upserter">Writes a card onto a channel-product link.</param>

@@ -10,9 +10,6 @@ namespace Delobytes.App.Backend.Identity.Application.Commands;
 /// </summary>
 public class UpdateTenantSettingsCommand : IRequest<UpdateTenantSettingsResponse>, IRequireRole
 {
-    /// <summary>
-    /// Gets or sets идентификатор тенанта.
-    /// </summary>
     public Guid TenantId { get; set; }
 
     /// <summary>
@@ -29,14 +26,8 @@ public class UpdateTenantSettingsCommand : IRequest<UpdateTenantSettingsResponse
 /// </summary>
 public class UpdateTenantSettingsResponse
 {
-    /// <summary>
-    /// Gets or sets идентификатор тенанта.
-    /// </summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>
-    /// Gets or sets сохранённый идентификатор часового пояса.
-    /// </summary>
     public string TimeZone { get; set; } = default!;
 }
 
@@ -48,9 +39,6 @@ public class UpdateTenantSettingsCommandHandler : IRequestHandler<UpdateTenantSe
     private readonly ITenantRepository _tenantRepository;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="UpdateTenantSettingsCommandHandler"/> class.
-    /// </summary>
     /// <param name="tenantRepository">Репозиторий тенантов.</param>
     /// <param name="timeProvider">Источник времени.</param>
     public UpdateTenantSettingsCommandHandler(ITenantRepository tenantRepository, TimeProvider timeProvider)

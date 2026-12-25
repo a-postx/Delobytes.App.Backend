@@ -19,9 +19,6 @@ internal sealed class YandexOAuthProvider : IOAuthProvider
     private readonly string _clientId;
     private readonly string _clientSecret;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="YandexOAuthProvider"/> class.
-    /// </summary>
     public YandexOAuthProvider(HttpClient httpClient, string clientId, string clientSecret)
     {
         _httpClient = httpClient;

@@ -7,9 +7,6 @@ namespace Delobytes.App.Backend.Identity.Domain.Entities;
 /// </summary>
 public class Tenant
 {
-    /// <summary>
-    /// Gets or sets the tenant unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -17,19 +14,10 @@ public class Tenant
     /// </summary>
     public string Name { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the date and time when the tenant was created.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the date and time when the tenant was last updated.
-    /// </summary>
     public DateTimeOffset? UpdatedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets a value indicating whether the tenant is active.
-    /// </summary>
     public bool IsActive { get; set; }
 
     // ── Legal entity details ───────────────────────────────────────────────────
@@ -49,7 +37,6 @@ public class Tenant
     /// <summary>Primary state registration number (ОГРН).</summary>
     public string? Ogrn { get; set; }
 
-    /// <summary>Legal address.</summary>
     public string? LegalAddress { get; set; }
 
     /// <summary>Actual/postal address.</summary>
@@ -58,16 +45,13 @@ public class Tenant
     /// <summary>Director name (or CEO).</summary>
     public string? DirectorName { get; set; }
 
-    /// <summary>Contact phone.</summary>
     public string? Phone { get; set; }
 
-    /// <summary>Contact email.</summary>
     public string? Email { get; set; }
 
     /// <summary>Bank account number (расчётный счёт).</summary>
     public string? BankAccount { get; set; }
 
-    /// <summary>Bank name.</summary>
     public string? BankName { get; set; }
 
     /// <summary>Bank identification code (БИК).</summary>
@@ -86,8 +70,5 @@ public class Tenant
     /// <summary>Timezone ID (e.g., "Europe/Moscow").</summary>
     public string TimeZone { get; set; } = "Europe/Moscow";
 
-    /// <summary>
-    /// Navigation property: tenant memberships.
-    /// </summary>
     public ICollection<TenantMembership> Memberships { get; set; } = new List<TenantMembership>();
 }

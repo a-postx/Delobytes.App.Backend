@@ -20,9 +20,6 @@ public sealed class ImportRunCompletion
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ImportRunCompletion> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ImportRunCompletion"/> class.
-    /// </summary>
     /// <param name="jobRunRepository">Job run repository.</param>
     /// <param name="finalizer">Finaliser that writes the run's final counters and status.</param>
     /// <param name="timeProvider">Clock source.</param>

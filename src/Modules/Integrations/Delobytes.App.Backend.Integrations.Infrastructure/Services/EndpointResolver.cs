@@ -18,9 +18,6 @@ public class EndpointResolver : IEndpointResolver
     private readonly ILogger<EndpointResolver> _logger;
     private static readonly TimeSpan CacheDuration = TimeSpan.FromHours(6);
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="EndpointResolver"/> class.
-    /// </summary>
     public EndpointResolver(
         IntegrationsDbContext context,
         IMemoryCache cache,

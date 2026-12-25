@@ -23,7 +23,6 @@ public class GetProductDirectCostHistoryResponse
 
 public class ProductDirectCostVersionDto
 {
-    /// <summary>Gets or sets the version identifier.</summary>
     public Guid Id { get; set; }
 
     /// <summary>Gets or sets the full unit cost entered by the user.</summary>
@@ -38,7 +37,6 @@ public class ProductDirectCostVersionDto
     /// </summary>
     public DateOnly? ValidTo { get; set; }
 
-    /// <summary>Gets or sets the creation timestamp.</summary>
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>Gets or sets the last correction timestamp.</summary>

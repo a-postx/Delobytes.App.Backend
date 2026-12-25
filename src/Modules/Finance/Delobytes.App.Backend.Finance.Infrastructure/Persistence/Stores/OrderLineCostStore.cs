@@ -15,9 +15,6 @@ public class OrderLineCostStore : IOrderLineCostStore
     private readonly FinanceDbContext _context;
     private readonly ITenantContext _tenantContext;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrderLineCostStore"/> class.
-    /// </summary>
     /// <param name="context">Finance database context.</param>
     /// <param name="tenantContext">Tenant context used to reject writes without a tenant.</param>
     public OrderLineCostStore(FinanceDbContext context, ITenantContext tenantContext)

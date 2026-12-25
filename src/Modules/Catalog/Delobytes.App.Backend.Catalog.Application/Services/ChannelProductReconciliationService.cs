@@ -22,10 +22,6 @@ public class ChannelProductReconciliationService
     private readonly ILogger<ChannelProductReconciliationService> _logger;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the
-    /// <see cref="ChannelProductReconciliationService"/> class.
-    /// </summary>
     /// <param name="channelProductRepository">Repository of the channel-product links.</param>
     /// <param name="logger">Logger instance.</param>
     /// <param name="timeProvider">Clock source.</param>

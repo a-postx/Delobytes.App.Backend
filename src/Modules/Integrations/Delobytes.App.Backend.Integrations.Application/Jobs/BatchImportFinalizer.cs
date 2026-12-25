@@ -17,12 +17,6 @@ public sealed class BatchImportFinalizer
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<BatchImportFinalizer> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="BatchImportFinalizer"/> class.
-    /// </summary>
-    /// <param name="jobRunRepository">Job run repository.</param>
-    /// <param name="timeProvider">Time provider.</param>
-    /// <param name="logger">Logger instance.</param>
     public BatchImportFinalizer(
         IJobRunRepository jobRunRepository,
         TimeProvider timeProvider,

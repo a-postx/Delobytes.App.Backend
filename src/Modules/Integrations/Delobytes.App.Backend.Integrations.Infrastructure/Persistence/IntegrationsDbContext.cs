@@ -10,9 +10,6 @@ namespace Delobytes.App.Backend.Integrations.Infrastructure.Persistence;
 /// </summary>
 public class IntegrationsDbContext : TenantScopedDbContext
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="IntegrationsDbContext"/> class.
-    /// </summary>
     public IntegrationsDbContext(DbContextOptions<IntegrationsDbContext> options, ITenantContext tenantContext)
         : base(options, tenantContext)
     {

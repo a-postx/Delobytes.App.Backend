@@ -12,14 +12,8 @@ namespace Delobytes.App.Backend.Identity.Application.Commands.TaxProfiles;
 /// </summary>
 public class DeleteTenantTaxProfileCommand : IRequest<DeleteTenantTaxProfileResponse>, IRequireRole
 {
-    /// <summary>
-    /// Gets or sets идентификатор тенанта.
-    /// </summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>
-    /// Gets or sets идентификатор удаляемой версии профиля.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <inheritdoc/>
@@ -33,18 +27,12 @@ public class DeleteTenantTaxProfileResponse
 {
 }
 
-/// <summary>
-/// Handler for DeleteTenantTaxProfileCommand.
-/// </summary>
 public class DeleteTenantTaxProfileCommandHandler : IRequestHandler<DeleteTenantTaxProfileCommand, DeleteTenantTaxProfileResponse>
 {
     private readonly ITenantTaxProfileRepository _taxProfileRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="DeleteTenantTaxProfileCommandHandler"/> class.
-    /// </summary>
     public DeleteTenantTaxProfileCommandHandler(
         ITenantTaxProfileRepository taxProfileRepository,
         ITenantRepository tenantRepository,

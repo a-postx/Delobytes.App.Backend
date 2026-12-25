@@ -26,9 +26,6 @@ public class ConnectionScheduleProvisioner
     private readonly TimeProvider _timeProvider;
     private readonly IChannelJobTypeRegistry _jobTypes;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ConnectionScheduleProvisioner"/> class.
-    /// </summary>
     /// <param name="connectionRepository">Connection repository.</param>
     /// <param name="scheduleRepository">Job schedule repository.</param>
     /// <param name="tenantContext">Ambient tenant context, used for diagnostics.</param>

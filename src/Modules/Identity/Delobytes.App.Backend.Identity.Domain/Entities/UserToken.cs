@@ -8,14 +8,8 @@ namespace Delobytes.App.Backend.Identity.Domain.Entities;
 /// </summary>
 public class UserToken
 {
-    /// <summary>
-    /// Gets or sets the primary key.
-    /// </summary>
     public Guid Id { get; set; }
 
-    /// <summary>
-    /// Gets or sets the owning user identifier.
-    /// </summary>
     public Guid UserId { get; set; }
 
     /// <summary>
@@ -43,9 +37,6 @@ public class UserToken
     /// </summary>
     public DateTimeOffset? ConsumedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the navigation property: the owning user.
-    /// </summary>
     public User User { get; set; } = default!;
 
     /// <summary>
@@ -56,7 +47,6 @@ public class UserToken
     /// <summary>
     /// Returns whether the token has passed its expiry instant.
     /// </summary>
-    /// <param name="now">Current instant.</param>
     /// <returns><see langword="true"/> when the token is expired.</returns>
     public bool IsExpired(DateTimeOffset now)
     {
@@ -66,7 +56,6 @@ public class UserToken
     /// <summary>
     /// Returns whether the token can still be used: neither consumed nor expired.
     /// </summary>
-    /// <param name="now">Current instant.</param>
     /// <returns><see langword="true"/> when the token is still usable.</returns>
     public bool IsActive(DateTimeOffset now)
     {
@@ -98,7 +87,6 @@ public class UserToken
     /// <summary>
     /// Marks the token as used at the given instant.
     /// </summary>
-    /// <param name="now">Current instant.</param>
     /// <exception cref="InvalidOperationException">The token was already consumed.</exception>
     public void Consume(DateTimeOffset now)
     {

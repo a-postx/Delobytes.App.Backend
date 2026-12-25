@@ -15,9 +15,6 @@ public class FinanceEntriesBatchImportRequestedConsumer : IConsumer<FinanceEntri
     private readonly FinanceEntriesBatchImporter _importer;
     private readonly ILogger<FinanceEntriesBatchImportRequestedConsumer> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FinanceEntriesBatchImportRequestedConsumer"/> class.
-    /// </summary>
     /// <param name="importer">Batch importer.</param>
     /// <param name="logger">Logger instance.</param>
     public FinanceEntriesBatchImportRequestedConsumer(

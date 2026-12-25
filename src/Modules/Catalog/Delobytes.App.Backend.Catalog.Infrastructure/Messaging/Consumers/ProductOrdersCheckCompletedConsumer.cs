@@ -13,9 +13,6 @@ public class ProductOrdersCheckCompletedConsumer : IConsumer<ProductOrdersCheckC
 {
     private readonly ProductDeletionService _deletionService;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductOrdersCheckCompletedConsumer"/> class.
-    /// </summary>
     /// <param name="deletionService">Product deletion service.</param>
     public ProductOrdersCheckCompletedConsumer(ProductDeletionService deletionService)
     {

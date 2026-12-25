@@ -11,9 +11,6 @@ public class ChannelProductRefRepository : IChannelProductRefRepository
 {
     private readonly SalesDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ChannelProductRefRepository"/> class.
-    /// </summary>
     /// <param name="context">Sales database context.</param>
     public ChannelProductRefRepository(SalesDbContext context)
     {

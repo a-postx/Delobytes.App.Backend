@@ -46,9 +46,6 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Adds Integrations infrastructure services to the DI container.
     /// </summary>
-    /// <param name="services">Service collection.</param>
-    /// <param name="connectionString">Connection string.</param>
-    /// <param name="configuration">Configuration.</param>
     /// <returns>The same <see cref="IServiceCollection"/> for chaining.</returns>
     public static IServiceCollection AddIntegrationsInfrastructure(
         this IServiceCollection services,

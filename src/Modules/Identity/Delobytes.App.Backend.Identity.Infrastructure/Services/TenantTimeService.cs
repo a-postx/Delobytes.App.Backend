@@ -10,9 +10,6 @@ public class TenantTimeService : ITenantTimeService
     private readonly ITenantSettingsProvider _settingsProvider;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TenantTimeService"/> class.
-    /// </summary>
     /// <param name="settingsProvider">Провайдер настроек учёта тенанта.</param>
     /// <param name="timeProvider">Источник текущего времени.</param>
     public TenantTimeService(ITenantSettingsProvider settingsProvider, TimeProvider timeProvider)

@@ -16,9 +16,6 @@ public class JwtTokenService : IJwtTokenService
     private readonly IConfiguration _configuration;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="JwtTokenService"/> class.
-    /// </summary>
     /// <param name="configuration">Application configuration.</param>
     /// <param name="timeProvider">Clock used for the token's issue and expiry instants.</param>
     public JwtTokenService(IConfiguration configuration, TimeProvider timeProvider)

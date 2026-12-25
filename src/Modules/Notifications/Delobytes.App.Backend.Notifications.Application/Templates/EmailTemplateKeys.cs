@@ -12,7 +12,6 @@ public static class EmailTemplateKeys
     /// <summary>Confirmation email for a newly registered address.</summary>
     public const string EmailConfirmation = "auth.email_confirmation";
 
-    /// <summary>Password reset email.</summary>
     public const string PasswordReset = "auth.password_reset";
 
     /// <summary>Operational alert for a tenant.</summary>

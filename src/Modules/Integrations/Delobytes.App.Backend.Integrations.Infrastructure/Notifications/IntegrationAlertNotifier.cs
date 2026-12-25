@@ -20,9 +20,6 @@ public sealed class IntegrationAlertNotifier : IIntegrationAlertNotifier
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<IntegrationAlertNotifier> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="IntegrationAlertNotifier"/> class.
-    /// </summary>
     /// <param name="recipients">Tenant alert recipient resolver.</param>
     /// <param name="outbox">Email outbox.</param>
     /// <param name="tenantContext">Current tenant context.</param>

@@ -20,9 +20,6 @@ public class FinanceMarginDashboardController : ControllerBase
 {
     private readonly IMediator _mediator;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FinanceMarginDashboardController"/> class.
-    /// </summary>
     public FinanceMarginDashboardController(IMediator mediator)
     {
         _mediator = mediator;

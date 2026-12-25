@@ -26,14 +26,10 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<OrderLinesChangedConsumer> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrderLinesChangedConsumer"/> class.
-    /// </summary>
     /// <param name="channelProducts">Channel product repository.</param>
     /// <param name="costCalculator">Cost calculator.</param>
     /// <param name="tenantTimeService">Tenant time service.</param>
     /// <param name="eventPublisher">Event publisher.</param>
-    /// <param name="tenantContext">Tenant context.</param>
     /// <param name="timeProvider">Clock source.</param>
     /// <param name="logger">Logger instance.</param>
     public OrderLinesChangedConsumer(

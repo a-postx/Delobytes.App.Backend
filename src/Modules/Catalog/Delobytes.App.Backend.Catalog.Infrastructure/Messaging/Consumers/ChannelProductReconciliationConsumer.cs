@@ -12,10 +12,6 @@ public class ChannelProductReconciliationConsumer
 {
     private readonly ChannelProductReconciliationService _service;
 
-    /// <summary>
-    /// Initializes a new instance of the
-    /// <see cref="ChannelProductReconciliationConsumer"/> class.
-    /// </summary>
     /// <param name="service">Application-service that reconciles the full set.</param>
     public ChannelProductReconciliationConsumer(
         ChannelProductReconciliationService service)

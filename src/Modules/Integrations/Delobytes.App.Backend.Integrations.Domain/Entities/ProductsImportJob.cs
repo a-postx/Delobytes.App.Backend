@@ -18,8 +18,5 @@ public class ProductsImportJob : ITenantScoped
     /// </summary>
     public int? TotalImportBatches { get; set; }
 
-    /// <summary>
-    /// Navigation property: the owning job run.
-    /// </summary>
     public JobRun JobRun { get; set; } = default!;
 }

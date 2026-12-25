@@ -10,9 +10,6 @@ namespace Delobytes.App.Backend.Finance.Infrastructure.Persistence;
 /// </summary>
 public class FinanceDbContext : TenantScopedDbContext
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FinanceDbContext"/> class.
-    /// </summary>
     /// <param name="options">DbContext options.</param>
     /// <param name="tenantContext">Tenant context for query filtering.</param>
     public FinanceDbContext(DbContextOptions<FinanceDbContext> options, ITenantContext tenantContext)

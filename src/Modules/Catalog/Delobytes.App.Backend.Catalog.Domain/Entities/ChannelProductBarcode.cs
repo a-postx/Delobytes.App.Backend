@@ -25,7 +25,6 @@ namespace Delobytes.App.Backend.Catalog.Domain.Entities;
 /// </remarks>
 public class ChannelProductBarcode : ITenantScoped
 {
-    /// <summary>Gets or sets the unique identifier.</summary>
     public Guid Id { get; set; }
 
     /// <summary>Gets or sets the link of the card this barcode belongs to.</summary>
@@ -40,6 +39,5 @@ public class ChannelProductBarcode : ITenantScoped
     /// <summary>Gets or sets the date and time when this row was last acknowledged by an import.</summary>
     public DateTimeOffset? UpdatedAt { get; set; }
 
-    /// <summary>Navigation property: the card the barcode belongs to.</summary>
     public ChannelProduct ChannelProduct { get; set; } = default!;
 }

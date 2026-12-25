@@ -15,10 +15,6 @@ public class CorrelationPublishFilter<T> : IFilter<PublishContext<T>> where T : 
 {
     private readonly ICorrelationContext _correlationContext;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CorrelationPublishFilter{T}"/> class.
-    /// </summary>
-    /// <param name="correlationContext">Correlation context.</param>
     public CorrelationPublishFilter(ICorrelationContext correlationContext)
     {
         _correlationContext = correlationContext;

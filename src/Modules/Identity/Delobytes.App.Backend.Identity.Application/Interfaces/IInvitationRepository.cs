@@ -7,14 +7,8 @@ namespace Delobytes.App.Backend.Identity.Application.Interfaces;
 /// </summary>
 public interface IInvitationRepository
 {
-    /// <summary>
-    /// Finds an invitation by token.
-    /// </summary>
     public Task<Invitation?> FindByTokenAsync(string token, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Finds an invitation by identifier.
-    /// </summary>
     public Task<Invitation?> FindByIdAsync(Guid invitationId, CancellationToken cancellationToken);
 
     /// <summary>
@@ -27,14 +21,8 @@ public interface IInvitationRepository
     /// </summary>
     public Task<IReadOnlyList<Invitation>> GetPendingByTenantAsync(Guid tenantId, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Adds a new invitation.
-    /// </summary>
     public void Add(Invitation invitation);
 
-    /// <summary>
-    /// Removes an invitation.
-    /// </summary>
     public void Remove(Invitation invitation);
 
     /// <summary>

@@ -13,9 +13,6 @@ public class FinanceEntriesImportConsumer : IConsumer<FinanceEntriesImportReques
     private readonly FinanceImportOrchestrator _orchestrator;
     private readonly ILogger<FinanceEntriesImportConsumer> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FinanceEntriesImportConsumer"/> class.
-    /// </summary>
     public FinanceEntriesImportConsumer(
         FinanceImportOrchestrator orchestrator,
         ILogger<FinanceEntriesImportConsumer> logger)

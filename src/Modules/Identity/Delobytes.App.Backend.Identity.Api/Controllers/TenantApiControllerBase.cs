@@ -10,9 +10,6 @@ namespace Delobytes.App.Backend.Identity.Api.Controllers;
 /// </summary>
 public abstract class TenantApiControllerBase : ControllerBase
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TenantApiControllerBase"/> class.
-    /// </summary>
     /// <param name="userContext">Current user context.</param>
     /// <param name="tenantContext">Current tenant context.</param>
     protected TenantApiControllerBase(IUserContext userContext, ITenantContext tenantContext)

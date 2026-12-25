@@ -144,9 +144,6 @@ public interface IJobRunRepository
     /// </summary>
     public Task<bool> BatchResultExistsAsync(Guid messageId, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Adds a batch result record.
-    /// </summary>
     public void AddBatchResult(JobRunBatchResult batchResult);
 
     /// <summary>

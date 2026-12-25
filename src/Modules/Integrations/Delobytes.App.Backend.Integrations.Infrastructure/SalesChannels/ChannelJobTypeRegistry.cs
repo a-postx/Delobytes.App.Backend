@@ -17,9 +17,6 @@ public sealed class ChannelJobTypeRegistry : IChannelJobTypeRegistry
     private readonly IReadOnlyDictionary<string, ChannelModule> _modulesByCode;
     private readonly IReadOnlyDictionary<JobType, ChannelJobKind> _kinds;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ChannelJobTypeRegistry"/> class.
-    /// </summary>
     /// <param name="modules">Registered channel modules.</param>
     public ChannelJobTypeRegistry(IEnumerable<ChannelModule> modules)
     {

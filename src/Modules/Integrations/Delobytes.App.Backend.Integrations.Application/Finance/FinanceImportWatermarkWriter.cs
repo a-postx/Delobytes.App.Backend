@@ -16,9 +16,6 @@ public sealed class FinanceImportWatermarkWriter
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<FinanceImportWatermarkWriter> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FinanceImportWatermarkWriter"/> class.
-    /// </summary>
     /// <param name="syncCheckpointRepository">Watermark repository.</param>
     /// <param name="connectionRepository">Connection repository.</param>
     /// <param name="timeProvider">Clock source.</param>

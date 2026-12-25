@@ -21,9 +21,6 @@ public sealed class EmailMessageProcessor
     private readonly NotificationsOptions _options;
     private readonly ILogger<EmailMessageProcessor> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="EmailMessageProcessor"/> class.
-    /// </summary>
     public EmailMessageProcessor(
         IEmailMessageRepository repository,
         IEmailSender sender,
@@ -43,7 +40,6 @@ public sealed class EmailMessageProcessor
     /// <summary>
     /// Runs one dispatch pass and returns the number of messages attempted.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The number of messages processed.</returns>
     public async Task<int> ProcessOnceAsync(CancellationToken cancellationToken)
     {

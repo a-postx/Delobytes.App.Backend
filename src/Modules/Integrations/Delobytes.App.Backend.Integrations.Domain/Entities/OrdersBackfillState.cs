@@ -9,14 +9,8 @@ namespace Delobytes.App.Backend.Integrations.Domain.Entities;
 /// </summary>
 public class OrdersBackfillState : ITenantScoped
 {
-    /// <summary>
-    /// Gets or sets the unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
-    /// <summary>
-    /// Gets or sets the tenant identifier.
-    /// </summary>
     public Guid TenantId { get; set; }
 
     /// <summary>
@@ -57,8 +51,5 @@ public class OrdersBackfillState : ITenantScoped
     /// </summary>
     public DateTimeOffset? CompletedAt { get; set; }
 
-    /// <summary>
-    /// Navigation property: the connection this backfill belongs to.
-    /// </summary>
     public Connection Connection { get; set; } = default!;
 }

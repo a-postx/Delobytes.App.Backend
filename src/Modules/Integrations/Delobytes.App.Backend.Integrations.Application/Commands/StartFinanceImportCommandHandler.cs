@@ -17,10 +17,8 @@ namespace Delobytes.App.Backend.Integrations.Application.Commands;
 /// </summary>
 public class StartFinanceImportCommand : IRequest<Guid>, IRequireRole
 {
-    /// <summary>Gets or sets the connection to import from.</summary>
     public Guid ConnectionId { get; set; }
 
-    /// <summary>Gets or sets the finance job type.</summary>
     public JobType JobType { get; set; }
 
     /// <summary>Gets or sets the first date to fetch, channel-local.</summary>
@@ -42,9 +40,6 @@ public class StartFinanceImportCommandHandler : IRequestHandler<StartFinanceImpo
     private readonly FinanceImportCheckpointStore _checkpoints;
     private readonly ILogger<StartFinanceImportCommandHandler> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="StartFinanceImportCommandHandler"/> class.
-    /// </summary>
     public StartFinanceImportCommandHandler(
         JobRunStarter jobRunStarter,
         FinanceImportCheckpointStore checkpoints,

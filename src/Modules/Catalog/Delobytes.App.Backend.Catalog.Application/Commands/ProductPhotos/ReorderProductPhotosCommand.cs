@@ -16,7 +16,6 @@ public class ReorderProductPhotosCommand : IRequest<ProductPhotosResponse>, IReq
     /// <inheritdoc/>
     public Role[] AllowedRoles => new[] { Role.Manager, Role.Administrator };
 
-    /// <summary>Gets or sets the product identifier.</summary>
     public Guid ProductId { get; set; }
 
     /// <summary>Gets or sets every live photo group in the new order.</summary>
@@ -26,9 +25,6 @@ public class ReorderProductPhotosCommand : IRequest<ProductPhotosResponse>, IReq
 /// <summary>Validates a reorder request.</summary>
 public class ReorderProductPhotosCommandValidator : AbstractValidator<ReorderProductPhotosCommand>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ReorderProductPhotosCommandValidator"/> class.
-    /// </summary>
     public ReorderProductPhotosCommandValidator()
     {
         RuleFor(x => x.ProductId).NotEmpty();
@@ -45,9 +41,6 @@ public class ReorderProductPhotosCommandHandler : IRequestHandler<ReorderProduct
     private readonly IManualProductPhotoService _photoService;
     private readonly IProductPhotoService _urlService;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ReorderProductPhotosCommandHandler"/> class.
-    /// </summary>
     /// <param name="repository">Product repository.</param>
     /// <param name="photoService">Manual gallery service.</param>
     /// <param name="urlService">Public URL resolver.</param>

@@ -12,9 +12,6 @@ public class CatalogTransactionFactory : ICatalogTransactionFactory
 {
     private readonly CatalogDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CatalogTransactionFactory"/> class.
-    /// </summary>
     /// <param name="context">Catalog database context.</param>
     public CatalogTransactionFactory(CatalogDbContext context)
     {

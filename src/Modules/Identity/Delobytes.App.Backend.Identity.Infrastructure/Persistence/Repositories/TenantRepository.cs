@@ -14,9 +14,6 @@ public class TenantRepository : ITenantRepository
 {
     private readonly IdentityDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TenantRepository"/> class.
-    /// </summary>
     public TenantRepository(IdentityDbContext context)
     {
         _context = context;

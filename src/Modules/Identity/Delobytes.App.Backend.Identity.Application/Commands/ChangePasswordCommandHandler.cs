@@ -15,20 +15,11 @@ public class ChangePasswordCommand : IRequest<Unit>
     /// </summary>
     public Guid UserId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the current password.
-    /// </summary>
     public string CurrentPassword { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the new password.
-    /// </summary>
     public string NewPassword { get; set; } = default!;
 }
 
-/// <summary>
-/// Handler for ChangePasswordCommand.
-/// </summary>
 public class ChangePasswordCommandHandler : IRequestHandler<ChangePasswordCommand, Unit>
 {
     private readonly IUserRepository _userRepository;
@@ -36,9 +27,6 @@ public class ChangePasswordCommandHandler : IRequestHandler<ChangePasswordComman
     private readonly ITokenValidityCache _tokenValidityCache;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ChangePasswordCommandHandler"/> class.
-    /// </summary>
     public ChangePasswordCommandHandler(
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,

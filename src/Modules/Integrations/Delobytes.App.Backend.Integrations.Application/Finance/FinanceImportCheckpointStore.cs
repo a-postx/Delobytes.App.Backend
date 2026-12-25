@@ -13,11 +13,6 @@ public sealed class FinanceImportCheckpointStore
     private readonly IJobCheckpointRepository _jobCheckpointRepository;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FinanceImportCheckpointStore"/> class.
-    /// </summary>
-    /// <param name="jobCheckpointRepository">Checkpoint repository.</param>
-    /// <param name="timeProvider">Clock source.</param>
     public FinanceImportCheckpointStore(
         IJobCheckpointRepository jobCheckpointRepository,
         TimeProvider timeProvider)

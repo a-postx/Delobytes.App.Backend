@@ -13,9 +13,6 @@ public class OrderLineRefStore : IOrderLineRefStore
 {
     private readonly FinanceDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrderLineRefStore"/> class.
-    /// </summary>
     /// <param name="context">Finance database context.</param>
     public OrderLineRefStore(FinanceDbContext context)
     {

@@ -9,9 +9,6 @@ namespace Delobytes.App.Backend.Finance.Application.Queries;
 /// </summary>
 public class GetMarginDashboardQueryValidator : AbstractValidator<GetMarginDashboardQuery>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GetMarginDashboardQueryValidator"/> class.
-    /// </summary>
     public GetMarginDashboardQueryValidator()
     {
         RuleFor(query => query.Filter.From)

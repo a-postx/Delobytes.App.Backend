@@ -9,7 +9,6 @@ using MediatR;
 
 namespace Delobytes.App.Backend.Finance.Application.Queries;
 
-/// <summary>Response of the summary query.</summary>
 public sealed class PnlSummaryResponse
 {
     public List<PnlSummaryRowView> Rows { get; set; } = new();

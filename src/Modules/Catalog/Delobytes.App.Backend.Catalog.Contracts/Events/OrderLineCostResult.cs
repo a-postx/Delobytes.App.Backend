@@ -17,7 +17,6 @@ public enum OrderLineCostStatus
 /// </summary>
 public record OrderLineCostResult
 {
-    /// <summary>Gets the order line identifier.</summary>
     public Guid OrderLineId { get; init; }
 
     /// <summary>Gets whether a product was resolved.</summary>
@@ -63,6 +62,5 @@ public record OrderLineCostResult
     /// <summary>Gets the warnings that made the calculation incomplete, by their names.</summary>
     public List<string> WarningTypes { get; init; } = new List<string>();
 
-    /// <summary>Gets the instant the result was resolved.</summary>
     public DateTimeOffset ResolvedAt { get; init; }
 }

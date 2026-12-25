@@ -8,9 +8,6 @@ namespace Delobytes.App.Backend.Catalog.Domain.Entities;
 /// </summary>
 public class Channel : ITenantScoped, IAuditableEntity, IRowVersionedEntity
 {
-    /// <summary>
-    /// Gets or sets the channel unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -43,19 +40,10 @@ public class Channel : ITenantScoped, IAuditableEntity, IRowVersionedEntity
     /// </summary>
     public bool IsCustom { get; set; }
 
-    /// <summary>
-    /// Gets or sets a value indicating whether the channel is active.
-    /// </summary>
     public bool IsActive { get; set; }
 
-    /// <summary>
-    /// Gets or sets the date and time when the channel was created.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the date and time when the channel was last updated.
-    /// </summary>
     public DateTimeOffset? UpdatedAt { get; set; }
 
     public Guid? CreatedByUserId { get; set; }
@@ -64,8 +52,5 @@ public class Channel : ITenantScoped, IAuditableEntity, IRowVersionedEntity
 
     public uint RowVersion { get; set; }
 
-    /// <summary>
-    /// Navigation property: products linked to this channel.
-    /// </summary>
     public ICollection<ChannelProduct> ChannelProducts { get; set; } = new List<ChannelProduct>();
 }

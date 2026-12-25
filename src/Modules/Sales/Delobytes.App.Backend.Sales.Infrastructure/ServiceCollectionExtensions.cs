@@ -24,8 +24,6 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Adds Sales infrastructure services to the DI container.
     /// </summary>
-    /// <param name="services">Service collection.</param>
-    /// <param name="connectionString">Connection string.</param>
     /// <returns>The same <see cref="IServiceCollection"/> for chaining.</returns>
     public static IServiceCollection AddSalesInfrastructure(this IServiceCollection services, string? connectionString)
     {

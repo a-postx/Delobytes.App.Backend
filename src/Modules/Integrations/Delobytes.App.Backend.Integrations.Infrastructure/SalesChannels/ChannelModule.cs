@@ -41,16 +41,12 @@ public abstract class ChannelModule
     }
 }
 
-/// <summary>
-/// Channel module extensions.
-/// </summary>
 public static class ChannelModuleExtensions
 {
     /// <summary>
     /// Adds sales channel module.
     /// </summary>
     /// <typeparam name="TModule">Module type.</typeparam>
-    /// <param name="services">Service collection.</param>
     public static IServiceCollection AddChannelModule<TModule>(this IServiceCollection services)
         where TModule : ChannelModule, new()
     {

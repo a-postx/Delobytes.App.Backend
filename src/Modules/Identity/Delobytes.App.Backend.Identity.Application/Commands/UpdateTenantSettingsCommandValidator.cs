@@ -8,9 +8,6 @@ namespace Delobytes.App.Backend.Identity.Application.Commands;
 /// </summary>
 public class UpdateTenantSettingsCommandValidator : AbstractValidator<UpdateTenantSettingsCommand>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="UpdateTenantSettingsCommandValidator"/> class.
-    /// </summary>
     public UpdateTenantSettingsCommandValidator()
     {
         RuleFor(x => x.TenantId)

@@ -16,19 +16,13 @@ public class DeleteProductPhotoCommand : IRequest<ProductPhotosResponse>, IRequi
     /// <inheritdoc/>
     public Role[] AllowedRoles => new[] { Role.Manager, Role.Administrator };
 
-    /// <summary>Gets or sets the product identifier.</summary>
     public Guid ProductId { get; set; }
 
-    /// <summary>Gets or sets the logical photo identifier.</summary>
     public Guid GroupId { get; set; }
 }
 
-/// <summary>Validates photo deletion.</summary>
 public class DeleteProductPhotoCommandValidator : AbstractValidator<DeleteProductPhotoCommand>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="DeleteProductPhotoCommandValidator"/> class.
-    /// </summary>
     public DeleteProductPhotoCommandValidator()
     {
         RuleFor(x => x.ProductId).NotEmpty();
@@ -36,16 +30,12 @@ public class DeleteProductPhotoCommandValidator : AbstractValidator<DeleteProduc
     }
 }
 
-/// <summary>Handles photo deletion.</summary>
 public class DeleteProductPhotoCommandHandler : IRequestHandler<DeleteProductPhotoCommand, ProductPhotosResponse>
 {
     private readonly IProductRepository _repository;
     private readonly IManualProductPhotoService _photoService;
     private readonly IProductPhotoService _urlService;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="DeleteProductPhotoCommandHandler"/> class.
-    /// </summary>
     /// <param name="repository">Product repository.</param>
     /// <param name="photoService">Manual gallery service.</param>
     /// <param name="urlService">Public URL resolver.</param>

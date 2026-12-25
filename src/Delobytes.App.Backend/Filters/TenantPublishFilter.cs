@@ -13,10 +13,6 @@ public class TenantPublishFilter<T> : IFilter<PublishContext<T>> where T : class
 {
     private readonly ITenantContext _tenantContext;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TenantPublishFilter{T}"/> class.
-    /// </summary>
-    /// <param name="tenantContext">Tenant context.</param>
     public TenantPublishFilter(ITenantContext tenantContext)
     {
         _tenantContext = tenantContext;

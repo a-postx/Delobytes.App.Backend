@@ -12,9 +12,6 @@ public class TenantTaxProfileRepository : ITenantTaxProfileRepository
 {
     private readonly IdentityDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TenantTaxProfileRepository"/> class.
-    /// </summary>
     public TenantTaxProfileRepository(IdentityDbContext context)
     {
         _context = context;

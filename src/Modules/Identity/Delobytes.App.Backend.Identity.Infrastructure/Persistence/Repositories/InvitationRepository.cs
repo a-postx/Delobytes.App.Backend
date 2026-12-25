@@ -13,9 +13,6 @@ public class InvitationRepository : IInvitationRepository
     private readonly IdentityDbContext _context;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="InvitationRepository"/> class.
-    /// </summary>
     public InvitationRepository(IdentityDbContext context, TimeProvider timeProvider)
     {
         _context = context;

@@ -21,9 +21,6 @@ public class OrderLineCostsResolvedConsumer : IConsumer<OrderLineCostsResolvedEv
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<OrderLineCostsResolvedConsumer> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrderLineCostsResolvedConsumer"/> class.
-    /// </summary>
     /// <param name="costs">Cost store.</param>
     /// <param name="projector">P&amp;L line projector.</param>
     /// <param name="timeProvider">Clock source.</param>

@@ -59,9 +59,6 @@ public sealed class DispatchOptions
 /// </summary>
 public sealed class SenderOptions
 {
-    /// <summary>
-    /// Gets or sets the From email address.
-    /// </summary>
     public string FromEmail { get; set; } = "no-reply@delobytes.ru";
 
     /// <summary>

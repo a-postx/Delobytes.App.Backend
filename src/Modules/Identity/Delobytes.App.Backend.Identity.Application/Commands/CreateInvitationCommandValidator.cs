@@ -9,9 +9,6 @@ public class CreateInvitationCommandValidator : AbstractValidator<CreateInvitati
 {
     private const int EmailMaxLength = 256;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CreateInvitationCommandValidator"/> class.
-    /// </summary>
     public CreateInvitationCommandValidator()
     {
         RuleFor(x => x.TenantId)

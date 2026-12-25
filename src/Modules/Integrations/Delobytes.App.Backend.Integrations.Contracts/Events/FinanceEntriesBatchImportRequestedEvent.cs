@@ -28,8 +28,5 @@ public record FinanceEntriesBatchImportRequestedEvent
     /// </summary>
     public Guid BatchId { get; init; }
 
-    /// <summary>
-    /// Gets the batch of finance entries.
-    /// </summary>
     public List<ChannelFinanceEntrySnapshot> Entries { get; init; } = new();
 }

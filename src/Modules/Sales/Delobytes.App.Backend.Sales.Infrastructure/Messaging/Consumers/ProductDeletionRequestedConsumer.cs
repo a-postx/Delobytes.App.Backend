@@ -11,9 +11,6 @@ public class ProductDeletionRequestedConsumer : IConsumer<ProductDeletionRequest
 {
     private readonly ProductOrdersChecker _checker;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductDeletionRequestedConsumer"/> class.
-    /// </summary>
     /// <param name="checker">Business logic consumer.</param>
     public ProductDeletionRequestedConsumer(ProductOrdersChecker checker)
     {

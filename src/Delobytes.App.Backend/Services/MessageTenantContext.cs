@@ -16,7 +16,6 @@ public class MessageTenantContext : ITenantContext, ITenantContextSetter
     /// <summary>
     /// Sets the current tenant ID for the message processing scope.
     /// </summary>
-    /// <param name="tenantId">Tenant identifier.</param>
     public void SetTenantId(Guid? tenantId)
     {
         _asyncLocalTenantId.Value = tenantId;

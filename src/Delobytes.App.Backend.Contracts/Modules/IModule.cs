@@ -43,7 +43,6 @@ public interface IModule
     /// <summary>
     /// Registers the module presentation layer: controllers, request validators and Swagger comments.
     /// </summary>
-    /// <param name="services">Service collection.</param>
     public void AddApi(IServiceCollection services);
 
     /// <summary>

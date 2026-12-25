@@ -12,9 +12,6 @@ public class PnlLineStore : IPnlLineStore
 {
     private readonly FinanceDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="PnlLineStore"/> class.
-    /// </summary>
     /// <param name="context">Finance database context.</param>
     public PnlLineStore(FinanceDbContext context)
     {

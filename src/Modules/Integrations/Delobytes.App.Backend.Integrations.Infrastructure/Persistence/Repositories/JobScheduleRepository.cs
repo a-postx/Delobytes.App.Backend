@@ -12,9 +12,6 @@ public class JobScheduleRepository : IJobScheduleRepository
 {
     private readonly IntegrationsDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="JobScheduleRepository"/> class.
-    /// </summary>
     /// <param name="context">Database context.</param>
     public JobScheduleRepository(IntegrationsDbContext context)
     {

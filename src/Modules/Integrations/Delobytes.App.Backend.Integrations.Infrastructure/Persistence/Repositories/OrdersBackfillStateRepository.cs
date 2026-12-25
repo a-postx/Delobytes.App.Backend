@@ -12,9 +12,6 @@ public class OrdersBackfillStateRepository : IOrdersBackfillStateRepository
 {
     private readonly IntegrationsDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrdersBackfillStateRepository"/> class.
-    /// </summary>
     public OrdersBackfillStateRepository(IntegrationsDbContext context)
     {
         _context = context;

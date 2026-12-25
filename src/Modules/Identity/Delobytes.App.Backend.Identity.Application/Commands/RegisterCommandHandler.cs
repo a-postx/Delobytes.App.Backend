@@ -17,19 +17,10 @@ namespace Delobytes.App.Backend.Identity.Application.Commands;
 /// </summary>
 public class RegisterCommand : IRequest<RegisterResponse>
 {
-    /// <summary>
-    /// Gets or sets the email address.
-    /// </summary>
     public string Email { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the password.
-    /// </summary>
     public string Password { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the display name.
-    /// </summary>
     public string? DisplayName { get; set; }
 }
 
@@ -51,9 +42,6 @@ public class RegisterResponse
     /// </summary>
     public Guid? UserId { get; set; }
 
-    /// <summary>
-    /// Gets or sets a value indicating whether registration was successful.
-    /// </summary>
     public bool Success { get; set; }
 
     /// <summary>
@@ -68,9 +56,6 @@ public class RegisterResponse
     public bool EmailConfirmationRequired { get; set; }
 }
 
-/// <summary>
-/// Handler for RegisterCommand.
-/// </summary>
 public class RegisterCommandHandler : IRequestHandler<RegisterCommand, RegisterResponse>
 {
     private const string LocalProvider = "Local";
@@ -85,9 +70,6 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, RegisterR
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<RegisterCommandHandler> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="RegisterCommandHandler"/> class.
-    /// </summary>
     public RegisterCommandHandler(
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,

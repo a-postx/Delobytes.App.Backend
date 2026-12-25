@@ -25,19 +25,10 @@ public class GetCurrentUserQuery : IRequest<GetCurrentUserResponse>
 /// </summary>
 public class GetCurrentUserResponse
 {
-    /// <summary>
-    /// Gets or sets the user identifier.
-    /// </summary>
     public Guid UserId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the user display name.
-    /// </summary>
     public string? DisplayName { get; set; }
 
-    /// <summary>
-    /// Gets or sets the user email address.
-    /// </summary>
     public string Email { get; set; } = default!;
 
     /// <summary>
@@ -94,14 +85,8 @@ public class GetCurrentUserResponse
 /// </summary>
 public class UserTenantInfo
 {
-    /// <summary>
-    /// Gets or sets the tenant identifier.
-    /// </summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the tenant name.
-    /// </summary>
     public string TenantName { get; set; } = default!;
 
     /// <summary>
@@ -110,18 +95,12 @@ public class UserTenantInfo
     public string Role { get; set; } = default!;
 }
 
-/// <summary>
-/// Handler for GetCurrentUserQuery.
-/// </summary>
 public class GetCurrentUserQueryHandler : IRequestHandler<GetCurrentUserQuery, GetCurrentUserResponse>
 {
     private readonly IUserRepository _userRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly ITenantMembershipRepository _membershipRepository;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GetCurrentUserQueryHandler"/> class.
-    /// </summary>
     public GetCurrentUserQueryHandler(
         IUserRepository userRepository,
         ITenantRepository tenantRepository,

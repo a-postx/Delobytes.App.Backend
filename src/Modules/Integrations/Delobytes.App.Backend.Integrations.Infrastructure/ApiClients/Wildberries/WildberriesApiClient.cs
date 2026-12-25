@@ -25,9 +25,6 @@ public class WildberriesApiClient : IChannelApiClient, IProductsSource, IProduct
     private readonly WildberriesOrdersClient _orders;
     private readonly WildberriesFinanceClient _finance;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="WildberriesApiClient"/> class.
-    /// </summary>
     public WildberriesApiClient(
         HttpClient httpClient,
         IEndpointResolver endpointResolver,

@@ -149,8 +149,6 @@ public static class PnlTaxCalculator
     /// of 0.05. The margin is earned after the channel fees, so the base is the money those fees left
     /// behind rather than the gross sale.
     /// </summary>
-    /// <param name="margin">Margin.</param>
-    /// <param name="netRevenue">Net revenue.</param>
     /// <returns>
     /// The percentage, or null when an input is missing or the net revenue is not positive. A
     /// non-positive base would turn a loss into a positive share, so it reports unknown instead.

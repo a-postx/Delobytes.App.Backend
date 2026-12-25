@@ -11,9 +11,6 @@ namespace Delobytes.App.Backend.Identity.Application.Commands;
 /// </summary>
 public class AcceptInvitationCommand : IRequest<AcceptInvitationResponse>
 {
-    /// <summary>
-    /// Gets or sets the invitation token.
-    /// </summary>
     public string Token { get; set; } = default!;
 
     /// <summary>
@@ -27,19 +24,10 @@ public class AcceptInvitationCommand : IRequest<AcceptInvitationResponse>
 /// </summary>
 public class AcceptInvitationResponse
 {
-    /// <summary>
-    /// Gets or sets the tenant identifier.
-    /// </summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the tenant name.
-    /// </summary>
     public string TenantName { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the assigned role.
-    /// </summary>
     public string Role { get; set; } = default!;
 
     /// <summary>
@@ -48,9 +36,6 @@ public class AcceptInvitationResponse
     public string AccessToken { get; set; } = default!;
 }
 
-/// <summary>
-/// Handler for AcceptInvitationCommand.
-/// </summary>
 public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCommand, AcceptInvitationResponse>
 {
     private readonly IInvitationRepository _invitationRepository;
@@ -59,9 +44,6 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
     private readonly IJwtTokenService _jwtTokenService;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="AcceptInvitationCommandHandler"/> class.
-    /// </summary>
     public AcceptInvitationCommandHandler(
         IInvitationRepository invitationRepository,
         ITenantMembershipRepository membershipRepository,

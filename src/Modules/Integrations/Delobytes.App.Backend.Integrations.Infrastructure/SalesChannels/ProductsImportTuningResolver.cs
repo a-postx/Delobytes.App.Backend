@@ -12,9 +12,6 @@ public sealed class ProductsImportTuningResolver : IProductsImportTuningResolver
 {
     private readonly IServiceProvider _serviceProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductsImportTuningResolver"/> class.
-    /// </summary>
     /// <param name="serviceProvider">Service provider holding the channels' keyed tunings.</param>
     public ProductsImportTuningResolver(IServiceProvider serviceProvider)
     {

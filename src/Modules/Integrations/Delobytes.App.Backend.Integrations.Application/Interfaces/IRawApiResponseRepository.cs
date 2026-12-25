@@ -10,13 +10,11 @@ public interface IRawApiResponseRepository
     /// <summary>
     /// Adds a new raw API response.
     /// </summary>
-    /// <param name="rawApiResponse">Raw API response entity.</param>
     public void Add(RawApiResponse rawApiResponse);
 
     /// <summary>
     /// Persists all pending changes.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The number of state entries written to the database.</returns>
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 

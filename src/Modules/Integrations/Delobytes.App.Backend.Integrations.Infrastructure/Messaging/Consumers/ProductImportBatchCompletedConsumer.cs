@@ -12,9 +12,6 @@ public class ProductImportBatchCompletedConsumer : IConsumer<ProductBatchImportC
 {
     private readonly ProductsImportBatchAggregator _aggregator;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductImportBatchCompletedConsumer"/> class.
-    /// </summary>
     /// <param name="aggregator">Products import batch aggregator.</param>
     public ProductImportBatchCompletedConsumer(ProductsImportBatchAggregator aggregator)
     {

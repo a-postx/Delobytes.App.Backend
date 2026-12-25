@@ -10,9 +10,6 @@ public class MassTransitEventPublisher : IEventPublisher
 {
     private readonly IPublishEndpoint _publishEndpoint;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="MassTransitEventPublisher"/> class.
-    /// </summary>
     /// <param name="publishEndpoint">MassTransit publish endpoint.</param>
     public MassTransitEventPublisher(IPublishEndpoint publishEndpoint)
     {

@@ -27,9 +27,6 @@ public class ProductCardMatcher
     private readonly IProductImportStore _store;
     private readonly ILogger<ProductCardMatcher> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductCardMatcher"/> class.
-    /// </summary>
     /// <param name="store">Persistence port of the import.</param>
     /// <param name="logger">Logger instance.</param>
     public ProductCardMatcher(IProductImportStore store, ILogger<ProductCardMatcher> logger)

@@ -10,19 +10,10 @@ namespace Delobytes.App.Backend.Identity.Domain.Entities;
 /// </summary>
 public class TenantTaxProfile : ITenantScoped
 {
-    /// <summary>
-    /// Gets or sets идентификатор версии профиля.
-    /// </summary>
     public Guid Id { get; set; }
 
-    /// <summary>
-    /// Gets or sets идентификатор тенанта.
-    /// </summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>
-    /// Gets or sets налоговый режим.
-    /// </summary>
     public TaxRegime Regime { get; set; }
 
     /// <summary>
@@ -30,9 +21,6 @@ public class TenantTaxProfile : ITenantScoped
     /// </summary>
     public decimal RatePercent { get; set; }
 
-    /// <summary>
-    /// Gets or sets режим НДС.
-    /// </summary>
     public VatType Vat { get; set; }
 
     /// <summary>
@@ -40,13 +28,7 @@ public class TenantTaxProfile : ITenantScoped
     /// </summary>
     public DateOnly ValidFrom { get; set; }
 
-    /// <summary>
-    /// Gets or sets момент создания записи.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets идентификатор создателя записи.
-    /// </summary>
     public Guid? CreatedByUserId { get; set; }
 }

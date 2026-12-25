@@ -19,9 +19,6 @@ public class ChannelProductStateImporter
     private readonly ILogger<ChannelProductStateImporter> _logger;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ChannelProductStateImporter"/> class.
-    /// </summary>
     /// <param name="repository">Repository of the channel-product links.</param>
     /// <param name="eventPublisher">Event publisher.</param>
     /// <param name="logger">Logger instance.</param>

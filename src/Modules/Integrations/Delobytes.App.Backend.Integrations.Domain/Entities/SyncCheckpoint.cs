@@ -10,14 +10,8 @@ namespace Delobytes.App.Backend.Integrations.Domain.Entities;
 /// </summary>
 public class SyncCheckpoint : ITenantScoped
 {
-    /// <summary>
-    /// Gets or sets the unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
-    /// <summary>
-    /// Gets or sets the connection identifier.
-    /// </summary>
     public Guid ConnectionId { get; set; }
 
     /// <summary>
@@ -42,13 +36,7 @@ public class SyncCheckpoint : ITenantScoped
     /// </summary>
     public Guid? LastJobRunId { get; set; }
 
-    /// <summary>
-    /// Navigation property: the connection this checkpoint belongs to.
-    /// </summary>
     public Connection Connection { get; set; } = default!;
 
-    /// <summary>
-    /// Navigation property: the job run that last updated this checkpoint.
-    /// </summary>
     public JobRun? LastJobRun { get; set; }
 }

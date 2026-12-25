@@ -33,9 +33,6 @@ public class ProductCodeResolver
     // resolved once instead of on every allocation.
     private NumberingScheme? _scheme;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductCodeResolver"/> class.
-    /// </summary>
     /// <param name="store">Persistence port of the import.</param>
     /// <param name="numberingSchemes">Resolves the scheme new product codes are issued from.</param>
     /// <param name="numberAllocator">

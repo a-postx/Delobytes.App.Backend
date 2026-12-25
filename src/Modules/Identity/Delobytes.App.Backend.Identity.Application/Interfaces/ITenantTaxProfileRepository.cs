@@ -57,7 +57,6 @@ public interface ITenantTaxProfileRepository
     /// <summary>
     /// Сохраняет изменения.
     /// </summary>
-    /// <param name="cancellationToken">Токен отмены.</param>
     /// <returns>Количество затронутых строк.</returns>
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

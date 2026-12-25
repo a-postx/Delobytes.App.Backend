@@ -19,9 +19,6 @@ public sealed class SmtpBzEmailSender : IEmailSender
     private readonly NotificationsOptions _options;
     private readonly string _mailerApiKey;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="SmtpBzEmailSender"/> class.
-    /// </summary>
     public SmtpBzEmailSender(HttpClient httpClient, IOptions<NotificationsOptions> options, string mailerApiKey)
     {
         _httpClient = httpClient;

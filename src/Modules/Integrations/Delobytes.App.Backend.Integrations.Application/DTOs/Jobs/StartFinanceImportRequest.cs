@@ -5,7 +5,6 @@ namespace Delobytes.App.Backend.Integrations.Application.DTOs.Jobs;
 /// </summary>
 public sealed class StartFinanceImportRequest
 {
-    /// <summary>Gets or sets the connection to import from.</summary>
     public Guid ConnectionId { get; set; }
 
     /// <summary>Gets or sets the job type token: <c>wb-finance-report-import</c> or <c>ozon-finance-accruals-import</c>.</summary>

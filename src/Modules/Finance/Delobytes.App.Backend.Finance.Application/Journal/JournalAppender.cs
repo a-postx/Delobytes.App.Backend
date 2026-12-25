@@ -25,9 +25,6 @@ public class JournalAppender
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<JournalAppender> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="JournalAppender"/> class.
-    /// </summary>
     /// <param name="journal">Journal persistence port.</param>
     /// <param name="orderLineRefs">Order line projection port.</param>
     /// <param name="timeProvider">Clock source.</param>

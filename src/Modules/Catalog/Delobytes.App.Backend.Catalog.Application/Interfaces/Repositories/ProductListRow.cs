@@ -9,25 +9,19 @@ namespace Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 /// </summary>
 public sealed class ProductListRow
 {
-    /// <summary>Gets or sets the product identifier.</summary>
     public Guid Id { get; set; }
 
     /// <summary>Gets or sets the immutable product code issued by the numbering scheme.</summary>
     public string Code { get; set; } = default!;
 
-    /// <summary>Gets or sets the seller's SKU.</summary>
     public string Sku { get; set; } = default!;
 
-    /// <summary>Gets or sets the product name.</summary>
     public string Name { get; set; } = default!;
 
-    /// <summary>Gets or sets the product description.</summary>
     public string? Description { get; set; }
 
-    /// <summary>Gets or sets the lifecycle status.</summary>
     public ProductStatus Status { get; set; }
 
-    /// <summary>Gets or sets the creation moment.</summary>
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>Gets or sets the last modification moment; null for a never-edited product.</summary>

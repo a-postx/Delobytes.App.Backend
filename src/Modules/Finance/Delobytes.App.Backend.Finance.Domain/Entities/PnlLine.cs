@@ -50,9 +50,6 @@ namespace Delobytes.App.Backend.Finance.Domain.Entities;
 /// </remarks>
 public class PnlLine : ITenantScoped, IRowVersionedEntity
 {
-    /// <summary>
-    /// Gets or sets the P&amp;L line unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -66,9 +63,6 @@ public class PnlLine : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public decimal? RevenueAmount { get; set; }
 
-    /// <summary>
-    /// Gets or sets where <see cref="RevenueAmount"/> came from.
-    /// </summary>
     public ValueSource RevenueSource { get; set; } = ValueSource.Unknown;
 
     /// <summary>
@@ -76,9 +70,6 @@ public class PnlLine : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public decimal? CommissionAmount { get; set; }
 
-    /// <summary>
-    /// Gets or sets where <see cref="CommissionAmount"/> came from.
-    /// </summary>
     public ValueSource CommissionSource { get; set; } = ValueSource.Unknown;
 
     /// <summary>
@@ -86,9 +77,6 @@ public class PnlLine : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public decimal? AcquiringAmount { get; set; }
 
-    /// <summary>
-    /// Gets or sets where <see cref="AcquiringAmount"/> came from.
-    /// </summary>
     public ValueSource AcquiringSource { get; set; } = ValueSource.Unknown;
 
     /// <summary>
@@ -96,9 +84,6 @@ public class PnlLine : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public decimal? DeliveryFeeAmount { get; set; }
 
-    /// <summary>
-    /// Gets or sets where <see cref="DeliveryFeeAmount"/> came from.
-    /// </summary>
     public ValueSource DeliveryFeeSource { get; set; } = ValueSource.Unknown;
 
     /// <summary>
@@ -106,9 +91,6 @@ public class PnlLine : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public decimal? RefundAmount { get; set; }
 
-    /// <summary>
-    /// Gets or sets where <see cref="RefundAmount"/> came from.
-    /// </summary>
     public ValueSource RefundSource { get; set; } = ValueSource.Unknown;
 
     /// <summary>
@@ -116,9 +98,6 @@ public class PnlLine : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public decimal? CompensationAmount { get; set; }
 
-    /// <summary>
-    /// Gets or sets where <see cref="CompensationAmount"/> came from.
-    /// </summary>
     public ValueSource CompensationSource { get; set; } = ValueSource.Unknown;
 
     /// <summary>
@@ -127,9 +106,6 @@ public class PnlLine : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public decimal? NetRevenueAmount { get; set; }
 
-    /// <summary>
-    /// Gets or sets where <see cref="NetRevenueAmount"/> came from.
-    /// </summary>
     public ValueSource NetRevenueSource { get; set; } = ValueSource.Unknown;
 
     /// <summary>
@@ -205,9 +181,6 @@ public class PnlLine : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public DateTimeOffset? ExpectedBy { get; set; }
 
-    /// <summary>
-    /// Gets or sets the line currency.
-    /// </summary>
     public string Currency { get; set; } = default!;
 
     /// <summary>
@@ -226,14 +199,8 @@ public class PnlLine : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public DateTimeOffset? ResolvedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the creation timestamp.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the last modification timestamp.
-    /// </summary>
     public DateTimeOffset? UpdatedAt { get; set; }
 
     /// <summary>

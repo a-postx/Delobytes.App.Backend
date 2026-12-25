@@ -42,9 +42,6 @@ public class ManualProductPhotoService : IManualProductPhotoService
     private readonly ICatalogTransactionFactory _transactionFactory;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ManualProductPhotoService"/> class.
-    /// </summary>
     /// <param name="repository">Product repository bound to the scope's persistence context.</param>
     /// <param name="imageProcessor">Image decoder and WebP encoder.</param>
     /// <param name="objectStorage">Blob storage of the product photos area.</param>

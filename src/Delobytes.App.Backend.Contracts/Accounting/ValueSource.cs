@@ -31,9 +31,6 @@ public enum ValueSource
     /// </summary>
     TenantConfigured = 3,
 
-    /// <summary>
-    /// Entered by a user.
-    /// </summary>
     UserEntered = 4,
 
     /// <summary>

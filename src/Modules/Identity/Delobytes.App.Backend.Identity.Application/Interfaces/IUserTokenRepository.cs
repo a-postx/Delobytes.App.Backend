@@ -36,7 +36,6 @@ public interface IUserTokenRepository
     /// <summary>
     /// Persists all pending changes.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The number of affected rows.</returns>
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

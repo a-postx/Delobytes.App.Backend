@@ -15,10 +15,6 @@ public class CorrelationConsumeFilter<T> : IFilter<ConsumeContext<T>> where T : 
 {
     private readonly CorrelationContext _correlationContext;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CorrelationConsumeFilter{T}"/> class.
-    /// </summary>
-    /// <param name="correlationContext">Correlation context.</param>
     public CorrelationConsumeFilter(CorrelationContext correlationContext)
     {
         _correlationContext = correlationContext;

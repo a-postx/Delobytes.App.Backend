@@ -20,9 +20,6 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<OrderLinesChangedConsumer> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrderLinesChangedConsumer"/> class.
-    /// </summary>
     /// <param name="orderLineRefs">Order line projection store.</param>
     /// <param name="projector">P&amp;L line projector.</param>
     /// <param name="timeProvider">Clock source.</param>

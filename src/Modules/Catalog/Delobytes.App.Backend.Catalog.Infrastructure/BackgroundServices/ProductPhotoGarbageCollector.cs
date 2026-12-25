@@ -28,9 +28,6 @@ public class ProductPhotoGarbageCollector : BackgroundService
     private readonly ILogger<ProductPhotoGarbageCollector> _logger;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductPhotoGarbageCollector"/> class.
-    /// </summary>
     /// <param name="scopeFactory">Factory for the per-tenant scope that owns the DbContext.</param>
     /// <param name="options">Retention policy.</param>
     /// <param name="logger">Logger.</param>

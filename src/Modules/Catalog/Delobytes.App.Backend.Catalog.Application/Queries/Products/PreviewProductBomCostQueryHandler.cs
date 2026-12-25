@@ -46,7 +46,6 @@ public class PreviewProductBomCostQuery : IRequest<PreviewProductBomCostResponse
 /// </summary>
 public class PreviewProductBomCostLine
 {
-    /// <summary>Gets or sets the component identifier.</summary>
     public Guid ComponentId { get; set; }
 
     /// <summary>Gets or sets the component quantity per one unit of the product.</summary>

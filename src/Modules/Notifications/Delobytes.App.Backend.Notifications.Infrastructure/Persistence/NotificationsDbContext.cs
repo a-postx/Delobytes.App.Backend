@@ -11,18 +11,12 @@ namespace Delobytes.App.Backend.Notifications.Infrastructure.Persistence;
 /// </summary>
 public class NotificationsDbContext : DbContext
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="NotificationsDbContext"/> class.
-    /// </summary>
     /// <param name="options">DbContext options.</param>
     public NotificationsDbContext(DbContextOptions<NotificationsDbContext> options)
         : base(options)
     {
     }
 
-    /// <summary>
-    /// Gets or sets the email outbox entity set.
-    /// </summary>
     public DbSet<EmailMessage> EmailMessages => Set<EmailMessage>();
 
     /// <inheritdoc/>

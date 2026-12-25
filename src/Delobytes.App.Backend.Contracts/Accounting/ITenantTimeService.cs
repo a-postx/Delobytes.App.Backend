@@ -9,7 +9,6 @@ public interface ITenantTimeService
     /// <summary>
     /// Возвращает часовой пояс текущего тенанта.
     /// </summary>
-    /// <param name="cancellationToken">Токен отмены.</param>
     /// <returns>Часовой пояс тенанта.</returns>
     /// <exception cref="UnauthorizedAccessException">В контексте нет тенанта.</exception>
     public Task<TimeZoneInfo> GetTimeZoneAsync(CancellationToken cancellationToken);
@@ -17,7 +16,6 @@ public interface ITenantTimeService
     /// <summary>
     /// Возвращает текущую календарную дату текущего тенанта.
     /// </summary>
-    /// <param name="cancellationToken">Токен отмены.</param>
     /// <returns>Сегодняшняя дата в календаре тенанта.</returns>
     /// <exception cref="UnauthorizedAccessException">В контексте нет тенанта.</exception>
     public Task<DateOnly> GetTodayAsync(CancellationToken cancellationToken);

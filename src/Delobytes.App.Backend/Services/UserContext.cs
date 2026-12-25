@@ -16,9 +16,6 @@ public class UserContext : IUserContext
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly MessageUserContext _messageUserContext;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="UserContext"/> class.
-    /// </summary>
     /// <param name="httpContextAccessor">HTTP context accessor.</param>
     /// <param name="messageUserContext">Message-based user context.</param>
     public UserContext(IHttpContextAccessor httpContextAccessor, MessageUserContext messageUserContext)

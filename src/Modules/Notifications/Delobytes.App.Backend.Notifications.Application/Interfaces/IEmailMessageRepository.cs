@@ -24,7 +24,6 @@ public interface IEmailMessageRepository
     /// <summary>
     /// Persists the outcome of a batch.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task representing the operation.</returns>
     public Task SaveChangesAsync(CancellationToken cancellationToken);
 }

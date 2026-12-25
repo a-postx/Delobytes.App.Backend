@@ -15,7 +15,6 @@ public interface IStartupStep
     /// <summary>
     /// Runs the step.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task representing the asynchronous operation.</returns>
     public Task RunAsync(CancellationToken cancellationToken = default);
 }

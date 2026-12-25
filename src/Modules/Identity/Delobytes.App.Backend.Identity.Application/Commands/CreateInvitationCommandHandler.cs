@@ -12,9 +12,6 @@ namespace Delobytes.App.Backend.Identity.Application.Commands;
 /// </summary>
 public class CreateInvitationCommand : IRequest<CreateInvitationResponse>, IRequireRole
 {
-    /// <summary>
-    /// Gets or sets the tenant identifier.
-    /// </summary>
     public Guid TenantId { get; set; }
 
     /// <summary>
@@ -27,9 +24,6 @@ public class CreateInvitationCommand : IRequest<CreateInvitationResponse>, IRequ
     /// </summary>
     public Role Role { get; set; }
 
-    /// <summary>
-    /// Gets or sets the user identifier who is creating the invitation.
-    /// </summary>
     public Guid InvitedByUserId { get; set; }
 
     /// <inheritdoc/>
@@ -41,14 +35,8 @@ public class CreateInvitationCommand : IRequest<CreateInvitationResponse>, IRequ
 /// </summary>
 public class CreateInvitationResponse
 {
-    /// <summary>
-    /// Gets or sets the invitation unique identifier.
-    /// </summary>
     public Guid InvitationId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the invitation token.
-    /// </summary>
     public string Token { get; set; } = default!;
 
     /// <summary>
@@ -61,15 +49,9 @@ public class CreateInvitationResponse
     /// </summary>
     public string Role { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the invitation expiration date and time.
-    /// </summary>
     public DateTimeOffset ExpiresAt { get; set; }
 }
 
-/// <summary>
-/// Handler for CreateInvitationCommand.
-/// </summary>
 public class CreateInvitationCommandHandler : IRequestHandler<CreateInvitationCommand, CreateInvitationResponse>
 {
     private readonly IInvitationRepository _invitationRepository;
@@ -77,9 +59,6 @@ public class CreateInvitationCommandHandler : IRequestHandler<CreateInvitationCo
     private readonly IUserRepository _userRepository;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CreateInvitationCommandHandler"/> class.
-    /// </summary>
     public CreateInvitationCommandHandler(
         IInvitationRepository invitationRepository,
         ITenantMembershipRepository membershipRepository,

@@ -9,9 +9,6 @@ namespace Delobytes.App.Backend.Integrations.Domain.Entities;
 /// </summary>
 public class JobSchedule : ITenantScoped
 {
-    /// <summary>
-    /// Gets or sets the unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -54,8 +51,5 @@ public class JobSchedule : ITenantScoped
     /// </summary>
     public DateTimeOffset? NextRunAt { get; set; }
 
-    /// <summary>
-    /// Navigation property: the connection this schedule applies to.
-    /// </summary>
     public Connection Connection { get; set; } = default!;
 }

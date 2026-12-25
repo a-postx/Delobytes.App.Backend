@@ -14,9 +14,6 @@ public class UserConsumeFilter<T> : IFilter<ConsumeContext<T>> where T : class
 {
     private readonly MessageUserContext _messageUserContext;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="UserConsumeFilter{T}"/> class.
-    /// </summary>
     /// <param name="messageUserContext">Message-based user context.</param>
     public UserConsumeFilter(MessageUserContext messageUserContext)
     {

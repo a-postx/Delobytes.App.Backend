@@ -12,9 +12,6 @@ public sealed class SkiaProductImageProcessor : IImageProcessor
 {
     private readonly ProductImageProcessingOptions _options;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="SkiaProductImageProcessor"/> class.
-    /// </summary>
     /// <param name="options">Safety bounds applied before decoding.</param>
     public SkiaProductImageProcessor(ProductImageProcessingOptions options)
     {

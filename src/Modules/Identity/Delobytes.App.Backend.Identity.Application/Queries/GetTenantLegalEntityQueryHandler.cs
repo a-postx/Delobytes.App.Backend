@@ -9,20 +9,11 @@ namespace Delobytes.App.Backend.Identity.Application.Queries;
 /// </summary>
 public class GetTenantLegalEntityQuery : IRequest<GetTenantLegalEntityResponse>
 {
-    /// <summary>
-    /// Gets or sets the tenant identifier.
-    /// </summary>
     public Guid TenantId { get; set; }
 }
 
-/// <summary>
-/// Response for GetTenantLegalEntityQuery.
-/// </summary>
 public class GetTenantLegalEntityResponse
 {
-    /// <summary>
-    /// Gets or sets the tenant identifier.
-    /// </summary>
     public Guid TenantId { get; set; }
 
     /// <summary>
@@ -36,16 +27,10 @@ public class GetTenantLegalEntityResponse
     public string? Inn { get; set; }
 }
 
-/// <summary>
-/// Handler for GetTenantLegalEntityQuery.
-/// </summary>
 public class GetTenantLegalEntityQueryHandler : IRequestHandler<GetTenantLegalEntityQuery, GetTenantLegalEntityResponse>
 {
     private readonly ITenantRepository _tenantRepository;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GetTenantLegalEntityQueryHandler"/> class.
-    /// </summary>
     public GetTenantLegalEntityQueryHandler(ITenantRepository tenantRepository)
     {
         _tenantRepository = tenantRepository;

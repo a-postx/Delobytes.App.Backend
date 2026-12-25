@@ -10,7 +10,6 @@ using MediatR;
 
 namespace Delobytes.App.Backend.Finance.Application.Queries;
 
-/// <summary>Response of the product ranking.</summary>
 public sealed class PnlProductRankingResponse
 {
     /// <summary>Gets or sets the ranked slice: at most <see cref="GetPnlProductRankingQuery.Take"/> rows.</summary>

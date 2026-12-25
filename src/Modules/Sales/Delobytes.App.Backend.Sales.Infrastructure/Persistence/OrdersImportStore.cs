@@ -56,9 +56,6 @@ public class OrdersImportStore : IOrdersImportStore
     private readonly SalesDbContext _context;
     private readonly ILogger<OrdersImportStore> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrdersImportStore"/> class.
-    /// </summary>
     /// <param name="context">Sales database context.</param>
     /// <param name="logger">Logger instance.</param>
     public OrdersImportStore(SalesDbContext context, ILogger<OrdersImportStore> logger)

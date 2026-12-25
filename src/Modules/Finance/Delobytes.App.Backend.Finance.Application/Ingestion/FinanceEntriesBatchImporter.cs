@@ -29,9 +29,6 @@ public class FinanceEntriesBatchImporter
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<FinanceEntriesBatchImporter> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FinanceEntriesBatchImporter"/> class.
-    /// </summary>
     /// <param name="appender">Journal appender.</param>
     /// <param name="projector">P&amp;L line projector.</param>
     /// <param name="feedStateStore">Per-channel feed checkpoint store.</param>

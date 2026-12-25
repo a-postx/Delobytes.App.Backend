@@ -29,9 +29,6 @@ public class OrdersBatchImporter
     private readonly IOptions<SalesImportOptions> _options;
 
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrdersBatchImporter"/> class.
-    /// </summary>
     /// <param name="store">Persistence port of the import.</param>
     /// <param name="eventPublisher">Event publisher.</param>
     /// <param name="tenantContext">Tenant context, used for diagnostics.</param>

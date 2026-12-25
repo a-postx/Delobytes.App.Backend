@@ -10,8 +10,6 @@ public interface IPnlLineStore
     /// <summary>
     /// Loads the P&amp;L lines of <paramref name="orderLineIds"/>.
     /// </summary>
-    /// <param name="orderLineIds">Order line identifiers.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The lines found.</returns>
     public Task<IReadOnlyList<PnlLine>> LoadAsync(
         IReadOnlyCollection<Guid> orderLineIds,
@@ -42,6 +40,5 @@ public interface IPnlLineStore
     /// <summary>
     /// Persists every pending change.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
     public Task SaveChangesAsync(CancellationToken cancellationToken);
 }

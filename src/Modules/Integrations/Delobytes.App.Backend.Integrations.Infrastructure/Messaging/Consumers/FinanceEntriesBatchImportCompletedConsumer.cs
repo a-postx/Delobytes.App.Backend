@@ -18,9 +18,6 @@ public class FinanceEntriesBatchImportCompletedConsumer : IConsumer<FinanceEntri
     private readonly FinanceImportWatermarkWriter _watermarks;
     private readonly ILogger<FinanceEntriesBatchImportCompletedConsumer> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FinanceEntriesBatchImportCompletedConsumer"/> class.
-    /// </summary>
     /// <param name="completion">Batch aggregation and finalisation.</param>
     /// <param name="checkpoints">Finance import checkpoint store.</param>
     /// <param name="watermarks">Finance import watermark writer.</param>

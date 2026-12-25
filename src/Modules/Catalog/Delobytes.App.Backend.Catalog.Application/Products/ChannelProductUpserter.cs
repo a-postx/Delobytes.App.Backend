@@ -19,9 +19,6 @@ public class ChannelProductUpserter
 {
     private readonly IProductImportStore _store;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ChannelProductUpserter"/> class.
-    /// </summary>
     /// <param name="store">Persistence port of the import.</param>
     public ChannelProductUpserter(IProductImportStore store)
     {

@@ -1,8 +1,5 @@
 namespace Delobytes.App.Backend.Catalog.Domain.Enums;
 
-/// <summary>
-/// Lifecycle state of a product photo row.
-/// </summary>
 public enum ProductPhotoStatus
 {
     /// <summary>Row created but the blob has not been uploaded yet.</summary>

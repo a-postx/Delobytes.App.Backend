@@ -11,8 +11,6 @@ public interface IOrderLineRefStore
     /// <summary>
     /// Loads the projections of <paramref name="orderLineIds"/>.
     /// </summary>
-    /// <param name="orderLineIds">Order line identifiers.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The projections found.</returns>
     public Task<IReadOnlyList<OrderLineRef>> LoadAsync(
         IReadOnlyCollection<Guid> orderLineIds,

@@ -7,9 +7,6 @@ namespace Delobytes.App.Backend.Integrations.Domain.Entities;
 /// </summary>
 public class WildberriesMethodThrottle
 {
-    /// <summary>
-    /// Gets or sets the unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <summary>

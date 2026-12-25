@@ -6,9 +6,6 @@ namespace Delobytes.App.Backend.Integrations.Application.SalesChannels;
 /// </summary>
 public sealed class ChannelAuthorizationException : Exception
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ChannelAuthorizationException"/> class.
-    /// </summary>
     /// <param name="failure">Why the credentials were rejected.</param>
     /// <param name="statusCode">HTTP status the channel answered with.</param>
     /// <param name="providerMessage">Verbatim channel message, when one was reported.</param>

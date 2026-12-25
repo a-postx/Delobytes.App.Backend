@@ -26,9 +26,6 @@ public class ExpectationStateUpdater
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ExpectationStateUpdater> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ExpectationStateUpdater"/> class.
-    /// </summary>
     /// <param name="expectations">Expectation persistence port.</param>
     /// <param name="projector">P&amp;L line projector.</param>
     /// <param name="timeProvider">Clock source.</param>
@@ -48,7 +45,6 @@ public class ExpectationStateUpdater
     /// <summary>
     /// Runs one aging pass for the current tenant.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The number of expectations the pass examined.</returns>
     public async Task<int> RunAsync(CancellationToken cancellationToken)
     {

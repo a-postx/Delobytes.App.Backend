@@ -11,15 +11,12 @@ public interface IPnlFeedStateStore
     /// <summary>
     /// Loads the checkpoint of the channel, or null when the channel has never delivered a batch.
     /// </summary>
-    /// <param name="channelId">Channel identifier.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The checkpoint found.</returns>
     public Task<PnlFeedState?> LoadAsync(Guid channelId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Loads every checkpoint of the tenant.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The checkpoints of the tenant.</returns>
     public Task<IReadOnlyList<PnlFeedState>> LoadAllAsync(CancellationToken cancellationToken);
 

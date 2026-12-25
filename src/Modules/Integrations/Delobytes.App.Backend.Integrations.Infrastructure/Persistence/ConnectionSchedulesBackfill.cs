@@ -20,9 +20,6 @@ public sealed class ConnectionSchedulesBackfill : IDataBackfill
     private readonly ConnectionScheduleProvisioner _provisioner;
     private readonly ILogger<ConnectionSchedulesBackfill> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ConnectionSchedulesBackfill"/> class.
-    /// </summary>
     /// <param name="context">Integrations DbContext.</param>
     /// <param name="tenantContext">Tenant context, set per connection before each write.</param>
     /// <param name="provisioner">Creator of the missing schedules.</param>

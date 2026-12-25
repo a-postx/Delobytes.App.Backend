@@ -11,14 +11,8 @@ namespace Delobytes.App.Backend.Identity.Application.Commands;
 /// </summary>
 public class RevokeInvitationCommand : IRequest<RevokeInvitationResponse>, IRequireRole
 {
-    /// <summary>
-    /// Gets or sets the invitation identifier.
-    /// </summary>
     public Guid InvitationId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the tenant identifier.
-    /// </summary>
     public Guid TenantId { get; set; }
 
     /// <summary>
@@ -41,17 +35,11 @@ public class RevokeInvitationResponse
     public bool Success { get; set; }
 }
 
-/// <summary>
-/// Handler for RevokeInvitationCommand.
-/// </summary>
 public class RevokeInvitationCommandHandler : IRequestHandler<RevokeInvitationCommand, RevokeInvitationResponse>
 {
     private readonly IInvitationRepository _invitationRepository;
     private readonly ITenantMembershipRepository _membershipRepository;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="RevokeInvitationCommandHandler"/> class.
-    /// </summary>
     public RevokeInvitationCommandHandler(
         IInvitationRepository invitationRepository,
         ITenantMembershipRepository membershipRepository)

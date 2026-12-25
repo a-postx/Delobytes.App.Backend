@@ -18,9 +18,6 @@ public class S3ObjectStorage : IObjectStorage
     private readonly IAmazonS3 _client;
     private readonly ObjectStorageOptions _options;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="S3ObjectStorage"/> class.
-    /// </summary>
     /// <param name="client">Переиспользуемый (singleton) S3-клиент.</param>
     /// <param name="options">Настройки областей хранения.</param>
     public S3ObjectStorage(IAmazonS3 client, IOptions<ObjectStorageOptions> options)

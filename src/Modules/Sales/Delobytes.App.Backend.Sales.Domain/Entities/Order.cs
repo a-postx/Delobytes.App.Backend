@@ -8,9 +8,6 @@ namespace Delobytes.App.Backend.Sales.Domain.Entities;
 /// </summary>
 public class Order : ITenantScoped, IRowVersionedEntity
 {
-    /// <summary>
-    /// Gets or sets the order unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -67,9 +64,6 @@ public class Order : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public string? CancelReason { get; set; }
 
-    /// <summary>
-    /// Gets or sets the order currency.
-    /// </summary>
     public string Currency { get; set; } = default!;
 
     /// <summary>
@@ -119,14 +113,8 @@ public class Order : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public DateTimeOffset LastImportedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the creation timestamp.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the last modification timestamp.
-    /// </summary>
     public DateTimeOffset? UpdatedAt { get; set; }
 
     /// <summary>

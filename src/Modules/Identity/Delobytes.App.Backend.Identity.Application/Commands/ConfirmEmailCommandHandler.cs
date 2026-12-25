@@ -16,18 +16,12 @@ public class ConfirmEmailCommand : IRequest<Unit>
     public string Token { get; set; } = default!;
 }
 
-/// <summary>
-/// Handler for ConfirmEmailCommand.
-/// </summary>
 public class ConfirmEmailCommandHandler : IRequestHandler<ConfirmEmailCommand, Unit>
 {
     private readonly IUserTokenRepository _tokenRepository;
     private readonly IUserTokenHasher _tokenHasher;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ConfirmEmailCommandHandler"/> class.
-    /// </summary>
     public ConfirmEmailCommandHandler(
         IUserTokenRepository tokenRepository,
         IUserTokenHasher tokenHasher,

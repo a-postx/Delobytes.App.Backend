@@ -9,9 +9,6 @@ namespace Delobytes.App.Backend.Finance.Application.Queries;
 /// </summary>
 public class GetPnlOverviewQueryValidator : AbstractValidator<GetPnlOverviewQuery>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GetPnlOverviewQueryValidator"/> class.
-    /// </summary>
     public GetPnlOverviewQueryValidator()
     {
         // The trailing When() guards each chain, so Must() runs only with both dates present and

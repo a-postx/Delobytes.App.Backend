@@ -25,9 +25,6 @@ public class ProductDeletionService
     private readonly ILogger<ProductDeletionService> _logger;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductDeletionService"/> class.
-    /// </summary>
     /// <param name="repository">Product repository.</param>
     /// <param name="eventPublisher">Event publisher.</param>
     /// <param name="tenantContext">Tenant context of the current request.</param>
@@ -55,8 +52,6 @@ public class ProductDeletionService
     /// otherwise it becomes pending and <see cref="ProductDeletionRequestedEvent"/> is published so
     /// Sales can check for orders.
     /// </summary>
-    /// <param name="productId">Product identifier.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Outcome of the request.</returns>
     public async Task<RequestProductDeletionResponse> RequestDeletionAsync(
         Guid productId,

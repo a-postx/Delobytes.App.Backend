@@ -104,9 +104,6 @@ public class PnlEntry : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public PnlEntryDirection Direction { get; set; }
 
-    /// <summary>
-    /// Gets or sets the entry currency.
-    /// </summary>
     public string Currency { get; set; } = default!;
 
     /// <summary>
@@ -137,14 +134,8 @@ public class PnlEntry : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public Guid? SupersededByEntryId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the time the row was superseded.
-    /// </summary>
     public DateTimeOffset? SupersededAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the creation timestamp.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>

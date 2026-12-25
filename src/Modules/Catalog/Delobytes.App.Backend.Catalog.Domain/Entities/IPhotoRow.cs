@@ -9,7 +9,6 @@ namespace Delobytes.App.Backend.Catalog.Domain.Entities;
 /// </summary>
 public interface IPhotoRow
 {
-    /// <summary>Gets or sets the unique identifier.</summary>
     public Guid Id { get; set; }
 
     /// <summary>Gets or sets the position among the owner's photos, 1-based; shared by both size variants.</summary>
@@ -27,10 +26,8 @@ public interface IPhotoRow
     /// <summary>Gets or sets the SHA-256 of the stored bytes, lowercase hex.</summary>
     public string? ContentHash { get; set; }
 
-    /// <summary>Gets or sets the stored content type.</summary>
     public string ContentType { get; set; }
 
-    /// <summary>Gets or sets the stored size in bytes.</summary>
     public long SizeBytes { get; set; }
 
     /// <summary>Gets or sets the rendered width in pixels, when known.</summary>
@@ -42,7 +39,6 @@ public interface IPhotoRow
     /// <summary>Gets or sets the source marketplace name.</summary>
     public string Source { get; set; }
 
-    /// <summary>Gets or sets the lifecycle state.</summary>
     public ProductPhotoStatus Status { get; set; }
 
     /// <summary>Gets or sets the last failure reason, when the row failed.</summary>

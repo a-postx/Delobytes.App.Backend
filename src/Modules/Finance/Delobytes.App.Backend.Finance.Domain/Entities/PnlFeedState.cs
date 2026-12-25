@@ -63,13 +63,7 @@ public class PnlFeedState : ITenantScoped
     /// </summary>
     public int LastBatchFailed { get; set; }
 
-    /// <summary>
-    /// Gets or sets the creation timestamp.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the last modification timestamp.
-    /// </summary>
     public DateTimeOffset? UpdatedAt { get; set; }
 }

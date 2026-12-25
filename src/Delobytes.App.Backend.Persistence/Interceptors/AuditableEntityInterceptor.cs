@@ -18,9 +18,6 @@ public sealed class AuditableEntityInterceptor : SaveChangesInterceptor
     private readonly IUserContext _userContext;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="AuditableEntityInterceptor"/> class.
-    /// </summary>
     /// <param name="userContext">Current user context.</param>
     /// <param name="timeProvider">Time provider used to stamp audit timestamps.</param>
     public AuditableEntityInterceptor(IUserContext userContext, TimeProvider timeProvider)

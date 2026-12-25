@@ -7,9 +7,6 @@ namespace Delobytes.App.Backend.Identity.Application.Commands;
 /// </summary>
 public class ChangePasswordCommandValidator : AbstractValidator<ChangePasswordCommand>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ChangePasswordCommandValidator"/> class.
-    /// </summary>
     public ChangePasswordCommandValidator()
     {
         RuleFor(x => x.UserId)

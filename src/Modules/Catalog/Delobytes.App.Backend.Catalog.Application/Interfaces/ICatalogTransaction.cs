@@ -7,7 +7,6 @@ namespace Delobytes.App.Backend.Catalog.Application.Interfaces;
 /// </summary>
 public interface ICatalogTransaction : IAsyncDisposable
 {
-    /// <summary>Commits the transaction.</summary>
     public Task CommitAsync(CancellationToken cancellationToken);
 
     /// <summary>

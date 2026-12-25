@@ -12,9 +12,6 @@ public class EmailMessageRepository : IEmailMessageRepository
 {
     private readonly NotificationsDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="EmailMessageRepository"/> class.
-    /// </summary>
     public EmailMessageRepository(NotificationsDbContext context)
     {
         _context = context;

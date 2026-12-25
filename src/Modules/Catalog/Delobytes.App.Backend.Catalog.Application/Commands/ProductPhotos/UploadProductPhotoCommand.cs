@@ -16,10 +16,8 @@ public class UploadProductPhotoCommand : IRequest<ProductPhotosResponse>, IRequi
     /// <inheritdoc/>
     public Role[] AllowedRoles => new[] { Role.Manager, Role.Administrator };
 
-    /// <summary>Gets or sets the product identifier.</summary>
     public Guid ProductId { get; set; }
 
-    /// <summary>Gets or sets the uploaded file name.</summary>
     public string FileName { get; set; } = string.Empty;
 
     /// <summary>Gets or sets the stream with the uploaded file contents.</summary>
@@ -29,9 +27,6 @@ public class UploadProductPhotoCommand : IRequest<ProductPhotosResponse>, IRequi
 /// <summary>Validates an upload before the image pipeline runs.</summary>
 public class UploadProductPhotoCommandValidator : AbstractValidator<UploadProductPhotoCommand>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="UploadProductPhotoCommandValidator"/> class.
-    /// </summary>
     public UploadProductPhotoCommandValidator()
     {
         RuleFor(x => x.ProductId).NotEmpty();
@@ -50,9 +45,6 @@ public class UploadProductPhotoCommandHandler : IRequestHandler<UploadProductPho
     private readonly IManualProductPhotoService _photoService;
     private readonly IProductPhotoService _urlService;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="UploadProductPhotoCommandHandler"/> class.
-    /// </summary>
     /// <param name="repository">Product repository.</param>
     /// <param name="photoService">Manual gallery service.</param>
     /// <param name="urlService">Public URL resolver.</param>

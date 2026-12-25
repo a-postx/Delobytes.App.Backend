@@ -7,9 +7,6 @@ namespace Delobytes.App.Backend.Identity.Application.Commands;
 /// </summary>
 public class RegisterCommandValidator : AbstractValidator<RegisterCommand>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="RegisterCommandValidator"/> class.
-    /// </summary>
     public RegisterCommandValidator()
     {
         RuleFor(x => x.Email)

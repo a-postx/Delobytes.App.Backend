@@ -35,9 +35,6 @@ public enum ChannelEndpointType
     /// </summary>
     Promotions = 5,
 
-    /// <summary>
-    /// Seller analytics.
-    /// </summary>
     Analytics = 6,
 
     /// <summary>

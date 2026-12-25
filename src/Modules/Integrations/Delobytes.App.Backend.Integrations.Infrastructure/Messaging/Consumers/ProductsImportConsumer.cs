@@ -11,9 +11,6 @@ public class ProductsImportConsumer : IConsumer<ProductsImportRequestedEvent>
 {
     private readonly ProductsImportOrchestrator _orchestrator;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductsImportConsumer"/> class.
-    /// </summary>
     /// <param name="orchestrator">Products import orchestrator.</param>
     public ProductsImportConsumer(ProductsImportOrchestrator orchestrator)
     {

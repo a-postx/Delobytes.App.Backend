@@ -17,9 +17,6 @@ public class TenantDirectory : ITenantDirectory
 {
     private readonly IdentityDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TenantDirectory"/> class.
-    /// </summary>
     /// <param name="context">Identity DbContext.</param>
     public TenantDirectory(IdentityDbContext context)
     {

@@ -13,14 +13,8 @@ namespace Delobytes.App.Backend.Identity.Application.Commands.TaxProfiles;
 /// </summary>
 public class CreateTenantTaxProfileCommand : IRequest<CreateTenantTaxProfileResponse>, IRequireRole
 {
-    /// <summary>
-    /// Gets or sets идентификатор тенанта.
-    /// </summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>
-    /// Gets or sets налоговый режим.
-    /// </summary>
     public TaxRegime Regime { get; set; }
 
     /// <summary>
@@ -28,14 +22,8 @@ public class CreateTenantTaxProfileCommand : IRequest<CreateTenantTaxProfileResp
     /// </summary>
     public decimal RatePercent { get; set; }
 
-    /// <summary>
-    /// Gets or sets режим НДС.
-    /// </summary>
     public VatType Vat { get; set; }
 
-    /// <summary>
-    /// Gets or sets дата начала действия версии.
-    /// </summary>
     public DateOnly ValidFrom { get; set; }
 
     /// <inheritdoc/>
@@ -47,9 +35,6 @@ public class CreateTenantTaxProfileCommand : IRequest<CreateTenantTaxProfileResp
 /// </summary>
 public class CreateTenantTaxProfileResponse
 {
-    /// <summary>
-    /// Gets or sets идентификатор созданной версии профиля.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -58,18 +43,12 @@ public class CreateTenantTaxProfileResponse
     public bool Conflict { get; set; }
 }
 
-/// <summary>
-/// Handler for CreateTenantTaxProfileCommand.
-/// </summary>
 public class CreateTenantTaxProfileCommandHandler : IRequestHandler<CreateTenantTaxProfileCommand, CreateTenantTaxProfileResponse>
 {
     private readonly ITenantTaxProfileRepository _taxProfileRepository;
     private readonly IUserContext _userContext;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CreateTenantTaxProfileCommandHandler"/> class.
-    /// </summary>
     public CreateTenantTaxProfileCommandHandler(
         ITenantTaxProfileRepository taxProfileRepository,
         IUserContext userContext,

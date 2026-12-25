@@ -12,9 +12,6 @@ public interface ITenantRepository
     /// </summary>
     public Task<Tenant?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Adds a new tenant.
-    /// </summary>
     public void Add(Tenant tenant);
 
     /// <summary>

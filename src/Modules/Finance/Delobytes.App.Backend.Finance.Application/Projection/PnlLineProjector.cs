@@ -25,9 +25,6 @@ public class PnlLineProjector
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<PnlLineProjector> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="PnlLineProjector"/> class.
-    /// </summary>
     /// <param name="journal">Journal persistence port.</param>
     /// <param name="orderLineRefs">Order line projection port.</param>
     /// <param name="orderLineCosts">Production cost port.</param>

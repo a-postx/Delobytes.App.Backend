@@ -42,9 +42,6 @@ public class OAuthCallbackCommandHandler : IRequestHandler<OAuthCallbackCommand,
     private readonly IUserSessionIssuer _sessionIssuer;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OAuthCallbackCommandHandler"/> class.
-    /// </summary>
     public OAuthCallbackCommandHandler(
         IEnumerable<IOAuthProvider> providers,
         IUserRepository userRepository,

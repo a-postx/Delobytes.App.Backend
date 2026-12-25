@@ -24,8 +24,5 @@ public class JobCheckpoint : ITenantScoped
     /// </summary>
     public DateTimeOffset UpdatedAt { get; set; }
 
-    /// <summary>
-    /// Navigation property: the owning job run.
-    /// </summary>
     public JobRun JobRun { get; set; } = default!;
 }

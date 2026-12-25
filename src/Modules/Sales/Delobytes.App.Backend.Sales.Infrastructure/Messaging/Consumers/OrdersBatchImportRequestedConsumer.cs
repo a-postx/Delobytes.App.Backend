@@ -11,9 +11,6 @@ public class OrdersBatchImportRequestedConsumer : IConsumer<OrdersBatchImportReq
 {
     private readonly OrdersBatchImporter _importer;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrdersBatchImportRequestedConsumer"/> class.
-    /// </summary>
     /// <param name="importer">Application-service that imports the batch.</param>
     public OrdersBatchImportRequestedConsumer(OrdersBatchImporter importer)
     {

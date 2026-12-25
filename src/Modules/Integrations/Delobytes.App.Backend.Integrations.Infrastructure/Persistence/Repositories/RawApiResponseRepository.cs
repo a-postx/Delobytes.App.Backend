@@ -12,9 +12,6 @@ public class RawApiResponseRepository : IRawApiResponseRepository
 {
     private readonly IntegrationsDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="RawApiResponseRepository"/> class.
-    /// </summary>
     /// <param name="context">Database context.</param>
     public RawApiResponseRepository(IntegrationsDbContext context)
     {

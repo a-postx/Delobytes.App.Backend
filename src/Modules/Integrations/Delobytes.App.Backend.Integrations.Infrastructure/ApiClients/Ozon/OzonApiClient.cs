@@ -26,9 +26,6 @@ public class OzonApiClient : IChannelApiClient, IProductsSource, IProductStateSo
     private readonly OzonProductsClient _products;
     private readonly OzonFinanceClient _finance;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OzonApiClient"/> class.
-    /// </summary>
     /// <param name="httpClient">Typed HTTP client carrying <see cref="OzonAuthHandler"/>.</param>
     /// <param name="httpClientFactory">Factory used by <see cref="GetAccountInfoAsync"/> only.</param>
     /// <param name="connectionResolver">

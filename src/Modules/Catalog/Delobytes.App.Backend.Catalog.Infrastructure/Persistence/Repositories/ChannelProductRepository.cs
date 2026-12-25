@@ -11,9 +11,6 @@ public class ChannelProductRepository : IChannelProductRepository
 {
     private readonly CatalogDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ChannelProductRepository"/> class.
-    /// </summary>
     /// <param name="context">Catalog database context.</param>
     public ChannelProductRepository(CatalogDbContext context)
     {

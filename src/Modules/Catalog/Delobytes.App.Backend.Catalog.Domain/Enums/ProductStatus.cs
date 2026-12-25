@@ -1,8 +1,5 @@
 namespace Delobytes.App.Backend.Catalog.Domain.Enums;
 
-/// <summary>
-/// Product lifecycle status.
-/// </summary>
 public enum ProductStatus
 {
     /// <summary>Active product, visible in the catalog.</summary>

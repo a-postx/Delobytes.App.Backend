@@ -9,7 +9,6 @@ namespace Delobytes.App.Backend.Catalog.Application.Interfaces;
 /// </summary>
 public interface IProductImportStore
 {
-    /// <summary>Finds the channel the batch imports into.</summary>
     public Task<Channel?> FindChannelAsync(Guid channelId, CancellationToken cancellationToken);
 
     /// <summary>
@@ -91,10 +90,8 @@ public interface IProductImportStore
     /// </summary>
     public Task<Product?> FindProductBySkuAsync(string sku, CancellationToken cancellationToken);
 
-    /// <summary>Stages a new product.</summary>
     public void AddProduct(Product product);
 
-    /// <summary>Stages a new product barcode.</summary>
     public void AddProductBarcode(ProductBarcode barcode);
 
     /// <summary>Stages a new channel-product link.</summary>
@@ -131,7 +128,6 @@ public interface IProductImportBatchTransaction : IDisposable
     /// <summary>Opens the savepoint scope of a single card.</summary>
     public Task<IProductImportCardScope> BeginCardAsync(CancellationToken cancellationToken);
 
-    /// <summary>Commits the batch.</summary>
     public Task CommitAsync(CancellationToken cancellationToken);
 
     /// <summary>Rolls the batch back.</summary>

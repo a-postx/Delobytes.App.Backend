@@ -26,9 +26,6 @@ internal static class PasswordValidationRules
 /// </summary>
 public class ResetPasswordCommandValidator : AbstractValidator<ResetPasswordCommand>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ResetPasswordCommandValidator"/> class.
-    /// </summary>
     public ResetPasswordCommandValidator()
     {
         RuleFor(x => x.Token)
@@ -45,9 +42,6 @@ public class ResetPasswordCommandValidator : AbstractValidator<ResetPasswordComm
 /// </summary>
 public class ResendEmailConfirmationCommandValidator : AbstractValidator<ResendEmailConfirmationCommand>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ResendEmailConfirmationCommandValidator"/> class.
-    /// </summary>
     public ResendEmailConfirmationCommandValidator()
     {
         RuleFor(x => x.Email)
@@ -62,9 +56,6 @@ public class ResendEmailConfirmationCommandValidator : AbstractValidator<ResendE
 /// </summary>
 public class ForgotPasswordCommandValidator : AbstractValidator<ForgotPasswordCommand>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ForgotPasswordCommandValidator"/> class.
-    /// </summary>
     public ForgotPasswordCommandValidator()
     {
         RuleFor(x => x.Email)

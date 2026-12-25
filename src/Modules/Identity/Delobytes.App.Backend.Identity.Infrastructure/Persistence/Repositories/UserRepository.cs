@@ -15,9 +15,6 @@ public class UserRepository : IUserRepository
 {
     private readonly IdentityDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="UserRepository"/> class.
-    /// </summary>
     public UserRepository(IdentityDbContext context)
     {
         _context = context;

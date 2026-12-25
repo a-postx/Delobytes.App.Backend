@@ -15,15 +15,9 @@ public class ResetPasswordCommand : IRequest<Unit>
     /// </summary>
     public string Token { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the new password.
-    /// </summary>
     public string NewPassword { get; set; } = default!;
 }
 
-/// <summary>
-/// Handler for ResetPasswordCommand.
-/// </summary>
 public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand, Unit>
 {
     private readonly IUserTokenRepository _tokenRepository;
@@ -32,9 +26,6 @@ public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand,
     private readonly ITokenValidityCache _tokenValidityCache;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ResetPasswordCommandHandler"/> class.
-    /// </summary>
     public ResetPasswordCommandHandler(
         IUserTokenRepository tokenRepository,
         IUserTokenHasher tokenHasher,

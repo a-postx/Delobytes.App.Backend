@@ -24,10 +24,8 @@ public interface IOrdersImportStore
         string externalOrderId,
         CancellationToken cancellationToken);
 
-    /// <summary>Stages a new order.</summary>
     public void AddOrder(Order order);
 
-    /// <summary>Stages a new order line.</summary>
     public void AddOrderLine(OrderLine line);
 
     /// <summary>Runs change detection so the property assignments made by the caller become visible.</summary>

@@ -7,7 +7,6 @@ namespace Delobytes.App.Backend.Catalog.Application.Queries.Products;
 /// </summary>
 public class GetProductCostResponse
 {
-    /// <summary>Gets or sets the product identifier.</summary>
     public Guid ProductId { get; set; }
 
     /// <summary>Gets or sets the date the input versions were resolved against.</summary>
@@ -65,7 +64,6 @@ public class GetProductCostResponse
 /// </summary>
 public class GetProductCostLineDto
 {
-    /// <summary>Gets or sets the component identifier.</summary>
     public Guid ComponentId { get; set; }
 
     /// <summary>Gets or sets the component display name.</summary>
@@ -80,7 +78,6 @@ public class GetProductCostLineDto
     /// <summary>Gets or sets the price effective on the requested date.</summary>
     public decimal PricePerUnit { get; set; }
 
-    /// <summary>Gets or sets the line total.</summary>
     public decimal LineTotal { get; set; }
 }
 

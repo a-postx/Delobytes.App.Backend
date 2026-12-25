@@ -28,9 +28,6 @@ public class PnlReadStore : IPnlReadStore
     private readonly FinanceDbContext _context;
     private readonly ITenantContext _tenantContext;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="PnlReadStore"/> class.
-    /// </summary>
     public PnlReadStore(FinanceDbContext context, ITenantContext tenantContext)
     {
         _context = context;

@@ -31,7 +31,6 @@ public sealed class PnlExpectationCommandResult
 /// </summary>
 public sealed class ClosePnlExpectationCommand : IRequest<PnlExpectationCommandResult>, IRequireRole
 {
-    /// <summary>Gets or sets the expectation to close.</summary>
     public Guid ExpectationId { get; set; }
 
     /// <summary>Gets or sets the reason recorded on the closure.</summary>
@@ -87,7 +86,6 @@ public sealed class ClosePnlExpectationCommandHandler
 /// </summary>
 public sealed class ReopenPnlExpectationCommand : IRequest<PnlExpectationCommandResult>, IRequireRole
 {
-    /// <summary>Gets or sets the expectation to reopen.</summary>
     public Guid ExpectationId { get; set; }
 
     /// <inheritdoc/>

@@ -477,6 +477,7 @@ dotnet_diagnostic.IDE0270.severity = none
 
 dotnet_diagnostic.SA1623.severity = none
 dotnet_diagnostic.SA1602.severity = none
+dotnet_diagnostic.SA1604.severity = none
 dotnet_diagnostic.SA1500.severity = none
 dotnet_diagnostic.SA1502.severity = none
 dotnet_diagnostic.SA1507.severity = none

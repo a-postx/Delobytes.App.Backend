@@ -37,9 +37,6 @@ public class ProductPhotoService : IProductPhotoService
     private readonly ILogger<ProductPhotoService> _logger;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductPhotoService"/> class.
-    /// </summary>
     /// <param name="objectStorage">Low-level blob storage.</param>
     /// <param name="httpClientFactory">Factory for the named download client.</param>
     /// <param name="tenantContext">Source of the current tenant; photos are keyed by it.</param>

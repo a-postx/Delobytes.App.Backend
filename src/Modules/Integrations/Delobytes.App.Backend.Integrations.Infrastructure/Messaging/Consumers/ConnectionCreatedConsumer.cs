@@ -18,9 +18,6 @@ public class ConnectionCreatedConsumer : IConsumer<ConnectionCreatedEvent>
     private readonly ConnectionScheduleProvisioner _scheduleProvisioner;
     private readonly ILogger<ConnectionCreatedConsumer> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ConnectionCreatedConsumer"/> class.
-    /// </summary>
     /// <param name="provisioner">Application-service that builds and stores the schedules.</param>
     /// <param name="logger">Logger instance.</param>
     public ConnectionCreatedConsumer(

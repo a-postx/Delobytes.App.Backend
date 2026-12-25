@@ -9,7 +9,5 @@ public interface IEventPublisher
     /// Publishes an event to the message bus.
     /// </summary>
     /// <typeparam name="TEvent">Event type.</typeparam>
-    /// <param name="event">Event instance.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     public Task PublishAsync<TEvent>(TEvent @event, CancellationToken cancellationToken) where TEvent : class;
 }

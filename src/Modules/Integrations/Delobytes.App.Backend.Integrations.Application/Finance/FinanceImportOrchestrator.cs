@@ -56,9 +56,6 @@ public class FinanceImportOrchestrator
     private readonly ILogger<FinanceImportOrchestrator> _logger;
     private readonly ConnectionAuthorizationFailureHandler _authorizationFailures;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="FinanceImportOrchestrator"/> class.
-    /// </summary>
     /// <param name="jobRuns">Job run repository.</param>
     /// <param name="checkpoints">Finance import checkpoint store.</param>
     /// <param name="syncCheckpoints">Watermark repository, read to plan the next window.</param>
@@ -69,7 +66,6 @@ public class FinanceImportOrchestrator
     /// <param name="executionScope">Ambient scope correlating the run's HTTP calls with the JobRun.</param>
     /// <param name="jobRunLifecycle">Job run status transitions.</param>
     /// <param name="tenantTimeService">Tenant time zone resolution.</param>
-    /// <param name="tenantContext">Tenant context, used for diagnostics.</param>
     /// <param name="options">Finance import tuning.</param>
     /// <param name="timeProvider">Clock source.</param>
     /// <param name="logger">Logger instance.</param>
@@ -109,9 +105,6 @@ public class FinanceImportOrchestrator
     /// <summary>
     /// Processes a dispatched finance import run.
     /// </summary>
-    /// <param name="jobRunId">Run identifier.</param>
-    /// <param name="connectionId">Connection identifier.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     public async Task ProcessAsync(Guid jobRunId, Guid connectionId, CancellationToken cancellationToken)
     {
         _logger.LogInformation(

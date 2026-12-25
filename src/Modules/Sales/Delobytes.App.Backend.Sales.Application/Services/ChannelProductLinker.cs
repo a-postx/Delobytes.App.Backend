@@ -24,9 +24,6 @@ public class ChannelProductLinker
     private readonly TimeProvider _timeProvider;
     private readonly IOptions<SalesImportOptions> _options;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ChannelProductLinker"/> class.
-    /// </summary>
     /// <param name="repository">Projection repository.</param>
     /// <param name="eventPublisher">Event publisher.</param>
     /// <param name="logger">Logger instance.</param>

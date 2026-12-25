@@ -12,11 +12,6 @@ public sealed class JobRunLifecycle
     private readonly IJobRunRepository _jobRunRepository;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="JobRunLifecycle"/> class.
-    /// </summary>
-    /// <param name="jobRunRepository">Job run repository.</param>
-    /// <param name="timeProvider">Time provider.</param>
     public JobRunLifecycle(IJobRunRepository jobRunRepository, TimeProvider timeProvider)
     {
         _jobRunRepository = jobRunRepository;

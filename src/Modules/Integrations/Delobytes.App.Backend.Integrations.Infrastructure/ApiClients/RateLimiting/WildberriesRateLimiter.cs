@@ -25,9 +25,6 @@ public class WildberriesRateLimiter : IChannelRateLimiter
     private readonly ILogger<WildberriesRateLimiter> _logger;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="WildberriesRateLimiter"/> class.
-    /// </summary>
     public WildberriesRateLimiter(
         IWildberriesMethodThrottleRepository repository,
         IOptions<WildberriesRateLimitOptions> options,

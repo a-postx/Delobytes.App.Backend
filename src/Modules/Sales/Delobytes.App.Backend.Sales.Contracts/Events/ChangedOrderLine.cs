@@ -6,14 +6,8 @@ namespace Delobytes.App.Backend.Sales.Contracts.Events;
 /// </summary>
 public record ChangedOrderLine
 {
-    /// <summary>
-    /// Gets the order line identifier.
-    /// </summary>
     public Guid OrderLineId { get; init; }
 
-    /// <summary>
-    /// Gets the owning order identifier.
-    /// </summary>
     public Guid OrderId { get; init; }
 
     /// <summary>
@@ -41,9 +35,6 @@ public record ChangedOrderLine
     /// </summary>
     public Guid? ChannelProductId { get; init; }
 
-    /// <summary>
-    /// Gets the line quantity.
-    /// </summary>
     public int Quantity { get; init; }
 
     /// <summary>
@@ -51,9 +42,6 @@ public record ChangedOrderLine
     /// </summary>
     public DateTimeOffset OrderDate { get; init; }
 
-    /// <summary>
-    /// Gets the line currency.
-    /// </summary>
     public string Currency { get; init; } = default!;
 
     /// <summary>

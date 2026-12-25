@@ -10,9 +10,6 @@ namespace Delobytes.App.Backend.Identity.Application.Commands;
 /// </summary>
 public class UpdateTenantLegalEntityCommand : IRequest<UpdateTenantLegalEntityResponse>, IRequireRole
 {
-    /// <summary>
-    /// Gets or sets the tenant identifier.
-    /// </summary>
     public Guid TenantId { get; set; }
 
     /// <summary>
@@ -29,38 +26,20 @@ public class UpdateTenantLegalEntityCommand : IRequest<UpdateTenantLegalEntityRe
     public Role[] AllowedRoles => new[] { Role.Administrator };
 }
 
-/// <summary>
-/// Response for UpdateTenantLegalEntityCommand.
-/// </summary>
 public class UpdateTenantLegalEntityResponse
 {
-    /// <summary>
-    /// Gets or sets the tenant identifier.
-    /// </summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the updated legal name.
-    /// </summary>
     public string? LegalName { get; set; }
 
-    /// <summary>
-    /// Gets or sets the updated INN.
-    /// </summary>
     public string? Inn { get; set; }
 }
 
-/// <summary>
-/// Handler for UpdateTenantLegalEntityCommand.
-/// </summary>
 public class UpdateTenantLegalEntityCommandHandler : IRequestHandler<UpdateTenantLegalEntityCommand, UpdateTenantLegalEntityResponse>
 {
     private readonly ITenantRepository _tenantRepository;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="UpdateTenantLegalEntityCommandHandler"/> class.
-    /// </summary>
     public UpdateTenantLegalEntityCommandHandler(ITenantRepository tenantRepository, TimeProvider timeProvider)
     {
         _tenantRepository = tenantRepository;

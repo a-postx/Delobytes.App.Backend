@@ -16,9 +16,6 @@ public sealed class SinglePageOrdersReader : IOrdersWindowReader
     private readonly PacedOrdersSource _pacedSource;
     private readonly ILogger<SinglePageOrdersReader> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="SinglePageOrdersReader"/> class.
-    /// </summary>
     /// <param name="pacedSource">Issues the page request against the run's budget and pacing.</param>
     /// <param name="logger">Logger for the failure diagnostics.</param>
     public SinglePageOrdersReader(

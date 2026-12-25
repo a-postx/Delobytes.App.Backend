@@ -17,9 +17,6 @@ public class ProductImportStore : IProductImportStore
 
     private readonly CatalogDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductImportStore"/> class.
-    /// </summary>
     /// <param name="context">Catalog database context.</param>
     public ProductImportStore(CatalogDbContext context)
     {

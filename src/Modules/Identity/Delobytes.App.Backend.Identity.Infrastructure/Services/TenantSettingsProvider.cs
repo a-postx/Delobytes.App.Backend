@@ -20,9 +20,6 @@ public class TenantSettingsProvider : ITenantSettingsProvider
     private readonly ITenantTaxProfileRepository _taxProfileRepository;
     private readonly ITenantContext _tenantContext;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TenantSettingsProvider"/> class.
-    /// </summary>
     /// <param name="tenantRepository">Хранилище тенантов.</param>
     /// <param name="taxProfileRepository">Хранилище версий налогового профиля.</param>
     /// <param name="tenantContext">Контекст текущего тенанта.</param>

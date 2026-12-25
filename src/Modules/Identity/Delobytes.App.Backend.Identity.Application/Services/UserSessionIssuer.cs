@@ -15,9 +15,6 @@ public class UserSessionIssuer : IUserSessionIssuer
     private readonly IJwtTokenService _jwtTokenService;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="UserSessionIssuer"/> class.
-    /// </summary>
     public UserSessionIssuer(
         IUserRepository userRepository,
         ITenantMembershipRepository membershipRepository,

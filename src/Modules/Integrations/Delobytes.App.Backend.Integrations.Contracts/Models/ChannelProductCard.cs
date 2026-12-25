@@ -16,14 +16,8 @@ public record ChannelProductCard
     /// </summary>
     public string? OfferId { get; init; }
 
-    /// <summary>
-    /// Product name.
-    /// </summary>
     public string Name { get; init; } = default!;
 
-    /// <summary>
-    /// Product description.
-    /// </summary>
     public string? Description { get; init; }
 
     /// <summary>

@@ -58,9 +58,6 @@ public record ChannelFinanceEntrySnapshot
     /// </summary>
     public FinanceEntryDirection Direction { get; init; }
 
-    /// <summary>
-    /// Gets the entry currency.
-    /// </summary>
     public string Currency { get; init; } = default!;
 
     /// <summary>

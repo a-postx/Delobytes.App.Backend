@@ -17,9 +17,6 @@ public class PnlExpectationStore : IPnlExpectationStore
 {
     private readonly FinanceDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="PnlExpectationStore"/> class.
-    /// </summary>
     /// <param name="context">Finance database context.</param>
     public PnlExpectationStore(FinanceDbContext context)
     {
@@ -296,8 +293,6 @@ public class PnlExpectationStore : IPnlExpectationStore
     /// aging sweep runs outside a request and must discover its tenants, so it reads across all of
     /// them; every write it performs afterwards happens inside a tenant scope.
     /// </summary>
-    /// <param name="now">Current instant.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Distinct tenant identifiers with work to do.</returns>
     public async Task<IReadOnlyList<Guid>> LoadTenantIdsWithDueAsync(
         DateTimeOffset now,

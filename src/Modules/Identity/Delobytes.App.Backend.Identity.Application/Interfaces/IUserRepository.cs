@@ -27,9 +27,6 @@ public interface IUserRepository
     /// </summary>
     public Task<User?> FindByIdAsync(Guid id, CancellationToken cancellationToken);
 
-    /// <summary>
-    /// Adds a new user.
-    /// </summary>
     public void Add(User user);
 
     /// <summary>

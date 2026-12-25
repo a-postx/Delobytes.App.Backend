@@ -10,10 +10,6 @@ public class AppStartedEventConsumer : IConsumer<AppStartedEvent>
 {
     private readonly ILogger<AppStartedEventConsumer> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="AppStartedEventConsumer"/> class.
-    /// </summary>
-    /// <param name="logger">Logger instance.</param>
     public AppStartedEventConsumer(ILogger<AppStartedEventConsumer> logger)
     {
         _logger = logger;

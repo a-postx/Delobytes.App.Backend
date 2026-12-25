@@ -19,9 +19,6 @@ public record OrdersImportFetchCompletedEvent
     /// </summary>
     public Guid JobRunId { get; init; }
 
-    /// <summary>
-    /// Identifier of the Connection from which orders were imported.
-    /// </summary>
     public Guid ConnectionId { get; init; }
 
     /// <summary>

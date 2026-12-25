@@ -12,8 +12,6 @@ public interface IPnlExpectationStore
     /// <summary>
     /// Loads every expectation of <paramref name="orderLineIds"/>, open and closed.
     /// </summary>
-    /// <param name="orderLineIds">Order line identifiers.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The expectations found.</returns>
     public Task<IReadOnlyList<PnlLineExpectation>> LoadByOrderLineIdsAsync(
         IReadOnlyCollection<Guid> orderLineIds,
@@ -52,8 +50,6 @@ public interface IPnlExpectationStore
     /// aging sweep runs outside a request and discovers its tenants through this call, then does
     /// every write inside a tenant scope.
     /// </summary>
-    /// <param name="now">Current instant.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Distinct tenant identifiers with work to do.</returns>
     public Task<IReadOnlyList<Guid>> LoadTenantIdsWithDueAsync(
         DateTimeOffset now,
@@ -92,9 +88,6 @@ public interface IPnlExpectationStore
     /// <summary>
     /// Returns a closed expectation to the queue so a mistaken decision can be taken back.
     /// </summary>
-    /// <param name="expectationId">Expectation identifier.</param>
-    /// <param name="now">Current instant.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The outcome, including the line whose completeness must be recomputed.</returns>
     public Task<PnlExpectationCloseOutcome> ReopenAsync(
         Guid expectationId,
@@ -110,6 +103,5 @@ public interface IPnlExpectationStore
     /// <summary>
     /// Persists every pending change.
     /// </summary>
-    /// <param name="cancellationToken">Cancellation token.</param>
     public Task SaveChangesAsync(CancellationToken cancellationToken);
 }

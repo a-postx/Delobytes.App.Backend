@@ -14,9 +14,6 @@ public class CorrelationIdMiddleware
 {
     private readonly RequestDelegate _next;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CorrelationIdMiddleware"/> class.
-    /// </summary>
     /// <param name="next">Next middleware in the pipeline.</param>
     public CorrelationIdMiddleware(RequestDelegate next)
     {
@@ -26,7 +23,6 @@ public class CorrelationIdMiddleware
     /// <summary>
     /// Invokes the middleware.
     /// </summary>
-    /// <param name="context">HTTP context.</param>
     public async Task InvokeAsync(HttpContext context)
     {
         Guid correlationId = CorrelationIdProvider.Create();

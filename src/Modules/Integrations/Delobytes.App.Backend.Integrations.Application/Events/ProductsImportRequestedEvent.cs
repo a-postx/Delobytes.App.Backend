@@ -13,8 +13,5 @@ public record ProductsImportRequestedEvent
     /// </summary>
     public Guid JobRunId { get; init; }
 
-    /// <summary>
-    /// Identifier of the Connection from which products are imported.
-    /// </summary>
     public Guid ConnectionId { get; init; }
 }

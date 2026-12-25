@@ -22,9 +22,6 @@ public class TenantController : TenantApiControllerBase
 {
     private readonly IMediator _mediator;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TenantController"/> class.
-    /// </summary>
     /// <param name="mediator">Mediator instance.</param>
     /// <param name="userContext">Current user context.</param>
     /// <param name="tenantContext">Current tenant context.</param>

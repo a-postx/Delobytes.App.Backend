@@ -15,7 +15,6 @@ namespace Delobytes.App.Backend.Catalog.Domain.Entities;
 /// </remarks>
 public class ChannelProductPhoto : ITenantScoped, IRowVersionedEntity, IPhotoRow
 {
-    /// <summary>Gets or sets the unique identifier.</summary>
     public Guid Id { get; set; }
 
     /// <summary>Gets or sets the link of the card this photo belongs to.</summary>
@@ -36,10 +35,8 @@ public class ChannelProductPhoto : ITenantScoped, IRowVersionedEntity, IPhotoRow
     /// <summary>Gets or sets the SHA-256 of the stored bytes, lowercase hex.</summary>
     public string? ContentHash { get; set; }
 
-    /// <summary>Gets or sets the stored content type.</summary>
     public string ContentType { get; set; } = default!;
 
-    /// <summary>Gets or sets the stored size in bytes.</summary>
     public long SizeBytes { get; set; }
 
     /// <summary>Gets or sets the rendered width in pixels, when known.</summary>
@@ -51,7 +48,6 @@ public class ChannelProductPhoto : ITenantScoped, IRowVersionedEntity, IPhotoRow
     /// <summary>Gets or sets the source marketplace name.</summary>
     public string Source { get; set; } = default!;
 
-    /// <summary>Gets or sets the lifecycle state.</summary>
     public ProductPhotoStatus Status { get; set; } = ProductPhotoStatus.Pending;
 
     /// <summary>Gets or sets the last failure reason, when the row failed.</summary>
@@ -75,6 +71,5 @@ public class ChannelProductPhoto : ITenantScoped, IRowVersionedEntity, IPhotoRow
     /// <summary>Gets or sets the optimistic concurrency token (PostgreSQL xmin).</summary>
     public uint RowVersion { get; set; }
 
-    /// <summary>Navigation property: the card the photo belongs to.</summary>
     public ChannelProduct ChannelProduct { get; set; } = default!;
 }

@@ -14,9 +14,6 @@ public sealed class TenantAlertRecipientProvider : ITenantAlertRecipientProvider
     private readonly ITenantRepository _tenants;
     private readonly ITenantMembershipRepository _memberships;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TenantAlertRecipientProvider"/> class.
-    /// </summary>
     /// <param name="tenants">Tenant repository.</param>
     /// <param name="memberships">Membership repository.</param>
     public TenantAlertRecipientProvider(

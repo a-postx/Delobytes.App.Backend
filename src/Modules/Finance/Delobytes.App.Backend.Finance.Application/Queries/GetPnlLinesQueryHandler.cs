@@ -8,7 +8,6 @@ using MediatR;
 
 namespace Delobytes.App.Backend.Finance.Application.Queries;
 
-/// <summary>Response of the P&amp;L line query.</summary>
 public sealed class PnlLinesResponse
 {
     public List<PnlLineView> Lines { get; set; } = new();
@@ -20,7 +19,6 @@ public sealed class PnlLinesResponse
     public int ExcludedByCurrency { get; set; }
 }
 
-/// <summary>Query of the P&amp;L lines.</summary>
 public sealed class GetPnlLinesQuery : IRequest<PnlLinesResponse>
 {
     public PnlQueryFilter Filter { get; set; } = new();

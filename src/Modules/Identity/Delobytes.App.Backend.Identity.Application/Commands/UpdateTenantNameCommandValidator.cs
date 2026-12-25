@@ -9,9 +9,6 @@ public class UpdateTenantNameCommandValidator : AbstractValidator<UpdateTenantNa
 {
     private const int NameMaxLength = 200;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="UpdateTenantNameCommandValidator"/> class.
-    /// </summary>
     public UpdateTenantNameCommandValidator()
     {
         RuleFor(x => x.TenantId)

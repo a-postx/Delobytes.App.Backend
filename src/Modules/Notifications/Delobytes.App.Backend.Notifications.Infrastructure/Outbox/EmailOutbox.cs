@@ -15,9 +15,6 @@ public sealed class EmailOutbox : IEmailOutbox
     private readonly NotificationsDbContext _context;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="EmailOutbox"/> class.
-    /// </summary>
     public EmailOutbox(NotificationsDbContext context, TimeProvider timeProvider)
     {
         _context = context;

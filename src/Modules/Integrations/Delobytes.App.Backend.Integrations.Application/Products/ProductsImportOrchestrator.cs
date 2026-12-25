@@ -32,9 +32,6 @@ public class ProductsImportOrchestrator
     private readonly TimeProvider _timeProvider;
     private readonly ConnectionAuthorizationFailureHandler _authorizationFailures;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductsImportOrchestrator"/> class.
-    /// </summary>
     /// <param name="jobRunRepository">Job run repository.</param>
     /// <param name="jobCheckpointRepository">Job checkpoint repository, holds the page cursor.</param>
     /// <param name="clientFactory">Resolves the API client of the run's channel.</param>

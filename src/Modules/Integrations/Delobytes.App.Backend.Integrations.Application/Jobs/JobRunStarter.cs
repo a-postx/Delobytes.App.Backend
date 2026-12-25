@@ -18,12 +18,6 @@ public sealed class JobRunStarter
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<JobRunStarter> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="JobRunStarter"/> class.
-    /// </summary>
-    /// <param name="jobRunRepository">Job run repository.</param>
-    /// <param name="timeProvider">Time provider.</param>
-    /// <param name="logger">Logger instance.</param>
     public JobRunStarter(
         IJobRunRepository jobRunRepository,
         TimeProvider timeProvider,

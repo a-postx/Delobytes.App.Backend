@@ -22,9 +22,6 @@ public sealed class OzonRateLimiter : IChannelRateLimiter
     private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _minimumRequestInterval;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OzonRateLimiter"/> class.
-    /// </summary>
     /// <param name="timeProvider">Clock abstraction for testability.</param>
     /// <param name="minimumRequestInterval">
     /// Minimum interval enforced between consecutive requests on the same API key, across every

@@ -17,13 +17,6 @@ public sealed class OrdersImportWatermarkWriter
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<OrdersImportWatermarkWriter> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrdersImportWatermarkWriter"/> class.
-    /// </summary>
-    /// <param name="syncCheckpointRepository">Sync checkpoint repository.</param>
-    /// <param name="connectionRepository">Connection repository.</param>
-    /// <param name="timeProvider">Time provider.</param>
-    /// <param name="logger">Logger instance.</param>
     public OrdersImportWatermarkWriter(
         ISyncCheckpointRepository syncCheckpointRepository,
         IConnectionRepository connectionRepository,

@@ -9,10 +9,8 @@ namespace Delobytes.App.Backend.Catalog.Application.Interfaces.Repositories;
 /// </summary>
 public sealed class ProductDeletionState
 {
-    /// <summary>Gets or sets the product identifier.</summary>
     public Guid ProductId { get; set; }
 
-    /// <summary>Gets or sets the current lifecycle status.</summary>
     public ProductStatus Status { get; set; }
 
     /// <summary>Gets or sets the moment deletion was requested; null when it was not.</summary>

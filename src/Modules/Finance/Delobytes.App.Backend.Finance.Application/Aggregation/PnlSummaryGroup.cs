@@ -48,9 +48,6 @@ public sealed class PnlSummaryGroup
     private int _quantitySold;
     private PnlLineCompleteness _worst = PnlLineCompleteness.Complete;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="PnlSummaryGroup"/> class.
-    /// </summary>
     /// <param name="groupId">Identifier of the grouping dimension, or null for a dimensionless or unlinked group.</param>
     /// <param name="periodStart">Start of the period bucket the group belongs to.</param>
     public PnlSummaryGroup(Guid? groupId, DateOnly periodStart)

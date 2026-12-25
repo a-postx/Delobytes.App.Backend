@@ -11,10 +11,6 @@ public class CorrelationScope : ICorrelationScope
 {
     private readonly CorrelationContext _correlationContext;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CorrelationScope"/> class.
-    /// </summary>
-    /// <param name="correlationContext">Correlation context.</param>
     public CorrelationScope(CorrelationContext correlationContext)
     {
         _correlationContext = correlationContext;

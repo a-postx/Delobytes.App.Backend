@@ -19,9 +19,6 @@ internal sealed class GoogleOAuthProvider : IOAuthProvider
     private readonly string _clientId;
     private readonly string _clientSecret;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GoogleOAuthProvider"/> class.
-    /// </summary>
     public GoogleOAuthProvider(HttpClient httpClient, string clientId, string clientSecret)
     {
         _httpClient = httpClient;

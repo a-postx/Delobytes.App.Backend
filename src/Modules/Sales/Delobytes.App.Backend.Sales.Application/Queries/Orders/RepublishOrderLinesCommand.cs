@@ -51,12 +51,8 @@ public class RepublishOrderLinesCommandHandler : IRequestHandler<RepublishOrderL
     private readonly ITenantTimeService _tenantTimeService;
     private readonly IOptions<SalesImportOptions> _options;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="RepublishOrderLinesCommandHandler"/> class.
-    /// </summary>
     /// <param name="repository">Paged order line source.</param>
     /// <param name="eventPublisher">Event publisher.</param>
-    /// <param name="tenantContext">Tenant context.</param>
     /// <param name="tenantTimeService">Tenant time service, used to place the date bounds.</param>
     /// <param name="options">Import tuning.</param>
     public RepublishOrderLinesCommandHandler(

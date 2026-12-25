@@ -6,14 +6,8 @@ namespace Delobytes.App.Backend.Integrations.Application.DTOs;
 /// <typeparam name="T">The type of data contained in the response.</typeparam>
 public class ApiResponse<T>
 {
-    /// <summary>
-    /// Gets or sets a value indicating whether the API call was successful.
-    /// </summary>
     public bool IsSuccess { get; set; }
 
-    /// <summary>
-    /// Gets or sets the response data.
-    /// </summary>
     public T? Data { get; set; }
 
     /// <summary>
@@ -21,9 +15,6 @@ public class ApiResponse<T>
     /// </summary>
     public string? ErrorMessage { get; set; }
 
-    /// <summary>
-    /// Gets or sets the HTTP status code.
-    /// </summary>
     public int? StatusCode { get; set; }
 
     /// <summary>

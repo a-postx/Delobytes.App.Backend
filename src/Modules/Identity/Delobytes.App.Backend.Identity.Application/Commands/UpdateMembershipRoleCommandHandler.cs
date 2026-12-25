@@ -11,19 +11,10 @@ namespace Delobytes.App.Backend.Identity.Application.Commands;
 /// </summary>
 public class UpdateMembershipRoleCommand : IRequest<UpdateMembershipRoleResponse>, IRequireRole
 {
-    /// <summary>
-    /// Gets or sets the tenant identifier.
-    /// </summary>
     public Guid TenantId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the user identifier whose role is being updated.
-    /// </summary>
     public Guid TargetUserId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the new role.
-    /// </summary>
     public Role NewRole { get; set; }
 
     /// <summary>
@@ -40,32 +31,17 @@ public class UpdateMembershipRoleCommand : IRequest<UpdateMembershipRoleResponse
 /// </summary>
 public class UpdateMembershipRoleResponse
 {
-    /// <summary>
-    /// Gets or sets the membership identifier.
-    /// </summary>
     public Guid MembershipId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the user identifier.
-    /// </summary>
     public Guid UserId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the new role.
-    /// </summary>
     public string Role { get; set; } = default!;
 }
 
-/// <summary>
-/// Handler for UpdateMembershipRoleCommand.
-/// </summary>
 public class UpdateMembershipRoleCommandHandler : IRequestHandler<UpdateMembershipRoleCommand, UpdateMembershipRoleResponse>
 {
     private readonly ITenantMembershipRepository _membershipRepository;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="UpdateMembershipRoleCommandHandler"/> class.
-    /// </summary>
     public UpdateMembershipRoleCommandHandler(ITenantMembershipRepository membershipRepository)
     {
         _membershipRepository = membershipRepository;

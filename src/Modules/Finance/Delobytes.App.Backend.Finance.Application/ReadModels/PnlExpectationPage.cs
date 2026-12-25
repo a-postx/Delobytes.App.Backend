@@ -27,7 +27,6 @@ public sealed class PnlExpectationFilter
 /// </summary>
 public sealed class PnlExpectationPage
 {
-    /// <summary>Gets or sets the rows of the page.</summary>
     public IReadOnlyList<PnlLineExpectation> Rows { get; set; } = Array.Empty<PnlLineExpectation>();
 
     /// <summary>Gets or sets the cursor of the next page, or null when the page is the last one.</summary>

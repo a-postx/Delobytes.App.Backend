@@ -10,9 +10,6 @@ namespace Delobytes.App.Backend.Sales.Infrastructure.Persistence;
 /// </summary>
 public class SalesDbContext : TenantScopedDbContext
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="SalesDbContext"/> class.
-    /// </summary>
     /// <param name="options">DbContext options.</param>
     /// <param name="tenantContext">Tenant context for query filtering.</param>
     public SalesDbContext(DbContextOptions<SalesDbContext> options, ITenantContext tenantContext)

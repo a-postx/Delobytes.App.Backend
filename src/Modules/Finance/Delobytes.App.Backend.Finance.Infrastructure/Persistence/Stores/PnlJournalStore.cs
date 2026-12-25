@@ -15,9 +15,6 @@ public class PnlJournalStore : IPnlJournalStore
 {
     private readonly FinanceDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="PnlJournalStore"/> class.
-    /// </summary>
     /// <param name="context">Finance database context.</param>
     public PnlJournalStore(FinanceDbContext context)
     {

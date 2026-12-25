@@ -14,9 +14,6 @@ public class WildberriesMethodThrottleRepository : IWildberriesMethodThrottleRep
 {
     private readonly IntegrationsDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="WildberriesMethodThrottleRepository"/> class.
-    /// </summary>
     public WildberriesMethodThrottleRepository(IntegrationsDbContext context)
     {
         _context = context;

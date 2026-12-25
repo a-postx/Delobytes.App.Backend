@@ -31,9 +31,6 @@ public class ChannelProductRef : ITenantScoped
     /// </summary>
     public Guid ProductId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the channel identifier.
-    /// </summary>
     public Guid ChannelId { get; set; }
 
     /// <summary>

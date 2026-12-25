@@ -11,9 +11,6 @@ public class ChannelProductLinkedConsumer : IConsumer<ChannelProductLinkedEvent>
 {
     private readonly ChannelProductLinker _linker;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ChannelProductLinkedConsumer"/> class.
-    /// </summary>
     /// <param name="linker">Business logic consumer.</param>
     public ChannelProductLinkedConsumer(ChannelProductLinker linker)
     {

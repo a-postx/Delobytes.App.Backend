@@ -10,9 +10,6 @@ namespace Delobytes.App.Backend.Identity.Application.Queries;
 /// </summary>
 public class GetTenantMembersQuery : IRequest<GetTenantMembersResponse>
 {
-    /// <summary>
-    /// Gets or sets the tenant identifier.
-    /// </summary>
     public Guid TenantId { get; set; }
 
     /// <summary>
@@ -42,24 +39,12 @@ public class GetTenantMembersResponse
 /// </summary>
 public class TenantMemberInfo
 {
-    /// <summary>
-    /// Gets or sets the user identifier.
-    /// </summary>
     public Guid UserId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the membership identifier.
-    /// </summary>
     public Guid MembershipId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the user email address.
-    /// </summary>
     public string Email { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the user display name.
-    /// </summary>
     public string? DisplayName { get; set; }
 
     /// <summary>
@@ -78,9 +63,6 @@ public class TenantMemberInfo
 /// </summary>
 public class PendingInvitationInfo
 {
-    /// <summary>
-    /// Gets or sets the invitation identifier.
-    /// </summary>
     public Guid InvitationId { get; set; }
 
     /// <summary>
@@ -93,38 +75,20 @@ public class PendingInvitationInfo
     /// </summary>
     public string Role { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the invitation token.
-    /// </summary>
     public string Token { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the date when the invitation was created.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the identifier of the user who created the invitation.
-    /// </summary>
     public Guid? CreatedByUserId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the date when the invitation expires.
-    /// </summary>
     public DateTimeOffset ExpiresAt { get; set; }
 }
 
-/// <summary>
-/// Handler for GetTenantMembersQuery.
-/// </summary>
 public class GetTenantMembersQueryHandler : IRequestHandler<GetTenantMembersQuery, GetTenantMembersResponse>
 {
     private readonly ITenantMembershipRepository _membershipRepository;
     private readonly IInvitationRepository _invitationRepository;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GetTenantMembersQueryHandler"/> class.
-    /// </summary>
     public GetTenantMembersQueryHandler(
         ITenantMembershipRepository membershipRepository,
         IInvitationRepository invitationRepository)

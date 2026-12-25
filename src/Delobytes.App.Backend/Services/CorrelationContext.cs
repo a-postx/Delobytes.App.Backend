@@ -13,10 +13,6 @@ public class CorrelationContext : ICorrelationContext
     private readonly IHttpContextAccessor _httpContextAccessor;
     private Guid? _messageCorrelationId;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CorrelationContext"/> class.
-    /// </summary>
-    /// <param name="httpContextAccessor">HTTP context accessor.</param>
     public CorrelationContext(IHttpContextAccessor httpContextAccessor)
     {
         _httpContextAccessor = httpContextAccessor;
@@ -36,7 +32,6 @@ public class CorrelationContext : ICorrelationContext
     /// <summary>
     /// Sets the correlation identifier for the current message-processing scope.
     /// </summary>
-    /// <param name="correlationId">Correlation identifier.</param>
     public void SetCorrelationId(Guid? correlationId)
     {
         _messageCorrelationId = correlationId;

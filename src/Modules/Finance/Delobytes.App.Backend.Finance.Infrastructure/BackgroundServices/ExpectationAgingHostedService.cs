@@ -21,9 +21,6 @@ public class ExpectationAgingHostedService : BackgroundService
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ExpectationAgingHostedService> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ExpectationAgingHostedService"/> class.
-    /// </summary>
     /// <param name="scopeFactory">Scope factory used to create one tenant scope per pass.</param>
     /// <param name="timeProvider">Clock source.</param>
     /// <param name="logger">Logger instance.</param>

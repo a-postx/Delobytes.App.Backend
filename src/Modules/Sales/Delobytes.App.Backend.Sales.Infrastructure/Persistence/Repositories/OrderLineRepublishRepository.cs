@@ -17,9 +17,6 @@ public class OrderLineRepublishRepository : IOrderLineRepublishRepository
 {
     private readonly SalesDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrderLineRepublishRepository"/> class.
-    /// </summary>
     /// <param name="context">Sales database context.</param>
     public OrderLineRepublishRepository(SalesDbContext context)
     {

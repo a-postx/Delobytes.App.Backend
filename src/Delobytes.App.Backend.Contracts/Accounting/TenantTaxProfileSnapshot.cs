@@ -5,9 +5,6 @@ namespace Delobytes.App.Backend.Contracts.Accounting;
 /// </summary>
 public sealed class TenantTaxProfileSnapshot
 {
-    /// <summary>
-    /// Gets or sets налоговый режим.
-    /// </summary>
     public TaxRegime Regime { get; init; }
 
     /// <summary>
@@ -15,9 +12,6 @@ public sealed class TenantTaxProfileSnapshot
     /// </summary>
     public decimal RatePercent { get; init; }
 
-    /// <summary>
-    /// Gets or sets режим НДС.
-    /// </summary>
     public VatType Vat { get; init; }
 
     /// <summary>

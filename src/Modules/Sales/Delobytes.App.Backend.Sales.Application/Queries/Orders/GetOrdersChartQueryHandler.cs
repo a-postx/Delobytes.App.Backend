@@ -120,12 +120,8 @@ public class GetOrdersChartQueryHandler : IRequestHandler<GetOrdersChartQuery, G
     private readonly ITenantSettingsProvider _settingsProvider;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GetOrdersChartQueryHandler"/> class.
-    /// </summary>
     /// <param name="repository">Order stats repository.</param>
     /// <param name="settingsProvider">Tenant accounting settings provider.</param>
-    /// <param name="tenantContext">Current tenant context.</param>
     /// <param name="timeProvider">Clock used to resolve "today" in the tenant's time zone.</param>
     public GetOrdersChartQueryHandler(
         IOrderStatsRepository repository,

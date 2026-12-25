@@ -41,9 +41,6 @@ public class GetProductChannelLinksQueryHandler
     private readonly IProductRepository _repository;
     private readonly IProductPhotoService _photoService;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GetProductChannelLinksQueryHandler"/> class.
-    /// </summary>
     /// <param name="repository">Product repository.</param>
     /// <param name="photoService">Public URL resolver of stored photos.</param>
     public GetProductChannelLinksQueryHandler(

@@ -18,9 +18,6 @@ public class ProductOrdersChecker
     private readonly ILogger<ProductOrdersChecker> _logger;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductOrdersChecker"/> class.
-    /// </summary>
     /// <param name="store">Read-side port that counts orders per channel product.</param>
     /// <param name="eventPublisher">Event publisher.</param>
     /// <param name="logger">Logger instance.</param>

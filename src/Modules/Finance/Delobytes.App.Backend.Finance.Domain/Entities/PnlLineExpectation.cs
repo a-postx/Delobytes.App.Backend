@@ -23,9 +23,6 @@ namespace Delobytes.App.Backend.Finance.Domain.Entities;
 /// </remarks>
 public class PnlLineExpectation : ITenantScoped, IRowVersionedEntity
 {
-    /// <summary>
-    /// Gets or sets the expectation unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -50,9 +47,6 @@ public class PnlLineExpectation : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public DateTimeOffset ExpectedBy { get; set; }
 
-    /// <summary>
-    /// Gets or sets the lifecycle state.
-    /// </summary>
     public PnlExpectationState State { get; set; } = PnlExpectationState.Expected;
 
     /// <summary>
@@ -82,14 +76,8 @@ public class PnlLineExpectation : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public string? ClosureReason { get; set; }
 
-    /// <summary>
-    /// Gets or sets the creation timestamp.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the last modification timestamp.
-    /// </summary>
     public DateTimeOffset? UpdatedAt { get; set; }
 
     /// <summary>

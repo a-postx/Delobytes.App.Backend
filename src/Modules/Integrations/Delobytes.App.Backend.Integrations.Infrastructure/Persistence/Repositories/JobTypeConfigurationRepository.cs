@@ -12,9 +12,6 @@ public class JobTypeConfigurationRepository : IJobTypeConfigurationRepository
 {
     private readonly IntegrationsDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="JobTypeConfigurationRepository"/> class.
-    /// </summary>
     public JobTypeConfigurationRepository(IntegrationsDbContext context)
     {
         _context = context;

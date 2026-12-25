@@ -19,9 +19,6 @@ public sealed class OrdersBatchAggregator
     private readonly OrdersImportWatermarkWriter _watermarkWriter;
     private readonly ILogger<OrdersBatchAggregator> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrdersBatchAggregator"/> class.
-    /// </summary>
     /// <param name="jobCheckpointRepository">Checkpoint repository, holds the fetch outcome.</param>
     /// <param name="completion">Shared batch-completion rules.</param>
     /// <param name="watermarkWriter">Writer that persists the synced position of a successful run.</param>

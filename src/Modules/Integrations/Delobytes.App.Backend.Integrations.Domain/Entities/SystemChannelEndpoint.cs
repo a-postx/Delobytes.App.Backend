@@ -7,9 +7,6 @@ namespace Delobytes.App.Backend.Integrations.Domain.Entities;
 /// </summary>
 public class SystemChannelEndpoint
 {
-    /// <summary>
-    /// Gets or sets the unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -32,18 +29,9 @@ public class SystemChannelEndpoint
     /// </summary>
     public string? Description { get; set; }
 
-    /// <summary>
-    /// Gets or sets a value indicating whether the endpoint is active.
-    /// </summary>
     public bool IsActive { get; set; }
 
-    /// <summary>
-    /// Gets or sets the date and time when the endpoint was created.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>
-    /// Navigation property: the parent system channel template.
-    /// </summary>
     public SystemChannelTemplate SystemChannelTemplate { get; set; } = default!;
 }

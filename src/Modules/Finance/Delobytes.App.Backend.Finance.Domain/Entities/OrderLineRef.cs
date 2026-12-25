@@ -15,9 +15,6 @@ public class OrderLineRef : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public Guid OrderLineId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the owning order identifier.
-    /// </summary>
     public Guid OrderId { get; set; }
 
     /// <summary>
@@ -48,9 +45,6 @@ public class OrderLineRef : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public Guid? ChannelProductId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the line quantity.
-    /// </summary>
     public int Quantity { get; set; }
 
     /// <summary>

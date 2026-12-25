@@ -14,9 +14,6 @@ public class ValidationBehaviour<TRequest, TResponse> : IPipelineBehavior<TReque
 {
     private readonly IEnumerable<IValidator<TRequest>> _validators;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ValidationBehaviour{TRequest, TResponse}"/> class.
-    /// </summary>
     /// <param name="validators">Validators registered for this request type.</param>
     public ValidationBehaviour(IEnumerable<IValidator<TRequest>> validators)
     {

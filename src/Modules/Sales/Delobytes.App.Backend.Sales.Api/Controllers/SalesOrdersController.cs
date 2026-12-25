@@ -18,9 +18,6 @@ public class SalesOrdersController : ControllerBase
 {
     private readonly IMediator _mediator;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="SalesOrdersController"/> class.
-    /// </summary>
     /// <param name="mediator">Mediator.</param>
     public SalesOrdersController(IMediator mediator)
     {

@@ -30,9 +30,6 @@ public class NumberingSchemeProvider : INumberingSchemeProvider
     private readonly ITenantContext _tenantContext;
     private readonly IValidator<NumberingScheme> _validator;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="NumberingSchemeProvider"/> class.
-    /// </summary>
     /// <param name="context">Catalog database context.</param>
     /// <param name="tenantContext">Current tenant context, used to describe a misconfigured default.</param>
     /// <param name="validator">Validator enforcing the scheme invariants.</param>

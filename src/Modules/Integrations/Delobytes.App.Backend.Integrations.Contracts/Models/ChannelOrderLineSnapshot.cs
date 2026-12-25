@@ -59,9 +59,6 @@ public record ChannelOrderLineSnapshot
     /// </summary>
     public decimal? UnitPriceBeforeDiscount { get; init; }
 
-    /// <summary>
-    /// Gets the line currency.
-    /// </summary>
     public string Currency { get; init; } = default!;
 
     /// <summary>

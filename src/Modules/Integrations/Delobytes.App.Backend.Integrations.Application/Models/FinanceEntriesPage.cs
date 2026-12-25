@@ -7,7 +7,6 @@ namespace Delobytes.App.Backend.Integrations.Application.Models;
 /// </summary>
 public sealed class FinanceEntriesPage
 {
-    /// <summary>Gets or sets the entries of the page.</summary>
     public IReadOnlyList<ChannelFinanceEntrySnapshot> Entries { get; set; } = Array.Empty<ChannelFinanceEntrySnapshot>();
 
     /// <summary>Gets or sets the cursor of the next page, or null when the document ended.</summary>

@@ -9,9 +9,6 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
 {
     private const int TenantNameMaxLength = 200;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CreateTenantCommandValidator"/> class.
-    /// </summary>
     public CreateTenantCommandValidator()
     {
         RuleFor(x => x.UserId)

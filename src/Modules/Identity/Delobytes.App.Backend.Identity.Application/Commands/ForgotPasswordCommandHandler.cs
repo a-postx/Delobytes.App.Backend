@@ -20,9 +20,6 @@ public class ForgotPasswordCommand : IRequest<Unit>
     public string Email { get; set; } = default!;
 }
 
-/// <summary>
-/// Handler for ForgotPasswordCommand.
-/// </summary>
 public class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswordCommand, Unit>
 {
     private const string LocalProvider = "Local";
@@ -35,9 +32,6 @@ public class ForgotPasswordCommandHandler : IRequestHandler<ForgotPasswordComman
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ForgotPasswordCommandHandler> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ForgotPasswordCommandHandler"/> class.
-    /// </summary>
     public ForgotPasswordCommandHandler(
         IUserRepository userRepository,
         IUserTokenRepository tokenRepository,

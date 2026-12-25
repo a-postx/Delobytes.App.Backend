@@ -12,9 +12,6 @@ public class TenantContext : ITenantContext
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly MessageTenantContext _messageTenantContext;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TenantContext"/> class.
-    /// </summary>
     /// <param name="httpTenantContext">HTTP-based tenant context.</param>
     /// <param name="messageTenantContext">Message-based tenant context.</param>
     public TenantContext(IHttpContextAccessor httpTenantContext, MessageTenantContext messageTenantContext)

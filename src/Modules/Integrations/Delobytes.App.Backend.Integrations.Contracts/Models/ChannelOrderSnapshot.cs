@@ -44,19 +44,10 @@ public record ChannelOrderSnapshot
     /// </summary>
     public string? CancelReason { get; init; }
 
-    /// <summary>
-    /// Gets the order currency.
-    /// </summary>
     public string Currency { get; init; } = default!;
 
-    /// <summary>
-    /// Gets the delivery city.
-    /// </summary>
     public string? DeliveryCity { get; init; }
 
-    /// <summary>
-    /// Gets the delivery region.
-    /// </summary>
     public string? DeliveryRegion { get; init; }
 
     /// <summary>
@@ -86,9 +77,6 @@ public record ChannelOrderSnapshot
     /// </summary>
     public decimal? ChannelReportedDeliveryFee { get; init; }
 
-    /// <summary>
-    /// Gets the order lines.
-    /// </summary>
     public List<ChannelOrderLineSnapshot> Lines { get; init; } = new();
 
     /// <summary>

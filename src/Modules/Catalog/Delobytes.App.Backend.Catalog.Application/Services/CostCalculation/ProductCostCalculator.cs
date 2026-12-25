@@ -17,9 +17,6 @@ public class ProductCostCalculator : ICostCalculator
     private readonly IWorkRateVersionRepository _workRateVersionRepository;
     private readonly IProductDirectCostRepository _directCostRepository;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductCostCalculator"/> class.
-    /// </summary>
     /// <param name="bomLineRepository">Source of the product composition version.</param>
     /// <param name="componentPriceRepository">Source of component prices.</param>
     /// <param name="productWorkRateRepository">Source of the product assembly output rate.</param>

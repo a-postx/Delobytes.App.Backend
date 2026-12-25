@@ -10,9 +10,6 @@ namespace Delobytes.App.Backend.Persistence.Converters;
 /// </summary>
 public sealed class DateTimeOffsetToUtcConverter : ValueConverter<DateTimeOffset, DateTimeOffset>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="DateTimeOffsetToUtcConverter"/> class.
-    /// </summary>
     public DateTimeOffsetToUtcConverter()
         : base(v => v.ToUniversalTime(), v => v)
     {
@@ -25,9 +22,6 @@ public sealed class DateTimeOffsetToUtcConverter : ValueConverter<DateTimeOffset
 /// </summary>
 public sealed class NullableDateTimeOffsetToUtcConverter : ValueConverter<DateTimeOffset?, DateTimeOffset?>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="NullableDateTimeOffsetToUtcConverter"/> class.
-    /// </summary>
     public NullableDateTimeOffsetToUtcConverter()
         : base(v => v.HasValue ? v.Value.ToUniversalTime() : v, v => v)
     {

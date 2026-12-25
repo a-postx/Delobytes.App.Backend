@@ -7,9 +7,6 @@ namespace Delobytes.App.Backend.Identity.Domain.Entities;
 /// </summary>
 public class User
 {
-    /// <summary>
-    /// Gets or sets the user unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -22,9 +19,6 @@ public class User
     /// </summary>
     public string IdentityProvider { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the user email address.
-    /// </summary>
     public string Email { get; set; } = default!;
 
     /// <summary>
@@ -32,9 +26,6 @@ public class User
     /// </summary>
     public string NormalizedEmail { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the user display name.
-    /// </summary>
     public string? DisplayName { get; set; }
 
     /// <summary>
@@ -42,9 +33,6 @@ public class User
     /// </summary>
     public string? PasswordHash { get; set; }
 
-    /// <summary>
-    /// Gets or sets the date and time when the user was created.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>
@@ -104,7 +92,6 @@ public class User
     /// Marks the address as confirmed. The first confirmation instant is kept, so a later
     /// password reset does not overwrite when the mailbox was actually proven.
     /// </summary>
-    /// <param name="now">Current instant.</param>
     public void ConfirmEmail(DateTimeOffset now)
     {
         EmailConfirmed = true;
@@ -137,8 +124,6 @@ public class User
     /// Replaces the password hash and revokes every session issued before the change.
     /// The two assignments are kept together so a new caller cannot set one without the other.
     /// </summary>
-    /// <param name="passwordHash">New password hash.</param>
-    /// <param name="now">Current instant.</param>
     public void SetPassword(string passwordHash, DateTimeOffset now)
     {
         PasswordHash = passwordHash;

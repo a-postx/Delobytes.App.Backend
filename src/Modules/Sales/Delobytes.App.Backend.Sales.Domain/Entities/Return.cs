@@ -9,9 +9,6 @@ namespace Delobytes.App.Backend.Sales.Domain.Entities;
 /// </summary>
 public class Return : ITenantScoped
 {
-    /// <summary>
-    /// Gets or sets the return unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -54,14 +51,8 @@ public class Return : ITenantScoped
     /// </summary>
     public string? Currency { get; set; }
 
-    /// <summary>
-    /// Gets or sets where <see cref="RefundAmount"/> came from.
-    /// </summary>
     public ValueSource RefundSource { get; set; } = ValueSource.Unknown;
 
-    /// <summary>
-    /// Gets or sets the creation timestamp.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>

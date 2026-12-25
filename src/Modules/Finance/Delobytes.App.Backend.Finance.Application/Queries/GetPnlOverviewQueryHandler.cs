@@ -136,7 +136,6 @@ public sealed class PnlOverviewAttentionView
     public decimal? Amount { get; set; }
 }
 
-/// <summary>Response of the overview query.</summary>
 public sealed class PnlOverviewResponse
 {
     public DateOnly From { get; set; }

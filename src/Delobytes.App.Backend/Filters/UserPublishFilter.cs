@@ -15,10 +15,6 @@ public class UserPublishFilter<T> : IFilter<PublishContext<T>> where T : class
 {
     private readonly IUserContext _userContext;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="UserPublishFilter{T}"/> class.
-    /// </summary>
-    /// <param name="userContext">User context.</param>
     public UserPublishFilter(IUserContext userContext)
     {
         _userContext = userContext;

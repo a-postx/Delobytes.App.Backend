@@ -17,9 +17,6 @@ public class OrdersImportFinisher
     private readonly IEventPublisher _eventPublisher;
     private readonly ILogger<OrdersImportFinisher> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrdersImportFinisher"/> class.
-    /// </summary>
     /// <param name="aggregator">Batch aggregator that decides when the run is finalisable.</param>
     /// <param name="eventPublisher">Event publisher.</param>
     /// <param name="logger">Logger instance.</param>

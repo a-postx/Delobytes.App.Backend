@@ -31,9 +31,6 @@ public sealed class ConnectionAuthorizationFailureHandler
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<ConnectionAuthorizationFailureHandler> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ConnectionAuthorizationFailureHandler"/> class.
-    /// </summary>
     /// <param name="connections">Connection repository.</param>
     /// <param name="alerts">Operational alert notifier.</param>
     /// <param name="timeProvider">Clock source.</param>

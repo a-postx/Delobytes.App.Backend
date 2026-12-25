@@ -32,9 +32,6 @@ public class RawApiResponseCaptureHandler : DelegatingHandler
     private readonly TimeProvider _timeProvider;
     private readonly int _maxPayloadBytes;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="RawApiResponseCaptureHandler"/> class.
-    /// </summary>
     public RawApiResponseCaptureHandler(
         IJobRunExecutionContext jobRunExecutionContext,
         IRawApiResponseRepository rawApiResponseRepository,

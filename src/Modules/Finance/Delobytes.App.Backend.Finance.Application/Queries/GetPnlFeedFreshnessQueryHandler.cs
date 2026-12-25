@@ -7,7 +7,6 @@ namespace Delobytes.App.Backend.Finance.Application.Queries;
 /// <summary>Freshness of one channel feed.</summary>
 public sealed class PnlFeedChannelFreshnessView
 {
-    /// <summary>Gets or sets the channel identifier.</summary>
     public Guid ChannelId { get; set; }
 
     /// <summary>Gets or sets the run that delivered the last batch.</summary>
@@ -33,7 +32,6 @@ public sealed class PnlFeedChannelFreshnessView
     public int LastBatchFailed { get; set; }
 }
 
-/// <summary>Response of the feed freshness query.</summary>
 public sealed class PnlFeedFreshnessResponse
 {
     /// <summary>
@@ -63,9 +61,6 @@ public sealed class GetPnlFeedFreshnessQueryHandler : IRequestHandler<GetPnlFeed
     private readonly IPnlFeedStateStore _store;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GetPnlFeedFreshnessQueryHandler"/> class.
-    /// </summary>
     /// <param name="store">Feed checkpoint store.</param>
     /// <param name="timeProvider">Clock source, used for the answer instant.</param>
     public GetPnlFeedFreshnessQueryHandler(IPnlFeedStateStore store, TimeProvider timeProvider)

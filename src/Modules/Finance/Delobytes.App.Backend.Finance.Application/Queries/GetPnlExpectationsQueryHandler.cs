@@ -39,7 +39,6 @@ public sealed class PnlExpectationQueueRowView
     public string AgingBucket { get; set; } = default!;
 }
 
-/// <summary>Response of the expectation queue.</summary>
 public sealed class PnlExpectationQueueResponse
 {
     public List<PnlExpectationQueueRowView> Rows { get; set; } = new();

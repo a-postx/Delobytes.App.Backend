@@ -14,9 +14,6 @@ public class NumberingSequenceStore : INumberingSequenceStore
 {
     private readonly CatalogDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="NumberingSequenceStore"/> class.
-    /// </summary>
     /// <param name="context">Catalog database context.</param>
     public NumberingSequenceStore(CatalogDbContext context)
     {

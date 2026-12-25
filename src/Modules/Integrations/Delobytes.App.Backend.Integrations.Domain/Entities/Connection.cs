@@ -8,9 +8,6 @@ namespace Delobytes.App.Backend.Integrations.Domain.Entities;
 /// </summary>
 public class Connection : ITenantScoped
 {
-    /// <summary>
-    /// Gets or sets the unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
     /// <summary>
@@ -18,19 +15,10 @@ public class Connection : ITenantScoped
     /// </summary>
     public Guid ChannelId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the system channel template identifier.
-    /// </summary>
     public Guid SystemChannelTemplateId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the user-friendly connection name.
-    /// </summary>
     public string Name { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the API key.
-    /// </summary>
     public string ApiKey { get; set; } = default!;
 
     /// <summary>
@@ -61,14 +49,8 @@ public class Connection : ITenantScoped
         set => Status = value ? ConnectionStatus.Active : ConnectionStatus.Inactive;
     }
 
-    /// <summary>
-    /// Gets or sets the date and time when the connection was created.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the date and time when the connection was last updated.
-    /// </summary>
     public DateTimeOffset? UpdatedAt { get; set; }
 
     /// <summary>
@@ -76,9 +58,6 @@ public class Connection : ITenantScoped
     /// </summary>
     public string? CustomerName { get; set; }
 
-    /// <summary>
-    /// Gets or sets the legal entity name.
-    /// </summary>
     public string? CustomerLegalName { get; set; }
 
     /// <summary>
@@ -102,8 +81,5 @@ public class Connection : ITenantScoped
     /// </summary>
     public DateTimeOffset? LastSyncAt { get; set; }
 
-    /// <summary>
-    /// Navigation property: the system channel template.
-    /// </summary>
     public SystemChannelTemplate SystemChannelTemplate { get; set; } = default!;
 }

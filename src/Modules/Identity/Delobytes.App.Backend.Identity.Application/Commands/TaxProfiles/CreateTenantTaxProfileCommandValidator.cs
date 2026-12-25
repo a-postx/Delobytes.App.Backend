@@ -2,14 +2,8 @@ using FluentValidation;
 
 namespace Delobytes.App.Backend.Identity.Application.Commands.TaxProfiles;
 
-/// <summary>
-/// Validator for CreateTenantTaxProfileCommand.
-/// </summary>
 public class CreateTenantTaxProfileCommandValidator : AbstractValidator<CreateTenantTaxProfileCommand>
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CreateTenantTaxProfileCommandValidator"/> class.
-    /// </summary>
     public CreateTenantTaxProfileCommandValidator()
     {
         RuleFor(x => x.TenantId)

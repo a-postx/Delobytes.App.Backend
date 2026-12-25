@@ -8,19 +8,10 @@ namespace Delobytes.App.Backend.Catalog.Domain.Entities;
 /// </summary>
 public class ChannelProduct : ITenantScoped
 {
-    /// <summary>
-    /// Gets or sets the channel product unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
-    /// <summary>
-    /// Gets or sets the product identifier.
-    /// </summary>
     public Guid ProductId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the channel identifier.
-    /// </summary>
     public Guid ChannelId { get; set; }
 
     /// <summary>
@@ -85,14 +76,8 @@ public class ChannelProduct : ITenantScoped
     /// </summary>
     public string? ExternalStatus { get; set; }
 
-    /// <summary>
-    /// Gets or sets the date and time when the product was last synced with the channel.
-    /// </summary>
     public DateTimeOffset? LastSyncedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the date and time when the channel product was created.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>
@@ -108,19 +93,10 @@ public class ChannelProduct : ITenantScoped
     /// </summary>
     public ICollection<ChannelProductPhoto> Photos { get; set; } = new List<ChannelProductPhoto>();
 
-    /// <summary>
-    /// Gets or sets the date and time when the channel product was last updated.
-    /// </summary>
     public DateTimeOffset? UpdatedAt { get; set; }
 
-    /// <summary>
-    /// Navigation property: the product.
-    /// </summary>
     public Product Product { get; set; } = default!;
 
-    /// <summary>
-    /// Navigation property: the channel.
-    /// </summary>
     public Channel Channel { get; set; } = default!;
 
     /// <summary>

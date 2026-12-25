@@ -12,9 +12,6 @@ public class OrderStatsRepository : IOrderStatsRepository
 {
     private readonly SalesDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OrderStatsRepository"/> class.
-    /// </summary>
     /// <param name="context">Sales database context.</param>
     public OrderStatsRepository(SalesDbContext context)
     {

@@ -9,19 +9,10 @@ using Microsoft.Extensions.Options;
 
 namespace Delobytes.App.Backend.Identity.Application.Commands;
 
-/// <summary>
-/// Command to create a new tenant for a user.
-/// </summary>
 public class CreateTenantCommand : IRequest<CreateTenantResponse>
 {
-    /// <summary>
-    /// Gets or sets the user identifier.
-    /// </summary>
     public Guid UserId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the tenant name.
-    /// </summary>
     public string TenantName { get; set; } = default!;
 
     /// <summary>
@@ -32,14 +23,8 @@ public class CreateTenantCommand : IRequest<CreateTenantResponse>
     public Guid? CurrentTenantId { get; set; }
 }
 
-/// <summary>
-/// Response from CreateTenant command.
-/// </summary>
 public class CreateTenantResponse
 {
-    /// <summary>
-    /// Gets or sets the created tenant identifier.
-    /// </summary>
     public Guid TenantId { get; set; }
 
     /// <summary>
@@ -48,9 +33,6 @@ public class CreateTenantResponse
     public string AccessToken { get; set; } = default!;
 }
 
-/// <summary>
-/// Handler for CreateTenantCommand.
-/// </summary>
 public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, CreateTenantResponse>
 {
     private readonly IUserRepository _userRepository;
@@ -60,9 +42,6 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
     private readonly MultitenancyOptions _options;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CreateTenantCommandHandler"/> class.
-    /// </summary>
     public CreateTenantCommandHandler(
         IUserRepository userRepository,
         ITenantRepository tenantRepository,

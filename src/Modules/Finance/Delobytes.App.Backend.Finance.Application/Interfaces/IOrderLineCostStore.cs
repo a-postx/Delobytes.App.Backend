@@ -10,8 +10,6 @@ public interface IOrderLineCostStore
     /// <summary>
     /// Loads the costs of <paramref name="orderLineIds"/>.
     /// </summary>
-    /// <param name="orderLineIds">Order line identifiers.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The costs found.</returns>
     public Task<IReadOnlyList<OrderLineCost>> LoadAsync(
         IReadOnlyCollection<Guid> orderLineIds,

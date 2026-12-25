@@ -21,13 +21,6 @@ public class AuthorizationBehaviour<TRequest, TResponse> : IPipelineBehavior<TRe
     private readonly ITenantContext _tenantContext;
     private readonly ILogger<AuthorizationBehaviour<TRequest, TResponse>> _logger;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="AuthorizationBehaviour{TRequest, TResponse}"/> class.
-    /// </summary>
-    /// <param name="httpContextAccessor">HTTP context accessor.</param>
-    /// <param name="userContext">Current user context.</param>
-    /// <param name="tenantContext">Current tenant context.</param>
-    /// <param name="logger">Logger instance.</param>
     public AuthorizationBehaviour(
         IHttpContextAccessor httpContextAccessor,
         IUserContext userContext,

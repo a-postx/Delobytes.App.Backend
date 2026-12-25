@@ -14,9 +14,6 @@ public class TenantConsumeFilter<T> : IFilter<ConsumeContext<T>> where T : class
 {
     private readonly MessageTenantContext _messageTenantContext;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TenantConsumeFilter{T}"/> class.
-    /// </summary>
     /// <param name="messageTenantContext">Message-based tenant context.</param>
     public TenantConsumeFilter(MessageTenantContext messageTenantContext)
     {

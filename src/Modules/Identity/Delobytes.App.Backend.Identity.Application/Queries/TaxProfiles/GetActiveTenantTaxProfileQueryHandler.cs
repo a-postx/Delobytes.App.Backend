@@ -11,9 +11,6 @@ namespace Delobytes.App.Backend.Identity.Application.Queries.TaxProfiles;
 /// </summary>
 public class GetActiveTenantTaxProfileQuery : IRequest<GetActiveTenantTaxProfileResponse>
 {
-    /// <summary>
-    /// Gets or sets идентификатор тенанта.
-    /// </summary>
     public Guid TenantId { get; set; }
 
     /// <summary>
@@ -32,44 +29,23 @@ public class GetActiveTenantTaxProfileResponse
     /// </summary>
     public bool Found { get; set; }
 
-    /// <summary>
-    /// Gets or sets идентификатор версии профиля.
-    /// </summary>
     public Guid Id { get; set; }
 
-    /// <summary>
-    /// Gets or sets налоговый режим.
-    /// </summary>
     public TaxRegime Regime { get; set; }
 
-    /// <summary>
-    /// Gets or sets ставка налога в процентах.
-    /// </summary>
     public decimal RatePercent { get; set; }
 
-    /// <summary>
-    /// Gets or sets режим НДС.
-    /// </summary>
     public VatType Vat { get; set; }
 
-    /// <summary>
-    /// Gets or sets дата начала действия версии.
-    /// </summary>
     public DateOnly ValidFrom { get; set; }
 }
 
-/// <summary>
-/// Handler for GetActiveTenantTaxProfileQuery.
-/// </summary>
 public class GetActiveTenantTaxProfileQueryHandler : IRequestHandler<GetActiveTenantTaxProfileQuery, GetActiveTenantTaxProfileResponse>
 {
     private readonly ITenantTaxProfileRepository _taxProfileRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GetActiveTenantTaxProfileQueryHandler"/> class.
-    /// </summary>
     public GetActiveTenantTaxProfileQueryHandler(
         ITenantTaxProfileRepository taxProfileRepository,
         ITenantRepository tenantRepository,

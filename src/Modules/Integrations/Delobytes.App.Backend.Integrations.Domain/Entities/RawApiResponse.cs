@@ -7,14 +7,8 @@ namespace Delobytes.App.Backend.Integrations.Domain.Entities;
 /// </summary>
 public class RawApiResponse : ITenantScoped
 {
-    /// <summary>
-    /// Gets or sets the unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
-    /// <summary>
-    /// Gets or sets the job run identifier.
-    /// </summary>
     public Guid JobRunId { get; set; }
 
     /// <summary>
@@ -37,9 +31,6 @@ public class RawApiResponse : ITenantScoped
     /// </summary>
     public string? ChannelRequestId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the API endpoint.
-    /// </summary>
     public string Endpoint { get; set; } = default!;
 
     /// <summary>
@@ -52,18 +43,9 @@ public class RawApiResponse : ITenantScoped
     /// </summary>
     public string ResponsePayload { get; set; } = default!;
 
-    /// <summary>
-    /// Gets or sets the HTTP status code.
-    /// </summary>
     public int HttpStatusCode { get; set; }
 
-    /// <summary>
-    /// Gets or sets the date and time when the response was received.
-    /// </summary>
     public DateTimeOffset ReceivedAt { get; set; }
 
-    /// <summary>
-    /// Navigation property: the job run.
-    /// </summary>
     public JobRun JobRun { get; set; } = default!;
 }

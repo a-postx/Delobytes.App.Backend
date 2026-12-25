@@ -13,9 +13,6 @@ public class PnlFeedStateStore : IPnlFeedStateStore
 {
     private readonly FinanceDbContext _context;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="PnlFeedStateStore"/> class.
-    /// </summary>
     /// <param name="context">Finance database context.</param>
     public PnlFeedStateStore(FinanceDbContext context)
     {

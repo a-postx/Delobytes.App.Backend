@@ -11,9 +11,6 @@ namespace Delobytes.App.Backend.Identity.Infrastructure.Persistence;
 /// </summary>
 public class IdentityDbContext : TenantScopedDbContext
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="IdentityDbContext"/> class.
-    /// </summary>
     /// <param name="options">DbContext options.</param>
     /// <param name="tenantContext">Tenant context for query filtering.</param>
     public IdentityDbContext(DbContextOptions<IdentityDbContext> options, ITenantContext tenantContext)
@@ -21,34 +18,16 @@ public class IdentityDbContext : TenantScopedDbContext
     {
     }
 
-    /// <summary>
-    /// Gets or sets the Tenants entity set.
-    /// </summary>
     public DbSet<Tenant> Tenants => Set<Tenant>();
 
-    /// <summary>
-    /// Gets or sets the Users entity set.
-    /// </summary>
     public DbSet<User> Users => Set<User>();
 
-    /// <summary>
-    /// Gets or sets the TenantMemberships entity set.
-    /// </summary>
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
 
-    /// <summary>
-    /// Gets or sets the Invitations entity set.
-    /// </summary>
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
-    /// <summary>
-    /// Gets or sets the TenantTaxProfiles entity set.
-    /// </summary>
     public DbSet<TenantTaxProfile> TenantTaxProfiles => Set<TenantTaxProfile>();
 
-    /// <summary>
-    /// Gets or sets the single-use token entity set.
-    /// </summary>
     public DbSet<UserToken> UserTokens => Set<UserToken>();
 
     /// <inheritdoc/>

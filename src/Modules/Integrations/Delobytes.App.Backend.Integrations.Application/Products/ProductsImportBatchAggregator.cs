@@ -22,9 +22,6 @@ public class ProductsImportBatchAggregator
     private readonly ILogger<ProductsImportBatchAggregator> _logger;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ProductsImportBatchAggregator"/> class.
-    /// </summary>
     /// <param name="syncCheckpointRepository">Sync checkpoint repository, holds the watermark.</param>
     /// <param name="connectionRepository">Connection repository.</param>
     /// <param name="completion">Shared batch-completion rules.</param>

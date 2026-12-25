@@ -8,7 +8,6 @@ public sealed class ProductListPhotoRow
     /// <summary>Gets or sets the parent product identifier used to attach the row.</summary>
     public Guid ProductId { get; set; }
 
-    /// <summary>Gets or sets the photo identifier.</summary>
     public Guid Id { get; set; }
 
     /// <summary>Gets or sets the position in the gallery.</summary>

@@ -7,14 +7,8 @@ namespace Delobytes.App.Backend.Sales.Domain.Entities;
 /// </summary>
 public class OrderLine : ITenantScoped
 {
-    /// <summary>
-    /// Gets or sets the order line unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
-    /// <summary>
-    /// Gets or sets the owning order identifier.
-    /// </summary>
     public Guid OrderId { get; set; }
 
     /// <summary>
@@ -70,9 +64,6 @@ public class OrderLine : ITenantScoped
     /// </summary>
     public decimal? UnitPriceBeforeDiscount { get; set; }
 
-    /// <summary>
-    /// Gets or sets the line currency.
-    /// </summary>
     public string Currency { get; set; } = default!;
 
     /// <summary>
@@ -102,19 +93,10 @@ public class OrderLine : ITenantScoped
     /// </summary>
     public Guid? ChannelProductId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the creation timestamp.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the last modification timestamp.
-    /// </summary>
     public DateTimeOffset? UpdatedAt { get; set; }
 
-    /// <summary>
-    /// Gets or sets the owning order.
-    /// </summary>
     public Order Order { get; set; } = default!;
 
     /// <summary>

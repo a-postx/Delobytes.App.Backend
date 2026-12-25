@@ -10,8 +10,5 @@ public enum OAuthProviderKind
     /// </summary>
     Yandex = 1,
 
-    /// <summary>
-    /// Google.
-    /// </summary>
     Google = 2,
 }

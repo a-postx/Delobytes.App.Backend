@@ -14,9 +14,6 @@ public class JwtTokenValidator
 {
     private readonly JwtSecurityTokenHandler _handler;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="JwtTokenValidator"/> class.
-    /// </summary>
     public JwtTokenValidator()
     {
         _handler = new JwtSecurityTokenHandler();

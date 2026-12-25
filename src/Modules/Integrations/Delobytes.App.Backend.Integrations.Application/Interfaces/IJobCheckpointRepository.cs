@@ -7,9 +7,6 @@ namespace Delobytes.App.Backend.Integrations.Application.Interfaces;
 /// </summary>
 public interface IJobCheckpointRepository
 {
-    /// <summary>
-    /// Finds the checkpoint for the given job run.
-    /// </summary>
     public Task<JobCheckpoint?> GetByJobRunIdAsync(Guid jobRunId, CancellationToken cancellationToken);
 
     /// <summary>

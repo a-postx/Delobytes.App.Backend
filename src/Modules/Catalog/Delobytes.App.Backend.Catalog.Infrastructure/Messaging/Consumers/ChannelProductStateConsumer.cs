@@ -11,9 +11,6 @@ public class ChannelProductStateConsumer : IConsumer<ProductStateBatchRequestedE
 {
     private readonly ChannelProductStateImporter _importer;
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ChannelProductStateConsumer"/> class.
-    /// </summary>
     /// <param name="importer">Application-service that applies the state batch.</param>
     public ChannelProductStateConsumer(ChannelProductStateImporter importer)
     {

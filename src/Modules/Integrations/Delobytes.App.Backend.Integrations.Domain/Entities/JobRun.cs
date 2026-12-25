@@ -10,24 +10,12 @@ namespace Delobytes.App.Backend.Integrations.Domain.Entities;
 /// </summary>
 public class JobRun : ITenantScoped, IRowVersionedEntity
 {
-    /// <summary>
-    /// Gets or sets the unique identifier.
-    /// </summary>
     public Guid Id { get; set; }
 
-    /// <summary>
-    /// Gets or sets the connection identifier.
-    /// </summary>
     public Guid ConnectionId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the job type.
-    /// </summary>
     public JobType JobType { get; set; }
 
-    /// <summary>
-    /// Gets or sets the job status.
-    /// </summary>
     public JobStatus Status { get; set; }
 
     /// <summary>
@@ -36,9 +24,6 @@ public class JobRun : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public Guid? RequestedByUserId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the date and time when this job run was created.
-    /// </summary>
     public DateTimeOffset CreatedAt { get; set; }
 
     /// <summary>
@@ -99,8 +84,5 @@ public class JobRun : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public int? ExpectedBatchCount { get; set; }
 
-    /// <summary>
-    /// Navigation property: the connection this job run belongs to.
-    /// </summary>
     public Connection Connection { get; set; } = default!;
 }
