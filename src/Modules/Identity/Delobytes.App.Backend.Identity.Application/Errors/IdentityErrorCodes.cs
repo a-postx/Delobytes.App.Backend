@@ -30,4 +30,8 @@ public static class IdentityErrorCodes
     public static readonly ErrorCode TenantTaxProfileConflict = new ErrorCode("identity.tenant_tax_profile.conflict", 409, "Версия налогового профиля с такой датой начала уже существует.");
     public static readonly ErrorCode TenantTaxProfileNotLatest = new ErrorCode("identity.tenant_tax_profile.not_latest", 409, "Удалить можно только последнюю версию налогового профиля.");
     public static readonly ErrorCode TenantTaxProfileAlreadyEffective = new ErrorCode("identity.tenant_tax_profile.already_effective", 409, "Нельзя удалить ставку, которая уже вступила в силу.");
+    public static readonly ErrorCode OAuthProviderNotConfigured = new ErrorCode("identity.oauth.provider_not_configured", 422, "Вход через этого провайдера не настроен.");
+    public static readonly ErrorCode OAuthStateInvalid = new ErrorCode("identity.oauth.state_invalid", 422, "Сессия входа истекла или недействительна. Попробуйте войти ещё раз.");
+    public static readonly ErrorCode OAuthLoginFailed = new ErrorCode("identity.oauth.login_failed", 502, "Не удалось войти через внешний сервис. Попробуйте ещё раз.");
+    public static readonly ErrorCode OAuthTicketInvalid = new ErrorCode("identity.oauth.ticket_invalid", 422, "Сессия входа истекла. Войдите ещё раз.");
 }

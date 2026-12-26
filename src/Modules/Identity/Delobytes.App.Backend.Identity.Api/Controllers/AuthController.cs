@@ -1,12 +1,17 @@
+using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Commands;
+using Delobytes.App.Backend.Identity.Application.Errors;
 using Delobytes.App.Backend.Identity.Application.Models;
+using Delobytes.App.Backend.Identity.Application.Options;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Delobytes.App.Backend.Identity.Api.Controllers;
 
@@ -19,20 +24,24 @@ public class AuthController : TenantApiControllerBase
 {
     private readonly IMediator _mediator;
     private readonly ILogger<AuthController> _logger;
+    private readonly IOptions<OAuthOptions> _oauthOptions;
 
     /// <param name="mediator">Mediator instance.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="userContext">Current user context.</param>
     /// <param name="tenantContext">Current tenant context.</param>
+    /// <param name="oauthOptions">OAuth flow settings.</param>
     public AuthController(
         IMediator mediator,
         ILogger<AuthController> logger,
         IUserContext userContext,
-        ITenantContext tenantContext)
+        ITenantContext tenantContext,
+        IOptions<OAuthOptions> oauthOptions)
         : base(userContext, tenantContext)
     {
         _mediator = mediator;
         _logger = logger;
+        _oauthOptions = oauthOptions;
     }
 
     /// <summary>
@@ -224,77 +233,182 @@ public class AuthController : TenantApiControllerBase
     }
 
     /// <summary>
-    /// Complete the Yandex ID OAuth 2.0 authorization-code flow.
-    /// The client sends the code received from Yandex; the backend exchanges it
-    /// for a Yandex token, resolves or creates the local user account, and returns a local JWT.
+    /// Starts an OAuth 2.0 authorization-code login. Generates server-side state and PKCE verifier,
+    /// stores them and the browser binding hash, sets the HttpOnly binding cookie and redirects
+    /// the browser to the provider. The redirect URI comes from server configuration only.
     /// </summary>
-    /// <param name="request">Authorization code and redirect URI.</param>
+    /// <param name="provider">Provider route segment: yandex or google.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Login result with JWT token.</returns>
-    [HttpPost("yandex/callback")]
+    /// <returns>Redirect to the provider authorization endpoint.</returns>
+    [HttpGet("{provider}/authorize")]
     [AllowAnonymous]
-    [EnableRateLimiting("oauth-callback")]
-    public async Task<ActionResult<LoginResponse>> YandexCallback(
-        [FromBody] OAuthCallbackRequest request,
+    [EnableRateLimiting("oauth-authorize")]
+    public async Task<IActionResult> OAuthAuthorize(
+        [FromRoute] string provider,
         CancellationToken cancellationToken)
     {
-        LoginResponse response = await SendCallbackAsync(
-            OAuthProviderKind.Yandex, request, cancellationToken);
+        OAuthProviderKind providerKind = ParseProvider(provider);
+        StartOAuthLoginResponse response = await _mediator.Send(
+            new StartOAuthLoginCommand { Provider = providerKind },
+            cancellationToken);
 
-        return Ok(response);
+        OAuthOptions options = _oauthOptions.Value;
+
+        Response.Cookies.Append(
+            options.BindingCookieName,
+            response.BindingToken,
+            new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = options.SecureCookies,
+                SameSite = SameSiteMode.Lax,
+                Path = "/api/auth",
+                IsEssential = true,
+                MaxAge = options.StateLifetime,
+            });
+
+        return Redirect(response.AuthorizationUrl);
     }
 
     /// <summary>
-    /// Complete the Google OAuth 2.0 authorization-code flow.
-    /// The client sends the code received from Google; the backend exchanges it for a Google token,
-    /// resolves or creates the local user account, and returns a local JWT.
+    /// Completes the OAuth 2.0 authorization-code flow on the server. Validates and consumes the
+    /// state against the HttpOnly binding cookie, exchanges the code, and redirects to the frontend
+    /// callback with a one-time ticket (never the provider code or a JWT).
     /// </summary>
-    /// <param name="request">Authorization code and redirect URI.</param>
+    /// <param name="provider">Provider route segment: yandex or google.</param>
+    /// <param name="code">Authorization code supplied by the provider.</param>
+    /// <param name="state">State supplied by the provider.</param>
+    /// <param name="error">Provider error code, when the user cancelled or the provider failed.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Login result with JWT token.</returns>
-    [HttpPost("google/callback")]
+    /// <returns>Redirect to the frontend callback URL.</returns>
+    [HttpGet("{provider}/callback")]
     [AllowAnonymous]
     [EnableRateLimiting("oauth-callback")]
-    public async Task<ActionResult<LoginResponse>> GoogleCallback(
-        [FromBody] OAuthCallbackRequest request,
+    public async Task<IActionResult> OAuthCallback(
+        [FromRoute] string provider,
+        [FromQuery] string? code,
+        [FromQuery] string? state,
+        [FromQuery] string? error,
         CancellationToken cancellationToken)
     {
-        LoginResponse response = await SendCallbackAsync(
-            OAuthProviderKind.Google, request, cancellationToken);
+        OAuthProviderKind providerKind = ParseProvider(provider);
+        OAuthOptions options = _oauthOptions.Value;
+        OAuthProviderOptions providerOptions = options.GetProvider(providerKind);
+
+        if (string.IsNullOrWhiteSpace(providerOptions.FrontendCallbackUrl))
+        {
+            throw new AppException(IdentityErrorCodes.OAuthProviderNotConfigured);
+        }
+
+        string? bindingToken = Request.Cookies[options.BindingCookieName];
+
+        Response.Cookies.Delete(
+            options.BindingCookieName,
+            new CookieOptions { Path = "/api/auth" });
+
+        if (!string.IsNullOrWhiteSpace(error))
+        {
+            string providerError = string.Equals(error, "access_denied", StringComparison.OrdinalIgnoreCase)
+                ? "oauth_denied"
+                : "oauth_failed";
+
+            return RedirectWithError(providerOptions.FrontendCallbackUrl, providerError);
+        }
+
+        if (string.IsNullOrWhiteSpace(code)
+            || string.IsNullOrWhiteSpace(state)
+            || string.IsNullOrWhiteSpace(bindingToken))
+        {
+            return RedirectWithError(providerOptions.FrontendCallbackUrl, "oauth_state_invalid");
+        }
+
+        try
+        {
+            CompleteOAuthCallbackResponse response = await _mediator.Send(
+                new CompleteOAuthCallbackCommand
+                {
+                    Provider = providerKind,
+                    Code = code,
+                    State = state,
+                    BindingToken = bindingToken,
+                },
+                cancellationToken);
+
+            return Redirect(QueryHelpers.AddQueryString(
+                providerOptions.FrontendCallbackUrl,
+                "ticket",
+                response.Ticket));
+        }
+        catch (AppException exception)
+        {
+            _logger.LogWarning(exception, "OAuth callback failed for {Provider}.", providerKind);
+
+            string errorCode = exception.Code == IdentityErrorCodes.OAuthStateInvalid
+                ? "oauth_state_invalid"
+                : exception.Code == IdentityErrorCodes.OAuthProviderNotConfigured
+                    ? "oauth_provider_unavailable"
+                    : "oauth_failed";
+
+            return RedirectWithError(providerOptions.FrontendCallbackUrl, errorCode);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogError(exception, "Unexpected OAuth callback failure for {Provider}.", providerKind);
+
+            return RedirectWithError(providerOptions.FrontendCallbackUrl, "oauth_failed");
+        }
+    }
+
+    /// <summary>
+    /// Exchanges the one-time ticket from the OAuth callback redirect for a local session (JWT).
+    /// </summary>
+    /// <param name="request">Ticket issued by the callback.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Login result with JWT token.</returns>
+    [HttpPost("oauth/exchange")]
+    [AllowAnonymous]
+    [EnableRateLimiting("oauth-callback")]
+    public async Task<ActionResult<LoginResponse>> ExchangeOAuthTicket(
+        [FromBody] OAuthExchangeRequest request,
+        CancellationToken cancellationToken)
+    {
+        LoginResponse response = await _mediator.Send(
+            new ExchangeOAuthLoginTicketCommand { Ticket = request.Ticket },
+            cancellationToken);
 
         return Ok(response);
     }
 
-    private async Task<LoginResponse> SendCallbackAsync(
-        OAuthProviderKind provider,
-        OAuthCallbackRequest request,
-        CancellationToken cancellationToken)
+    private static OAuthProviderKind ParseProvider(string provider)
     {
-        return await _mediator.Send(
-            new OAuthCallbackCommand
-            {
-                Provider = provider,
-                Code = request.Code,
-                RedirectUri = request.RedirectUri,
-            },
-            cancellationToken);
+        if (string.Equals(provider, "yandex", StringComparison.OrdinalIgnoreCase))
+        {
+            return OAuthProviderKind.Yandex;
+        }
+
+        if (string.Equals(provider, "google", StringComparison.OrdinalIgnoreCase))
+        {
+            return OAuthProviderKind.Google;
+        }
+
+        throw new AppException(ErrorCodes.Common.NotFound);
+    }
+
+    private IActionResult RedirectWithError(string frontendCallbackUrl, string errorCode)
+    {
+        return Redirect(QueryHelpers.AddQueryString(frontendCallbackUrl, "error", errorCode));
     }
 }
 
 /// <summary>
-/// Request model for OAuth 2.0 callbacks. The provider comes from the route, not the body.
+/// Request model for exchanging an OAuth login ticket for a session.
 /// </summary>
-public class OAuthCallbackRequest
+public class OAuthExchangeRequest
 {
     /// <summary>
-    /// Gets or sets the authorization code received from the provider.
+    /// Gets or sets the one-time ticket received on the frontend callback route.
     /// </summary>
-    public string Code { get; set; } = default!;
-
-    /// <summary>
-    /// Gets or sets the redirect URI used in the original authorization request.
-    /// </summary>
-    public string RedirectUri { get; set; } = default!;
+    public string Ticket { get; set; } = default!;
 }
 
 /// <summary>

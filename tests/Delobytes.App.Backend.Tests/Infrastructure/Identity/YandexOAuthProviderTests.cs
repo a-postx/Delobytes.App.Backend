@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Delobytes.App.Backend.Identity.Application.Models;
+using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Identity.Infrastructure.Services;
 using Delobytes.Testing;
 using FluentAssertions;
@@ -9,19 +10,26 @@ namespace Delobytes.App.Backend.Tests.Infrastructure.Identity;
 
 public class YandexOAuthProviderTests
 {
+    private const string AuthorizeEndpoint = "https://oauth.yandex.ru/authorize";
     private const string TokenEndpoint = "https://oauth.yandex.ru/token";
     private const string UserInfoEndpoint = "https://login.yandex.ru/info?format=json";
     private const string ClientId = "yandex-client-id";
     private const string ClientSecret = "yandex-client-secret";
-    private const string RedirectUri = "https://app.example.com/auth/yandex/callback";
+    private const string RedirectUri = "https://api.example.com/api/auth/yandex/callback";
+    private const string FrontendCallbackUri = "https://app.example.com/auth/yandex/callback";
+    private const string CodeVerifier = "code-verifier";
 
     private readonly StubHttpMessageHandler _handler;
+    private readonly OAuthProviderOptions _options;
     private readonly YandexOAuthProvider _provider;
 
     public YandexOAuthProviderTests()
     {
         _handler = new StubHttpMessageHandler();
-        _provider = new YandexOAuthProvider(new HttpClient(_handler), ClientId, ClientSecret);
+        _options = new OAuthOptions().Yandex;
+        _options.RedirectUri = RedirectUri;
+        _options.FrontendCallbackUrl = FrontendCallbackUri;
+        _provider = new YandexOAuthProvider(new HttpClient(_handler), ClientId, ClientSecret, _options);
     }
 
     private static HttpResponseMessage JsonResponse(string json)
@@ -32,22 +40,81 @@ public class YandexOAuthProviderTests
         };
     }
 
-    [Fact]
-    public void ProviderMetadata_IdentifiesYandexAccounts()
+    private static Dictionary<string, string> ParseQuery(string url)
     {
-        _provider.Kind.Should().Be(OAuthProviderKind.Yandex);
-        _provider.IdentityProviderName.Should().Be("YandexID");
+        string query = new Uri(url).Query.TrimStart('?');
+        Dictionary<string, string> result = new Dictionary<string, string>();
+
+        foreach (string pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] parts = pair.Split('=', 2);
+            result[Uri.UnescapeDataString(parts[0])] = parts.Length > 1 ? Uri.UnescapeDataString(parts[1]) : string.Empty;
+        }
+
+        return result;
     }
 
     [Fact]
-    public async Task AuthorizeAsync_PostsAuthorizationCodeGrantAndReturnsNormalizedUserInfo()
+    public void ProviderMetadata_IdentifiesYandexAccountsAndServerControlledUris()
+    {
+        _provider.Kind.Should().Be(OAuthProviderKind.Yandex);
+        _provider.IdentityProviderName.Should().Be("YandexID");
+        _provider.IsConfigured.Should().BeTrue();
+        _provider.RedirectUri.Should().Be(RedirectUri);
+        _provider.FrontendCallbackUrl.Should().Be(FrontendCallbackUri);
+    }
+
+    [Fact]
+    public void BuildAuthorizationUrl_IncludesStatePkceAndServerRedirectUri()
+    {
+        // Act
+        string url = _provider.BuildAuthorizationUrl("the-state", "the-challenge");
+
+        // Assert
+        url.Should().StartWith($"{AuthorizeEndpoint}?");
+        Dictionary<string, string> query = ParseQuery(url);
+        query["response_type"].Should().Be("code");
+        query["client_id"].Should().Be(ClientId);
+        query["redirect_uri"].Should().Be(RedirectUri);
+        query["scope"].Should().Be("login:info login:email");
+        query["state"].Should().Be("the-state");
+        query["code_challenge"].Should().Be("the-challenge");
+        query["code_challenge_method"].Should().Be("S256");
+    }
+
+    [Fact]
+    public void IsConfigured_WhenRedirectUriMissing_IsFalse()
+    {
+        // Arrange
+        OAuthProviderOptions options = new OAuthOptions().Yandex;
+        options.FrontendCallbackUrl = FrontendCallbackUri;
+
+        // Act
+        YandexOAuthProvider provider = new YandexOAuthProvider(new HttpClient(_handler), ClientId, ClientSecret, options);
+
+        // Assert
+        provider.IsConfigured.Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsConfigured_WhenClientIdMissing_IsFalse()
+    {
+        // Act
+        YandexOAuthProvider provider = new YandexOAuthProvider(new HttpClient(_handler), string.Empty, ClientSecret, _options);
+
+        // Assert
+        provider.IsConfigured.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AuthorizeAsync_PostsAuthorizationCodeGrantWithPkceAndReturnsNormalizedUserInfo()
     {
         // Arrange
         _handler.Enqueue(JsonResponse("{\"access_token\":\"yandex-access-token\",\"token_type\":\"bearer\"}"));
         _handler.Enqueue(JsonResponse("{\"id\":\"yandex-id-001\",\"login\":\"ivan.yandex\",\"default_email\":\"ivan@yandex.ru\"}"));
 
         // Act
-        OAuthUserInfo userInfo = await _provider.AuthorizeAsync("auth-code", RedirectUri, CancellationToken.None);
+        OAuthUserInfo userInfo = await _provider.AuthorizeAsync("auth-code", RedirectUri, CodeVerifier, CancellationToken.None);
 
         // Assert
         userInfo.ExternalId.Should().Be("yandex-id-001");
@@ -65,6 +132,7 @@ public class YandexOAuthProviderTests
         form["client_id"].Should().Be(ClientId);
         form["client_secret"].Should().Be(ClientSecret);
         form["redirect_uri"].Should().Be(RedirectUri);
+        form["code_verifier"].Should().Be(CodeVerifier);
 
         RecordedHttpRequest userInfoRequest = _handler.Requests[1];
         userInfoRequest.Method.Should().Be(HttpMethod.Get);
@@ -80,7 +148,7 @@ public class YandexOAuthProviderTests
         _handler.Enqueue(JsonResponse("{\"id\":\"yandex-id-002\",\"login\":\"no-email\"}"));
 
         // Act
-        OAuthUserInfo userInfo = await _provider.AuthorizeAsync("auth-code", RedirectUri, CancellationToken.None);
+        OAuthUserInfo userInfo = await _provider.AuthorizeAsync("auth-code", RedirectUri, CodeVerifier, CancellationToken.None);
 
         // Assert
         userInfo.ExternalId.Should().Be("yandex-id-002");
@@ -97,7 +165,7 @@ public class YandexOAuthProviderTests
         });
 
         // Act
-        Func<Task> act = async () => await _provider.AuthorizeAsync("bad-code", RedirectUri, CancellationToken.None);
+        Func<Task> act = async () => await _provider.AuthorizeAsync("bad-code", RedirectUri, CodeVerifier, CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<HttpRequestException>();
@@ -110,7 +178,7 @@ public class YandexOAuthProviderTests
         _handler.Enqueue(JsonResponse("null"));
 
         // Act
-        Func<Task> act = async () => await _provider.AuthorizeAsync("auth-code", RedirectUri, CancellationToken.None);
+        Func<Task> act = async () => await _provider.AuthorizeAsync("auth-code", RedirectUri, CodeVerifier, CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<InvalidOperationException>()
@@ -125,7 +193,7 @@ public class YandexOAuthProviderTests
         _handler.Enqueue(new HttpResponseMessage(HttpStatusCode.Unauthorized));
 
         // Act
-        Func<Task> act = async () => await _provider.AuthorizeAsync("auth-code", RedirectUri, CancellationToken.None);
+        Func<Task> act = async () => await _provider.AuthorizeAsync("auth-code", RedirectUri, CodeVerifier, CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<HttpRequestException>();
@@ -139,7 +207,7 @@ public class YandexOAuthProviderTests
         _handler.Enqueue(JsonResponse("null"));
 
         // Act
-        Func<Task> act = async () => await _provider.AuthorizeAsync("auth-code", RedirectUri, CancellationToken.None);
+        Func<Task> act = async () => await _provider.AuthorizeAsync("auth-code", RedirectUri, CodeVerifier, CancellationToken.None);
 
         // Assert
         await act.Should().ThrowAsync<InvalidOperationException>()

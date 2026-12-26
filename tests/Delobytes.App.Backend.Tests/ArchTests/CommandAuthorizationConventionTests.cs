@@ -22,7 +22,9 @@ public class CommandAuthorizationConventionTests
         // Anonymous or self-service endpoints; access is checked by the handler itself.
         nameof(LoginCommand),
         nameof(RegisterCommand),
-        nameof(OAuthCallbackCommand),
+        nameof(StartOAuthLoginCommand),
+        nameof(CompleteOAuthCallbackCommand),
+        nameof(ExchangeOAuthLoginTicketCommand),
         nameof(ChangePasswordCommand),
         nameof(CreateTenantCommand),
         nameof(SwitchTenantCommand),

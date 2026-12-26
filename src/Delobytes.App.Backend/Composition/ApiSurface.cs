@@ -92,6 +92,7 @@ internal static class ApiSurface
         int loginPermitLimit = rateLimits.GetValue("LoginPerMinute", 10);
         int registerPermitLimit = rateLimits.GetValue("RegisterPerMinute", 5);
         int oauthCallbackPermitLimit = rateLimits.GetValue("OAuthCallbackPerMinute", 10);
+        int oauthAuthorizePermitLimit = rateLimits.GetValue("OAuthAuthorizePerMinute", 10);
         int confirmEmailPermitLimit = rateLimits.GetValue("ConfirmEmailPerMinute", 10);
         int resendConfirmationPermitLimit = rateLimits.GetValue("ResendConfirmationPerMinute", 5);
         int forgotPasswordPermitLimit = rateLimits.GetValue("ForgotPasswordPerMinute", 5);
@@ -106,6 +107,8 @@ internal static class ApiSurface
             options.AddPolicy("register", httpContext => PerClientAddress(httpContext, registerPermitLimit));
 
             options.AddPolicy("oauth-callback", httpContext => PerClientAddress(httpContext, oauthCallbackPermitLimit));
+
+            options.AddPolicy("oauth-authorize", httpContext => PerClientAddress(httpContext, oauthAuthorizePermitLimit));
 
             options.AddPolicy("confirm-email", httpContext => PerClientAddress(httpContext, confirmEmailPermitLimit));
 

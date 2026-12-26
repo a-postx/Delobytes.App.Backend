@@ -1,6 +1,7 @@
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Identity.Api.Controllers;
 using Delobytes.App.Backend.Identity.Application.Commands;
+using Delobytes.App.Backend.Identity.Application.Options;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -21,7 +22,7 @@ public class AuthEmailFlowTests
     private readonly Mock<ITenantContext> _tenantContext = new();
 
     private AuthController BuildController()
-        => new AuthController(_mediator.Object, _logger.Object, _userContext.Object, _tenantContext.Object);
+        => new AuthController(_mediator.Object, _logger.Object, _userContext.Object, _tenantContext.Object, Microsoft.Extensions.Options.Options.Create(new OAuthOptions()));
 
     [Fact]
     public async Task Register_NewAccountWithToken_Returns201WithBody()

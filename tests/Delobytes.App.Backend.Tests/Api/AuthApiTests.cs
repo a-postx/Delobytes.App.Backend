@@ -5,6 +5,7 @@ using System.Text.Json;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
 using FluentAssertions;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -17,6 +18,7 @@ namespace Delobytes.App.Backend.Tests.Api;
 public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 {
     private const string Password = "Secret123!Ab";
+    private const string BindingCookieName = "delobytes_oauth_binding";
 
     private readonly AuthApiHost _host;
 
@@ -149,8 +151,7 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
     [Fact]
     public async Task Get_Me_ForOAuthAccount_ReportsProviderAndNoPasswordCapability()
     {
-        string setupToken = await OAuthCallbackAsync(
-            "/api/auth/yandex/callback", "https://app.example.com/auth/yandex/callback");
+        string setupToken = await OAuthLoginAsync("yandex");
         string tenantToken = await CreateTenantAsync(setupToken, "Yandex account tenant");
 
         JsonElement me = await GetMeAsync(tenantToken);
@@ -163,10 +164,9 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
     }
 
     [Fact]
-    public async Task Post_GoogleCallback_ReturnsSetupSession()
+    public async Task OAuthLogin_Google_ReturnsSetupSession()
     {
-        string setupToken = await OAuthCallbackAsync(
-            "/api/auth/google/callback", "https://app.example.com/auth/google/callback");
+        string setupToken = await OAuthLoginAsync("google");
 
         setupToken.Should().NotBeNullOrWhiteSpace();
     }
@@ -174,8 +174,7 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
     [Fact]
     public async Task Post_ChangePassword_ForOAuthAccount_Returns422()
     {
-        string setupToken = await OAuthCallbackAsync(
-            "/api/auth/yandex/callback", "https://app.example.com/auth/yandex/callback");
+        string setupToken = await OAuthLoginAsync("yandex");
 
         using HttpResponseMessage response = await PostJsonAsync(
             "/api/auth/change-password",
@@ -187,6 +186,172 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 
         JsonElement body = await ReadJsonAsync(response);
         body.GetProperty("code").GetString().Should().Be("common.validation_failed");
+    }
+
+    [Theory]
+    [InlineData("yandex", "Yandex")]
+    [InlineData("google", "Google")]
+    public async Task Get_OAuthAuthorize_RedirectsToProviderWithPkceStateAndBindingCookie(
+        string provider,
+        string providerLabel)
+    {
+        // Act
+        using HttpResponseMessage response = await _host.Client.GetAsync($"/api/auth/{provider}/authorize");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location.Should().NotBeNull();
+        Uri location = response.Headers.Location!;
+        location.ToString().Should().StartWith($"https://stub-{provider}.example/authorize?");
+
+        Dictionary<string, string> query = QueryHelpers.ParseQuery(location.Query)
+            .ToDictionary(pair => pair.Key, pair => pair.Value.ToString());
+        query["response_type"].Should().Be("code");
+        query["client_id"].Should().Be($"stub-{providerLabel}");
+        query["redirect_uri"].Should().Be($"https://api.example.test/api/auth/{provider}/callback");
+        query["state"].Should().HaveLength(43);
+        query["code_challenge"].Should().HaveLength(43);
+        query["code_challenge_method"].Should().Be("S256");
+
+        string setCookie = response.Headers
+            .GetValues("Set-Cookie")
+            .Single(header => header.StartsWith(BindingCookieName + "=", StringComparison.Ordinal));
+        setCookie.Should().ContainEquivalentOf("httponly");
+        setCookie.Should().ContainEquivalentOf("samesite=lax");
+        setCookie.Should().Contain("path=/api/auth");
+        setCookie.Should().NotContain(query["state"]);
+    }
+
+    [Theory]
+    [InlineData("yandex")]
+    [InlineData("google")]
+    public async Task OAuthCallback_ValidStateAndCookie_RedirectsWithOneTimeTicketAndExchangeReturnsSession(string provider)
+    {
+        // Arrange
+        (string state, string bindingCookie) = await StartOAuthAsync(provider);
+
+        // Act
+        using HttpResponseMessage callback = await SendCallbackAsync(provider, "stub-code", state, bindingCookie);
+
+        // Assert
+        callback.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        callback.Headers.Location.Should().NotBeNull();
+        Uri frontendLocation = callback.Headers.Location!;
+        frontendLocation.ToString().Should().StartWith($"https://app.example.test/auth/{provider}/callback?");
+        Dictionary<string, string> query = QueryHelpers.ParseQuery(frontendLocation.Query)
+            .ToDictionary(pair => pair.Key, pair => pair.Value.ToString());
+        query.Should().ContainKey("ticket");
+        string ticket = query["ticket"];
+        ticket.Should().HaveLength(43);
+        query.Should().NotContainKey("code");
+        query.Should().NotContainKey("accessToken");
+        frontendLocation.ToString().Should().NotContain("eyJ");
+
+        callback.Headers
+            .GetValues("Set-Cookie")
+            .Should()
+            .Contain(header => header.StartsWith(BindingCookieName + "=", StringComparison.Ordinal));
+
+        using HttpResponseMessage exchange = await PostJsonAsync("/api/auth/oauth/exchange", new { ticket });
+        exchange.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        JsonElement body = await ReadJsonAsync(exchange);
+        body.GetProperty("accessToken").GetString().Should().NotBeNullOrWhiteSpace();
+        body.GetProperty("requiresTenantSetup").GetBoolean().Should().BeTrue();
+
+        // The ticket is single-use: a replay cannot mint a second session.
+        using HttpResponseMessage replay = await PostJsonAsync("/api/auth/oauth/exchange", new { ticket });
+        replay.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+
+        JsonElement replayBody = await ReadJsonAsync(replay);
+        replayBody.GetProperty("code").GetString().Should().Be("identity.oauth.ticket_invalid");
+    }
+
+    [Fact]
+    public async Task OAuthCallback_ForgedState_RedirectsWithStateError()
+    {
+        // Arrange
+        (_, string bindingCookie) = await StartOAuthAsync("yandex");
+
+        // Act
+        using HttpResponseMessage callback = await SendCallbackAsync("yandex", "stub-code", "forged-state", bindingCookie);
+
+        // Assert
+        callback.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        callback.Headers.Location!.ToString().Should().Be(
+            "https://app.example.test/auth/yandex/callback?error=oauth_state_invalid");
+    }
+
+    [Fact]
+    public async Task OAuthCallback_MissingBindingCookie_RedirectsWithStateError()
+    {
+        // Arrange
+        (string state, _) = await StartOAuthAsync("google");
+
+        // Act
+        using HttpResponseMessage callback = await SendCallbackAsync("google", "stub-code", state, bindingCookie: null);
+
+        // Assert
+        callback.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        callback.Headers.Location!.ToString().Should().Be(
+            "https://app.example.test/auth/google/callback?error=oauth_state_invalid");
+    }
+
+    [Fact]
+    public async Task OAuthCallback_ReusedState_RedirectsWithStateError()
+    {
+        // Arrange
+        (string state, string bindingCookie) = await StartOAuthAsync("google");
+        using HttpResponseMessage first = await SendCallbackAsync("google", "stub-code", state, bindingCookie);
+        first.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        first.Headers.Location!.ToString().Should().Contain("?ticket=");
+
+        // Act
+        using HttpResponseMessage second = await SendCallbackAsync("google", "stub-code", state, bindingCookie);
+
+        // Assert
+        second.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        second.Headers.Location!.ToString().Should().Be(
+            "https://app.example.test/auth/google/callback?error=oauth_state_invalid");
+    }
+
+    [Fact]
+    public async Task OAuthCallback_ProviderDenied_RedirectsWithDeniedError()
+    {
+        // Act
+        using HttpResponseMessage response = await _host.Client.GetAsync("/api/auth/yandex/callback?error=access_denied");
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        response.Headers.Location!.ToString().Should().Be(
+            "https://app.example.test/auth/yandex/callback?error=oauth_denied");
+    }
+
+    [Fact]
+    public async Task Post_LegacyOAuthCallback_IsNotAccepted()
+    {
+        // Act
+        using HttpResponseMessage response = await PostJsonAsync(
+            "/api/auth/yandex/callback",
+            new { code = "stub-code", redirectUri = "https://app.example.test/auth/yandex/callback" });
+
+        // Assert
+        response.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+    }
+
+    [Fact]
+    public async Task Post_OAuthExchange_UnknownTicket_Returns422WithIdentityCode()
+    {
+        // Act
+        using HttpResponseMessage response = await PostJsonAsync(
+            "/api/auth/oauth/exchange",
+            new { ticket = "unknown-ticket" });
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+
+        JsonElement body = await ReadJsonAsync(response);
+        body.GetProperty("code").GetString().Should().Be("identity.oauth.ticket_invalid");
     }
 
     private static string UniqueEmail(string prefix)
@@ -223,15 +388,55 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
         await db.SaveChangesAsync();
     }
 
-    private async Task<string> OAuthCallbackAsync(string path, string redirectUri)
+    private async Task<(string State, string BindingCookie)> StartOAuthAsync(string provider)
     {
-        using HttpResponseMessage response = await PostJsonAsync(
-            path,
-            new { code = "stub-code", redirectUri });
+        using HttpResponseMessage response = await _host.Client.GetAsync($"/api/auth/{provider}/authorize");
+        response.StatusCode.Should().Be(HttpStatusCode.Redirect);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        string state = QueryHelpers.ParseQuery(response.Headers.Location!.Query)["state"].ToString();
+        state.Should().NotBeNullOrWhiteSpace();
 
-        JsonElement body = await ReadJsonAsync(response);
+        string setCookie = response.Headers
+            .GetValues("Set-Cookie")
+            .Single(header => header.StartsWith(BindingCookieName + "=", StringComparison.Ordinal));
+        string bindingCookie = setCookie.Split(';', 2)[0];
+
+        return (state, bindingCookie);
+    }
+
+    private async Task<HttpResponseMessage> SendCallbackAsync(
+        string provider,
+        string code,
+        string state,
+        string? bindingCookie)
+    {
+        string query = $"code={Uri.EscapeDataString(code)}&state={Uri.EscapeDataString(state)}";
+        using HttpRequestMessage request = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"/api/auth/{provider}/callback?{query}");
+
+        if (bindingCookie is not null)
+        {
+            request.Headers.Add("Cookie", bindingCookie);
+        }
+
+        return await _host.Client.SendAsync(request);
+    }
+
+    private async Task<string> OAuthLoginAsync(string provider)
+    {
+        (string state, string bindingCookie) = await StartOAuthAsync(provider);
+
+        using HttpResponseMessage callback = await SendCallbackAsync(provider, "stub-code", state, bindingCookie);
+        callback.StatusCode.Should().Be(HttpStatusCode.Redirect);
+
+        string ticket = QueryHelpers.ParseQuery(callback.Headers.Location!.Query)["ticket"].ToString();
+        ticket.Should().NotBeNullOrWhiteSpace();
+
+        using HttpResponseMessage exchange = await PostJsonAsync("/api/auth/oauth/exchange", new { ticket });
+        exchange.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        JsonElement body = await ReadJsonAsync(exchange);
         return body.GetProperty("accessToken").GetString()!;
     }
 

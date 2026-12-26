@@ -30,6 +30,10 @@ public class IdentityDbContext : TenantScopedDbContext
 
     public DbSet<UserToken> UserTokens => Set<UserToken>();
 
+    public DbSet<OAuthAuthorizationState> OAuthAuthorizationStates => Set<OAuthAuthorizationState>();
+
+    public DbSet<OAuthLoginTicket> OAuthLoginTickets => Set<OAuthLoginTicket>();
+
     /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -1,29 +1,30 @@
 using System.Text.Json.Serialization;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Models;
+using Delobytes.App.Backend.Identity.Application.Options;
 
 namespace Delobytes.App.Backend.Identity.Infrastructure.Services;
 
 /// <summary>
-/// Google OAuth 2.0 provider.
-/// Authorization endpoint: https://accounts.google.com/o/oauth2/v2/auth
-/// Token endpoint:         https://oauth2.googleapis.com/token
-/// User-info endpoint:     https://www.googleapis.com/oauth2/v3/userinfo
+/// Google OAuth 2.0 provider with PKCE S256. Endpoints and scope come from configuration.
 /// </summary>
 internal sealed class GoogleOAuthProvider : IOAuthProvider
 {
-    private const string TokenEndpoint = "https://oauth2.googleapis.com/token";
-    private const string UserInfoEndpoint = "https://www.googleapis.com/oauth2/v3/userinfo";
-
     private readonly HttpClient _httpClient;
     private readonly string _clientId;
     private readonly string _clientSecret;
+    private readonly OAuthProviderOptions _options;
 
-    public GoogleOAuthProvider(HttpClient httpClient, string clientId, string clientSecret)
+    public GoogleOAuthProvider(
+        HttpClient httpClient,
+        string clientId,
+        string clientSecret,
+        OAuthProviderOptions options)
     {
         _httpClient = httpClient;
         _clientId = clientId;
         _clientSecret = clientSecret;
+        _options = options;
     }
 
     /// <inheritdoc/>
@@ -33,24 +34,50 @@ internal sealed class GoogleOAuthProvider : IOAuthProvider
     public string IdentityProviderName => "GoogleID";
 
     /// <inheritdoc/>
+    public bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(_clientId)
+        && !string.IsNullOrWhiteSpace(_clientSecret)
+        && _options.IsConfigured;
+
+    /// <inheritdoc/>
+    public string RedirectUri => _options.RedirectUri;
+
+    /// <inheritdoc/>
+    public string FrontendCallbackUrl => _options.FrontendCallbackUrl;
+
+    /// <inheritdoc/>
+    public string BuildAuthorizationUrl(string state, string codeChallenge)
+    {
+        return OAuthHttp.BuildAuthorizationUrl(
+            _options.AuthorizeEndpoint,
+            _clientId,
+            _options.RedirectUri,
+            _options.Scope,
+            state,
+            codeChallenge);
+    }
+
+    /// <inheritdoc/>
     public async Task<OAuthUserInfo> AuthorizeAsync(
         string code,
         string redirectUri,
+        string codeVerifier,
         CancellationToken cancellationToken)
     {
         string accessToken = await OAuthHttp.ExchangeCodeAsync(
             _httpClient,
-            TokenEndpoint,
+            _options.TokenEndpoint,
             _clientId,
             _clientSecret,
             "Google",
             code,
             redirectUri,
+            codeVerifier,
             cancellationToken);
 
         GoogleUserInfoResponse userInfo = await OAuthHttp.GetUserInfoAsync<GoogleUserInfoResponse>(
             _httpClient,
-            UserInfoEndpoint,
+            _options.UserInfoEndpoint,
             "Bearer",
             accessToken,
             "Google",

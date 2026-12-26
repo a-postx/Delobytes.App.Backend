@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 namespace Delobytes.App.Backend.Identity.Infrastructure;
@@ -71,6 +72,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInvitationRepository, Persistence.Repositories.InvitationRepository>();
         services.AddScoped<ITenantTaxProfileRepository, Persistence.Repositories.TenantTaxProfileRepository>();
         services.AddScoped<IUserTokenRepository, Persistence.Repositories.UserTokenRepository>();
+        services.AddScoped<IOAuthLoginRepository, Persistence.Repositories.OAuthLoginRepository>();
         services.AddScoped<IUserTokenHasher, Services.UserTokenHasher>();
         services.AddScoped<ITenantSettingsProvider, Services.TenantSettingsProvider>();
         services.AddScoped<ITenantDirectory, Services.TenantDirectory>();
@@ -84,6 +86,9 @@ public static class ServiceCollectionExtensions
         services.AddOptions<IdentityOptions>()
             .Bind(configuration.GetSection("Identity"));
 
+        services.AddOptions<OAuthOptions>()
+            .Bind(configuration.GetSection("OAuth"));
+
         services.AddSingleton<ITokenValidityCache, TokenValidityCache>();
 
         // Every authentication entry point issues its session through this service.
@@ -95,10 +100,12 @@ public static class ServiceCollectionExtensions
         {
             IHttpClientFactory factory = sp.GetRequiredService<IHttpClientFactory>();
             HttpClient httpClient = factory.CreateClient("YandexOAuth");
+            OAuthOptions oauthOptions = sp.GetRequiredService<IOptions<OAuthOptions>>().Value;
             return new YandexOAuthProvider(
                 httpClient,
                 yandexClientId ?? string.Empty,
-                yandexClientSecret ?? string.Empty);
+                yandexClientSecret ?? string.Empty,
+                oauthOptions.Yandex);
         });
 
         services.AddHttpClient("GoogleOAuth");
@@ -106,10 +113,12 @@ public static class ServiceCollectionExtensions
         {
             IHttpClientFactory factory = sp.GetRequiredService<IHttpClientFactory>();
             HttpClient httpClient = factory.CreateClient("GoogleOAuth");
+            OAuthOptions oauthOptions = sp.GetRequiredService<IOptions<OAuthOptions>>().Value;
             return new GoogleOAuthProvider(
                 httpClient,
                 googleClientId ?? string.Empty,
-                googleClientSecret ?? string.Empty);
+                googleClientSecret ?? string.Empty,
+                oauthOptions.Google);
         });
 
         // Configure JWT Authentication

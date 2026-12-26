@@ -1,29 +1,30 @@
 using System.Text.Json.Serialization;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Models;
+using Delobytes.App.Backend.Identity.Application.Options;
 
 namespace Delobytes.App.Backend.Identity.Infrastructure.Services;
 
 /// <summary>
-/// Yandex ID OAuth 2.0 provider.
-/// Authorization endpoint: https://oauth.yandex.ru/authorize
-/// Token endpoint:         https://oauth.yandex.ru/token
-/// User-info endpoint:     https://login.yandex.ru/info
+/// Yandex ID OAuth 2.0 provider with PKCE S256. Endpoints and scope come from configuration.
 /// </summary>
 internal sealed class YandexOAuthProvider : IOAuthProvider
 {
-    private const string TokenEndpoint = "https://oauth.yandex.ru/token";
-    private const string UserInfoEndpoint = "https://login.yandex.ru/info?format=json";
-
     private readonly HttpClient _httpClient;
     private readonly string _clientId;
     private readonly string _clientSecret;
+    private readonly OAuthProviderOptions _options;
 
-    public YandexOAuthProvider(HttpClient httpClient, string clientId, string clientSecret)
+    public YandexOAuthProvider(
+        HttpClient httpClient,
+        string clientId,
+        string clientSecret,
+        OAuthProviderOptions options)
     {
         _httpClient = httpClient;
         _clientId = clientId;
         _clientSecret = clientSecret;
+        _options = options;
     }
 
     /// <inheritdoc/>
@@ -33,24 +34,50 @@ internal sealed class YandexOAuthProvider : IOAuthProvider
     public string IdentityProviderName => "YandexID";
 
     /// <inheritdoc/>
+    public bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(_clientId)
+        && !string.IsNullOrWhiteSpace(_clientSecret)
+        && _options.IsConfigured;
+
+    /// <inheritdoc/>
+    public string RedirectUri => _options.RedirectUri;
+
+    /// <inheritdoc/>
+    public string FrontendCallbackUrl => _options.FrontendCallbackUrl;
+
+    /// <inheritdoc/>
+    public string BuildAuthorizationUrl(string state, string codeChallenge)
+    {
+        return OAuthHttp.BuildAuthorizationUrl(
+            _options.AuthorizeEndpoint,
+            _clientId,
+            _options.RedirectUri,
+            _options.Scope,
+            state,
+            codeChallenge);
+    }
+
+    /// <inheritdoc/>
     public async Task<OAuthUserInfo> AuthorizeAsync(
         string code,
         string redirectUri,
+        string codeVerifier,
         CancellationToken cancellationToken)
     {
         string accessToken = await OAuthHttp.ExchangeCodeAsync(
             _httpClient,
-            TokenEndpoint,
+            _options.TokenEndpoint,
             _clientId,
             _clientSecret,
             "Yandex",
             code,
             redirectUri,
+            codeVerifier,
             cancellationToken);
 
         YandexUserInfoResponse userInfo = await OAuthHttp.GetUserInfoAsync<YandexUserInfoResponse>(
             _httpClient,
-            UserInfoEndpoint,
+            _options.UserInfoEndpoint,
             "OAuth",
             accessToken,
             "Yandex ID",

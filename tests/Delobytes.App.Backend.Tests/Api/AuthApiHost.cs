@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Models;
+using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
 using Delobytes.App.Backend.Notifications.Infrastructure.Persistence;
 using Delobytes.App.Backend.Persistence;
@@ -10,6 +11,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Delobytes.App.Backend.Tests.Api;
 
@@ -33,6 +35,17 @@ public class AuthApiHost : IAsyncLifetime
         // Only satisfies startup validation; the in-memory identity context replaces the real one.
         ["AppSecrets:ConnectionString"] = "Host=localhost;Database=delobytes_tests;Username=tests;Password=tests",
         ["AppSecrets:JwtSecretKey"] = "tests-only-signing-key-0123456789abcdef",
+        ["AppSecrets:YandexClientId"] = "stub-yandex-client",
+        ["AppSecrets:YandexClientSecret"] = "stub-yandex-secret",
+        ["AppSecrets:GoogleClientId"] = "stub-google-client",
+        ["AppSecrets:GoogleClientSecret"] = "stub-google-secret",
+
+        // OAuth flow settings: test server is plain HTTP, so the binding cookie is not Secure.
+        ["OAuth:SecureCookies"] = "false",
+        ["OAuth:Yandex:RedirectUri"] = "https://api.example.test/api/auth/yandex/callback",
+        ["OAuth:Yandex:FrontendCallbackUrl"] = "https://app.example.test/auth/yandex/callback",
+        ["OAuth:Google:RedirectUri"] = "https://api.example.test/api/auth/google/callback",
+        ["OAuth:Google:FrontendCallbackUrl"] = "https://app.example.test/auth/google/callback",
     };
 
     private WebApplication _app = null!;
@@ -47,6 +60,7 @@ public class AuthApiHost : IAsyncLifetime
         ["RateLimiting:LoginPerMinute"] = "1000",
         ["RateLimiting:RegisterPerMinute"] = "1000",
         ["RateLimiting:OAuthCallbackPerMinute"] = "1000",
+        ["RateLimiting:OAuthAuthorizePerMinute"] = "1000",
     };
 
     public async ValueTask InitializeAsync()
@@ -102,37 +116,77 @@ public class AuthApiHost : IAsyncLifetime
             (_, options) => options.UseInMemoryDatabase(databaseName + "-notifications"));
 
         services.RemoveAll<IOAuthProvider>();
-        services.AddScoped<IOAuthProvider>(_ => new StubOAuthProvider(
-            OAuthProviderKind.Yandex,
-            "YandexID",
-            new OAuthUserInfo { ExternalId = "stub-yandex-sub", Email = "stub-yandex@example.com" }));
-        services.AddScoped<IOAuthProvider>(_ => new StubOAuthProvider(
-            OAuthProviderKind.Google,
-            "GoogleID",
-            new OAuthUserInfo { ExternalId = "stub-google-sub", Email = "stub-google@example.com" }));
+        services.AddScoped<IOAuthProvider>(sp =>
+        {
+            OAuthOptions options = sp.GetRequiredService<IOptions<OAuthOptions>>().Value;
+            return new StubOAuthProvider(
+                OAuthProviderKind.Yandex,
+                "YandexID",
+                new OAuthUserInfo { ExternalId = "stub-yandex-sub", Email = "stub-yandex@example.com" },
+                "https://stub-yandex.example",
+                options.Yandex);
+        });
+        services.AddScoped<IOAuthProvider>(sp =>
+        {
+            OAuthOptions options = sp.GetRequiredService<IOptions<OAuthOptions>>().Value;
+            return new StubOAuthProvider(
+                OAuthProviderKind.Google,
+                "GoogleID",
+                new OAuthUserInfo { ExternalId = "stub-google-sub", Email = "stub-google@example.com" },
+                "https://stub-google.example",
+                options.Google);
+        });
     }
 
     private sealed class StubOAuthProvider : IOAuthProvider
     {
         private readonly OAuthUserInfo _userInfo;
+        private readonly string _authorizeOrigin;
+        private readonly OAuthProviderOptions _options;
 
         public StubOAuthProvider(
             OAuthProviderKind kind,
             string identityProviderName,
-            OAuthUserInfo userInfo)
+            OAuthUserInfo userInfo,
+            string authorizeOrigin,
+            OAuthProviderOptions options)
         {
             Kind = kind;
             IdentityProviderName = identityProviderName;
             _userInfo = userInfo;
+            _authorizeOrigin = authorizeOrigin;
+            _options = options;
         }
 
         public OAuthProviderKind Kind { get; }
 
         public string IdentityProviderName { get; }
 
+        public bool IsConfigured => _options.IsConfigured;
+
+        public string RedirectUri => _options.RedirectUri;
+
+        public string FrontendCallbackUrl => _options.FrontendCallbackUrl;
+
+        public string BuildAuthorizationUrl(string state, string codeChallenge)
+        {
+            List<string> parameters = new List<string>
+            {
+                "response_type=code",
+                $"client_id=stub-{Kind}",
+                $"redirect_uri={Uri.EscapeDataString(RedirectUri)}",
+                $"state={Uri.EscapeDataString(state)}",
+                $"code_challenge={Uri.EscapeDataString(codeChallenge)}",
+                "code_challenge_method=S256",
+            };
+
+            return $"{_authorizeOrigin}/authorize?{string.Join("&", parameters)}";
+        }
+
         public Task<OAuthUserInfo> AuthorizeAsync(
             string code,
             string redirectUri,
+            string codeVerifier,
             CancellationToken cancellationToken)
         {
             return Task.FromResult(_userInfo);
