@@ -4,10 +4,13 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
+using Delobytes.AspNetCore.Logging;
 using FluentAssertions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Delobytes.App.Backend.Tests.Api;
 
@@ -247,12 +250,13 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
         query.Should().NotContainKey("accessToken");
         frontendLocation.ToString().Should().NotContain("eyJ");
 
-        callback.Headers
-            .GetValues("Set-Cookie")
-            .Should()
-            .Contain(header => header.StartsWith(BindingCookieName + "=", StringComparison.Ordinal));
+        // The binding cookie stays in the browser until the ticket is exchanged.
+        callback.Headers.Contains("Set-Cookie").Should().BeFalse();
 
-        using HttpResponseMessage exchange = await PostJsonAsync("/api/auth/oauth/exchange", new { ticket });
+        using HttpResponseMessage exchange = await PostJsonAsync(
+            "/api/auth/oauth/exchange",
+            new { ticket },
+            cookie: bindingCookie);
         exchange.StatusCode.Should().Be(HttpStatusCode.OK);
 
         JsonElement body = await ReadJsonAsync(exchange);
@@ -260,11 +264,88 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
         body.GetProperty("userId").GetGuid().Should().NotBeEmpty();
 
         // The ticket is single-use: a replay cannot mint a second session.
-        using HttpResponseMessage replay = await PostJsonAsync("/api/auth/oauth/exchange", new { ticket });
+        using HttpResponseMessage replay = await PostJsonAsync(
+            "/api/auth/oauth/exchange",
+            new { ticket },
+            cookie: bindingCookie);
         replay.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
 
         JsonElement replayBody = await ReadJsonAsync(replay);
         replayBody.GetProperty("code").GetString().Should().Be("identity.oauth.ticket_invalid");
+    }
+
+    [Fact]
+    public async Task OAuthExchange_MissingOrForeignBindingCookie_DoesNotConsumeTicket()
+    {
+        // Arrange
+        (string state, string bindingCookie) = await StartOAuthAsync("google");
+        using HttpResponseMessage callback = await SendCallbackAsync("google", "stub-code", state, bindingCookie);
+        callback.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        string ticket = QueryHelpers.ParseQuery(callback.Headers.Location!.Query)["ticket"].ToString();
+        ticket.Should().NotBeNullOrWhiteSpace();
+
+        // Act: no cookie and a cookie from another browser must both fail.
+        using HttpResponseMessage missingCookie = await PostJsonAsync("/api/auth/oauth/exchange", new { ticket });
+        using HttpResponseMessage foreignCookie = await PostJsonAsync(
+            "/api/auth/oauth/exchange",
+            new { ticket },
+            cookie: $"{BindingCookieName}=another-browser");
+
+        // Assert
+        missingCookie.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        foreignCookie.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+
+        // Neither failed attempt consumed the ticket, so the originating browser can still use it.
+        using HttpResponseMessage exchange = await PostJsonAsync(
+            "/api/auth/oauth/exchange",
+            new { ticket },
+            cookie: bindingCookie);
+        exchange.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Preflight_OAuthExchange_AllowsConfiguredFrontendOriginWithCredentials()
+    {
+        // Arrange
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Options, "/api/auth/oauth/exchange");
+        request.Headers.Add("Origin", "https://app.example.test");
+        request.Headers.Add("Access-Control-Request-Method", "POST");
+        request.Headers.Add("Access-Control-Request-Headers", "content-type");
+
+        // Act
+        using HttpResponseMessage response = await _host.Client.SendAsync(request);
+
+        // Assert
+        response.Headers.GetValues("Access-Control-Allow-Origin")
+            .Should().ContainSingle().Which.Should().Be("https://app.example.test");
+        response.Headers.GetValues("Access-Control-Allow-Credentials")
+            .Should().ContainSingle().Which.Should().Be("true");
+    }
+
+    [Fact]
+    public async Task Preflight_OAuthExchange_ForeignOriginIsNotAllowed()
+    {
+        // Arrange
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Options, "/api/auth/oauth/exchange");
+        request.Headers.Add("Origin", "https://evil.example");
+        request.Headers.Add("Access-Control-Request-Method", "POST");
+        request.Headers.Add("Access-Control-Request-Headers", "content-type");
+
+        // Act
+        using HttpResponseMessage response = await _host.Client.SendAsync(request);
+
+        // Assert
+        response.Headers.Contains("Access-Control-Allow-Origin").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Observability_SkipsOAuthExchangeFromBodyLogging()
+    {
+        // The exchange request carries the ticket and the response carries the JWT.
+        IOptions<HttpContextLoggingOptions> loggingOptions = _host.Services
+            .GetRequiredService<IOptions<HttpContextLoggingOptions>>();
+
+        loggingOptions.Value.SkipPaths.Should().Contain(new PathString("/api/auth/oauth/exchange"));
     }
 
     [Fact]
@@ -433,7 +514,10 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
         string ticket = QueryHelpers.ParseQuery(callback.Headers.Location!.Query)["ticket"].ToString();
         ticket.Should().NotBeNullOrWhiteSpace();
 
-        using HttpResponseMessage exchange = await PostJsonAsync("/api/auth/oauth/exchange", new { ticket });
+        using HttpResponseMessage exchange = await PostJsonAsync(
+            "/api/auth/oauth/exchange",
+            new { ticket },
+            cookie: bindingCookie);
         exchange.StatusCode.Should().Be(HttpStatusCode.OK);
 
         JsonElement body = await ReadJsonAsync(exchange);
@@ -469,7 +553,8 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
     private Task<HttpResponseMessage> PostJsonAsync(
         string path,
         object body,
-        string? accessToken = null)
+        string? accessToken = null,
+        string? cookie = null)
     {
         HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, path)
         {
@@ -479,6 +564,11 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
         if (accessToken is not null)
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        }
+
+        if (cookie is not null)
+        {
+            request.Headers.Add("Cookie", cookie);
         }
 
         return _host.Client.SendAsync(request);

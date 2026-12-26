@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Identity.Application.Interfaces;
+using Delobytes.App.Backend.Identity.Application.Services;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -70,13 +71,17 @@ public class OAuthLoginRepository : IOAuthLoginRepository
     /// <inheritdoc/>
     public async Task<OAuthLoginTicket?> ConsumeTicketAsync(
         string ticketHash,
+        string bindingHash,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         if (_context.Database.IsRelational())
         {
             int affected = await _context.OAuthLoginTickets
-                .Where(ticket => ticket.TicketHash == ticketHash && ticket.ConsumedAt == null && ticket.ExpiresAt > now)
+                .Where(ticket => ticket.TicketHash == ticketHash
+                    && ticket.BindingHash == bindingHash
+                    && ticket.ConsumedAt == null
+                    && ticket.ExpiresAt > now)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(ticket => ticket.ConsumedAt, now), cancellationToken);
 
             if (affected == 0)
@@ -92,7 +97,7 @@ public class OAuthLoginRepository : IOAuthLoginRepository
         OAuthLoginTicket? ticket = await _context.OAuthLoginTickets
             .FirstOrDefaultAsync(candidate => candidate.TicketHash == ticketHash, cancellationToken);
 
-        if (ticket is null || !ticket.IsActive(now))
+        if (ticket is null || !OAuthPkce.FixedTimeEquals(ticket.BindingHash, bindingHash) || !ticket.IsActive(now))
         {
             return null;
         }

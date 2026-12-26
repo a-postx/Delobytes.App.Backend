@@ -16,6 +16,7 @@ namespace Delobytes.App.Backend.Tests.Application.Identity.Commands;
 public class ExchangeOAuthLoginTicketCommandHandlerTests
 {
     private const string RawTicket = "raw-login-ticket";
+    private const string BindingToken = "raw-browser-binding";
     private static readonly DateTimeOffset Now = new DateTimeOffset(2026, 12, 26, 10, 0, 0, TimeSpan.Zero);
 
     private readonly Mock<IOAuthLoginRepository> _loginRepository = new();
@@ -34,17 +35,22 @@ public class ExchangeOAuthLoginTicketCommandHandlerTests
     private void SetupTicket(OAuthLoginTicket? ticket)
     {
         _loginRepository
-            .Setup(repository => repository.ConsumeTicketAsync(OAuthPkce.Hash(RawTicket), Now, It.IsAny<CancellationToken>()))
+            .Setup(repository => repository.ConsumeTicketAsync(
+                OAuthPkce.Hash(RawTicket),
+                OAuthPkce.Hash(BindingToken),
+                Now,
+                It.IsAny<CancellationToken>()))
             .ReturnsAsync(ticket);
     }
 
-    private static OAuthLoginTicket BuildTicket(Guid userId)
+    private static OAuthLoginTicket BuildTicket(Guid userId, string bindingToken = BindingToken)
     {
         return new OAuthLoginTicket
         {
             Id = Guid.NewGuid(),
             UserId = userId,
             TicketHash = OAuthPkce.Hash(RawTicket),
+            BindingHash = OAuthPkce.Hash(bindingToken),
             CreatedAt = Now,
             ExpiresAt = Now.AddSeconds(60),
             ConsumedAt = Now,
@@ -88,13 +94,17 @@ public class ExchangeOAuthLoginTicketCommandHandlerTests
 
         // Act
         LoginResponse response = await BuildHandler().Handle(
-            new ExchangeOAuthLoginTicketCommand { Ticket = RawTicket },
+            new ExchangeOAuthLoginTicketCommand { Ticket = RawTicket, BindingToken = BindingToken },
             CancellationToken.None);
 
         // Assert
         response.Should().BeSameAs(expected);
         _loginRepository.Verify(
-            repository => repository.ConsumeTicketAsync(OAuthPkce.Hash(RawTicket), Now, It.IsAny<CancellationToken>()),
+            repository => repository.ConsumeTicketAsync(
+                OAuthPkce.Hash(RawTicket),
+                OAuthPkce.Hash(BindingToken),
+                Now,
+                It.IsAny<CancellationToken>()),
             Times.Once);
         _userRepository.Verify(
             repository => repository.FindByIdAsync(userId, It.IsAny<CancellationToken>()),
@@ -112,13 +122,42 @@ public class ExchangeOAuthLoginTicketCommandHandlerTests
         // Act
         AppException exception = await Assert.ThrowsAsync<AppException>(
             () => BuildHandler().Handle(
-                new ExchangeOAuthLoginTicketCommand { Ticket = ticket },
+                new ExchangeOAuthLoginTicketCommand { Ticket = ticket, BindingToken = BindingToken },
                 CancellationToken.None));
 
         // Assert
         exception.Code.Should().Be(IdentityErrorCodes.OAuthTicketInvalid);
         _loginRepository.Verify(
-            repository => repository.ConsumeTicketAsync(It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
+            repository => repository.ConsumeTicketAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+        _sessionIssuer.Verify(
+            issuer => issuer.IssueAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Handle_EmptyBindingToken_ThrowsTicketInvalidWithoutConsuming(string bindingToken)
+    {
+        // Act
+        AppException exception = await Assert.ThrowsAsync<AppException>(
+            () => BuildHandler().Handle(
+                new ExchangeOAuthLoginTicketCommand { Ticket = RawTicket, BindingToken = bindingToken },
+                CancellationToken.None));
+
+        // Assert
+        exception.Code.Should().Be(IdentityErrorCodes.OAuthTicketInvalid);
+        _loginRepository.Verify(
+            repository => repository.ConsumeTicketAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()),
             Times.Never);
         _sessionIssuer.Verify(
             issuer => issuer.IssueAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()),
@@ -126,7 +165,7 @@ public class ExchangeOAuthLoginTicketCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_MissingExpiredOrConsumedTicket_ThrowsTicketInvalid()
+    public async Task Handle_MissingExpiredConsumedOrForeignBrowserTicket_ThrowsTicketInvalid()
     {
         // Arrange
         SetupTicket(null);
@@ -134,7 +173,7 @@ public class ExchangeOAuthLoginTicketCommandHandlerTests
         // Act
         AppException exception = await Assert.ThrowsAsync<AppException>(
             () => BuildHandler().Handle(
-                new ExchangeOAuthLoginTicketCommand { Ticket = RawTicket },
+                new ExchangeOAuthLoginTicketCommand { Ticket = RawTicket, BindingToken = BindingToken },
                 CancellationToken.None));
 
         // Assert
@@ -160,7 +199,7 @@ public class ExchangeOAuthLoginTicketCommandHandlerTests
         // Act
         AppException exception = await Assert.ThrowsAsync<AppException>(
             () => BuildHandler().Handle(
-                new ExchangeOAuthLoginTicketCommand { Ticket = RawTicket },
+                new ExchangeOAuthLoginTicketCommand { Ticket = RawTicket, BindingToken = BindingToken },
                 CancellationToken.None));
 
         // Assert
@@ -183,7 +222,7 @@ public class ExchangeOAuthLoginTicketCommandHandlerTests
         // Act
         AppException exception = await Assert.ThrowsAsync<AppException>(
             () => BuildHandler().Handle(
-                new ExchangeOAuthLoginTicketCommand { Ticket = RawTicket },
+                new ExchangeOAuthLoginTicketCommand { Ticket = RawTicket, BindingToken = BindingToken },
                 CancellationToken.None));
 
         // Assert

@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Constants;
 using Delobytes.App.Backend.Contracts.Secrets;
+using Delobytes.App.Backend.Contracts.Security;
 using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Infrastructure;
 using Delobytes.App.Backend.Infrastructure.Health;
@@ -18,12 +19,14 @@ internal static class ServiceCollectionExtensions
     /// Add cross-origin resource sharing (CORS) services and configures named CORS policies. See
     /// https://docs.asp.net/en/latest/security/cors.html
     /// </summary>
-    public static IServiceCollection AddCustomCors(this IServiceCollection services)
+    public static IServiceCollection AddCustomCors(this IServiceCollection services, IConfiguration configuration)
     {
+        string[] oauthFrontendOrigins = ReadOAuthFrontendOrigins(configuration);
+
         return services.AddCors(options =>
             {
                 // Create named CORS policies here which you can consume using application.UseCors("PolicyName")
-                // or a [EnableCors("PolicyName")] attribute on your controller or action.
+                // or a [EnableCors("PolicyName")] attribute on a controller or action.
                 options.AddPolicy(
                     CorsPolicyNames.AllowAny,
                     x => x
@@ -39,7 +42,41 @@ internal static class ServiceCollectionExtensions
                         // 5 seconds only and replays OPTIONS for almost every request. Chromium
                         // caps the value at 2 hours, so asking for more has no effect.
                         .SetPreflightMaxAge(TimeSpan.FromHours(2)));
+
+                // The ticket exchange relies on the HttpOnly browser-binding cookie, so the
+                // response must be readable with credentials and only by the frontend origin.
+                options.AddPolicy(
+                    CorsPolicies.OAuthFrontend,
+                    x =>
+                    {
+                        if (oauthFrontendOrigins.Length > 0)
+                        {
+                            x.WithOrigins(oauthFrontendOrigins);
+                        }
+
+                        x.AllowAnyMethod()
+                            .AllowAnyHeader()
+                            .AllowCredentials()
+                            .WithExposedHeaders(CorrelationHeaders.CorrelationId)
+                            .SetPreflightMaxAge(TimeSpan.FromHours(2));
+                    });
             });
+    }
+
+    private static string[] ReadOAuthFrontendOrigins(IConfiguration configuration)
+    {
+        string?[] callbackUrls =
+        {
+            configuration["OAuth:Yandex:FrontendCallbackUrl"],
+            configuration["OAuth:Google:FrontendCallbackUrl"],
+        };
+
+        return callbackUrls
+            .Where(url => Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
+                && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+            .Select(url => new Uri(url!).GetLeftPart(UriPartial.Authority))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
     }
 
     /// <summary>

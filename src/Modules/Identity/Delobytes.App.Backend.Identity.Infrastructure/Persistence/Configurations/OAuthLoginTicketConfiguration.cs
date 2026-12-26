@@ -23,6 +23,10 @@ public class OAuthLoginTicketConfiguration : IEntityTypeConfiguration<OAuthLogin
             .IsRequired()
             .HasMaxLength(64);
 
+        builder.Property(ticket => ticket.BindingHash)
+            .IsRequired()
+            .HasMaxLength(64);
+
         builder.Property(ticket => ticket.CreatedAt)
             .IsRequired();
 

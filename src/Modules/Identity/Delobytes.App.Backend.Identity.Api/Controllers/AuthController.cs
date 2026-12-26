@@ -1,11 +1,13 @@
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Contracts.Security;
 using Delobytes.App.Backend.Identity.Application.Commands;
 using Delobytes.App.Backend.Identity.Application.Errors;
 using Delobytes.App.Backend.Identity.Application.Models;
 using Delobytes.App.Backend.Identity.Application.Options;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -284,6 +286,7 @@ public class AuthController : TenantApiControllerBase
     [HttpGet("{provider}/callback")]
     [AllowAnonymous]
     [EnableRateLimiting("oauth-callback")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> OAuthCallback(
         [FromRoute] string provider,
         [FromQuery] string? code,
@@ -301,10 +304,6 @@ public class AuthController : TenantApiControllerBase
         }
 
         string? bindingToken = Request.Cookies[options.BindingCookieName];
-
-        Response.Cookies.Delete(
-            options.BindingCookieName,
-            new CookieOptions { Path = "/api/auth" });
 
         if (!string.IsNullOrWhiteSpace(error))
         {
@@ -368,15 +367,33 @@ public class AuthController : TenantApiControllerBase
     [HttpPost("oauth/exchange")]
     [AllowAnonymous]
     [EnableRateLimiting("oauth-callback")]
+    [EnableCors(CorsPolicies.OAuthFrontend)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<LoginResponse>> ExchangeOAuthTicket(
         [FromBody] OAuthExchangeRequest request,
         CancellationToken cancellationToken)
     {
-        LoginResponse response = await _mediator.Send(
-            new ExchangeOAuthLoginTicketCommand { Ticket = request.Ticket },
-            cancellationToken);
+        OAuthOptions options = _oauthOptions.Value;
+        string? bindingToken = Request.Cookies[options.BindingCookieName];
 
-        return Ok(response);
+        try
+        {
+            LoginResponse response = await _mediator.Send(
+                new ExchangeOAuthLoginTicketCommand
+                {
+                    Ticket = request.Ticket,
+                    BindingToken = bindingToken ?? string.Empty,
+                },
+                cancellationToken);
+
+            return Ok(response);
+        }
+        finally
+        {
+            Response.Cookies.Delete(
+                options.BindingCookieName,
+                new CookieOptions { Path = "/api/auth" });
+        }
     }
 
     private static OAuthProviderKind ParseProvider(string provider)
@@ -396,6 +413,12 @@ public class AuthController : TenantApiControllerBase
 
     private IActionResult RedirectWithError(string frontendCallbackUrl, string errorCode)
     {
+        // The binding cookie is kept only while a ticket is pending exchange; on a failed callback
+        // there is nothing to bind, so it is removed.
+        Response.Cookies.Delete(
+            _oauthOptions.Value.BindingCookieName,
+            new CookieOptions { Path = "/api/auth" });
+
         return Redirect(QueryHelpers.AddQueryString(frontendCallbackUrl, "error", errorCode));
     }
 }

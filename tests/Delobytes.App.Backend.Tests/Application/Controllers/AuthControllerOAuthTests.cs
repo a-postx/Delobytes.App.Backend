@@ -139,7 +139,7 @@ public class AuthControllerOAuthTests
     }
 
     [Fact]
-    public async Task OAuthCallback_ValidStateAndCookie_RedirectsToFrontendWithTicketAndDeletesCookie()
+    public async Task OAuthCallback_ValidStateAndCookie_RedirectsToFrontendWithTicketAndKeepsBindingCookie()
     {
         // Arrange
         SetupComplete(new CompleteOAuthCallbackResponse { Ticket = "one-time-ticket" });
@@ -159,8 +159,8 @@ public class AuthControllerOAuthTests
         RedirectResult redirect = result.Should().BeOfType<RedirectResult>().Subject;
         redirect.Url.Should().Be($"{GoogleFrontendCallback}?ticket=one-time-ticket");
 
-        string setCookie = context.Response.Headers.SetCookie.ToString();
-        setCookie.Should().Contain($"{BindingCookieName}=");
+        // The ticket is bound to this cookie and is exchanged only by the same browser.
+        context.Response.Headers.SetCookie.ToString().Should().BeEmpty();
 
         _mediator.Verify(
             mediator => mediator.Send(
@@ -195,6 +195,7 @@ public class AuthControllerOAuthTests
         // Assert
         RedirectResult redirect = result.Should().BeOfType<RedirectResult>().Subject;
         redirect.Url.Should().Be($"{YandexFrontendCallback}?error={expectedError}");
+        context.Response.Headers.SetCookie.ToString().Should().Contain($"{BindingCookieName}=");
         _mediator.Verify(
             mediator => mediator.Send(It.IsAny<CompleteOAuthCallbackCommand>(), It.IsAny<CancellationToken>()),
             Times.Never);
@@ -321,7 +322,7 @@ public class AuthControllerOAuthTests
     }
 
     [Fact]
-    public async Task ExchangeOAuthTicket_MapsTicketToCommandAndReturnsSession()
+    public async Task ExchangeOAuthTicket_MapsTicketAndBindingCookieToCommandAndDeletesCookie()
     {
         // Arrange
         LoginResponse expected = new LoginResponse
@@ -336,7 +337,8 @@ public class AuthControllerOAuthTests
             .Setup(mediator => mediator.Send(It.IsAny<ExchangeOAuthLoginTicketCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(expected);
 
-        AuthController controller = BuildController();
+        DefaultHttpContext context = BuildContextWithBindingCookie("binding-token");
+        AuthController controller = BuildController(context);
 
         // Act
         ActionResult<LoginResponse> result = await controller.ExchangeOAuthTicket(
@@ -346,9 +348,39 @@ public class AuthControllerOAuthTests
         // Assert
         OkObjectResult okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
         okResult.Value.Should().BeSameAs(expected);
+        context.Response.Headers.SetCookie.ToString().Should().Contain($"{BindingCookieName}=");
         _mediator.Verify(
             mediator => mediator.Send(
-                It.Is<ExchangeOAuthLoginTicketCommand>(command => command.Ticket == "ticket-value"),
+                It.Is<ExchangeOAuthLoginTicketCommand>(command =>
+                    command.Ticket == "ticket-value" &&
+                    command.BindingToken == "binding-token"),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task ExchangeOAuthTicket_MissingBindingCookie_PassesEmptyBindingToken()
+    {
+        // Arrange
+        LoginResponse expected = new LoginResponse { AccessToken = "jwt-token", UserId = Guid.NewGuid() };
+
+        _mediator
+            .Setup(mediator => mediator.Send(It.IsAny<ExchangeOAuthLoginTicketCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expected);
+
+        AuthController controller = BuildController();
+
+        // Act
+        await controller.ExchangeOAuthTicket(
+            new OAuthExchangeRequest { Ticket = "ticket-value" },
+            CancellationToken.None);
+
+        // Assert
+        _mediator.Verify(
+            mediator => mediator.Send(
+                It.Is<ExchangeOAuthLoginTicketCommand>(command =>
+                    command.Ticket == "ticket-value" &&
+                    command.BindingToken == string.Empty),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }

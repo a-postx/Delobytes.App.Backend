@@ -34,7 +34,7 @@ public class ExchangeOAuthLoginTicketCommandHandler : IRequestHandler<ExchangeOA
         ExchangeOAuthLoginTicketCommand request,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Ticket))
+        if (string.IsNullOrWhiteSpace(request.Ticket) || string.IsNullOrWhiteSpace(request.BindingToken))
         {
             throw new AppException(IdentityErrorCodes.OAuthTicketInvalid);
         }
@@ -43,6 +43,7 @@ public class ExchangeOAuthLoginTicketCommandHandler : IRequestHandler<ExchangeOA
 
         OAuthLoginTicket? ticket = await _loginRepository.ConsumeTicketAsync(
             OAuthPkce.Hash(request.Ticket),
+            OAuthPkce.Hash(request.BindingToken),
             now,
             cancellationToken);
 

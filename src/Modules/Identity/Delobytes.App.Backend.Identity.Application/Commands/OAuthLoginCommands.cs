@@ -78,4 +78,10 @@ public class ExchangeOAuthLoginTicketCommand : IRequest<LoginResponse>
     /// Gets or sets the raw ticket issued by the callback.
     /// </summary>
     public string Ticket { get; set; } = default!;
+
+    /// <summary>
+    /// Gets or sets the browser-binding token from the HttpOnly cookie. The ticket is redeemable
+    /// only by the browser that completed the provider callback.
+    /// </summary>
+    public string BindingToken { get; set; } = default!;
 }

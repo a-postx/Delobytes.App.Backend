@@ -16,6 +16,12 @@ public class OAuthLoginTicket
     /// </summary>
     public string TicketHash { get; set; } = default!;
 
+    /// <summary>
+    /// Gets or sets the lower-case hex SHA-256 of the browser-binding cookie value that completed
+    /// the provider callback. The ticket can only be exchanged by the same browser.
+    /// </summary>
+    public string BindingHash { get; set; } = default!;
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset ExpiresAt { get; set; }

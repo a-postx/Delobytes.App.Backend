@@ -119,7 +119,7 @@ internal static class ApiSurface
             options.AddPolicy("reset-password", httpContext => PerClientAddress(httpContext, resetPasswordPermitLimit));
         });
 
-        builder.Services.AddCustomCors();
+        builder.Services.AddCustomCors(builder.Configuration);
 
         return builder;
     }

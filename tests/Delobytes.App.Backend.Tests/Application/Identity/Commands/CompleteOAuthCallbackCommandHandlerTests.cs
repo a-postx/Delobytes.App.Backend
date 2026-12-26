@@ -170,6 +170,8 @@ public class CompleteOAuthCallbackCommandHandlerTests
         ticket.UserId.Should().Be(user.Id);
         ticket.TicketHash.Should().Be(OAuthPkce.Hash(response.Ticket));
         ticket.TicketHash.Should().NotBe(response.Ticket);
+        ticket.BindingHash.Should().Be(OAuthPkce.Hash(BindingToken));
+        ticket.BindingHash.Should().NotBe(BindingToken);
         ticket.CreatedAt.Should().Be(Now);
         ticket.ExpiresAt.Should().Be(Now.AddSeconds(60));
         ticket.ConsumedAt.Should().BeNull();
@@ -216,6 +218,7 @@ public class CompleteOAuthCallbackCommandHandlerTests
         OAuthLoginTicket ticket = Assert.Single(_addedTickets);
         ticket.UserId.Should().Be(user.Id);
         ticket.TicketHash.Should().Be(OAuthPkce.Hash(response.Ticket));
+        ticket.BindingHash.Should().Be(OAuthPkce.Hash(BindingToken));
         _loginRepository.Verify(
             repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),
             Times.Once);

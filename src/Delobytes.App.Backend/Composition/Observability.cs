@@ -32,6 +32,7 @@ internal static class Observability
                 "/api/auth/change-password",
                 "/api/auth/yandex/callback",
                 "/api/auth/google/callback",
+                "/api/auth/oauth/exchange",
                 "/api/auth/create-tenant",
                 "/api/tenant/switch",
                 "/api/tenant/invitations",

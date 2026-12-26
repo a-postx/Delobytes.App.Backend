@@ -33,14 +33,19 @@ public interface IOAuthLoginRepository
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Atomically consumes an active ticket matching the hash.
+    /// Atomically consumes an active ticket matching the hash and the browser-binding hash.
     /// </summary>
     /// <param name="ticketHash">Lower-case hex SHA-256 of the presented ticket.</param>
+    /// <param name="bindingHash">Lower-case hex SHA-256 of the browser-binding cookie value.</param>
     /// <param name="now">Current instant.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The consumed ticket, or <see langword="null"/> when it is missing, expired or already used.</returns>
+    /// <returns>
+    /// The consumed ticket, or <see langword="null"/> when it is missing, expired, already used
+    /// or belongs to another browser.
+    /// </returns>
     public Task<OAuthLoginTicket?> ConsumeTicketAsync(
         string ticketHash,
+        string bindingHash,
         DateTimeOffset now,
         CancellationToken cancellationToken);
 

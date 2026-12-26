@@ -94,6 +94,7 @@ public class CompleteOAuthCallbackCommandHandler : IRequestHandler<CompleteOAuth
             Id = EntityId.New(),
             UserId = user.Id,
             TicketHash = OAuthPkce.Hash(ticket),
+            BindingHash = OAuthPkce.Hash(request.BindingToken),
             CreatedAt = now,
             ExpiresAt = now.Add(_options.TicketLifetime),
         });
