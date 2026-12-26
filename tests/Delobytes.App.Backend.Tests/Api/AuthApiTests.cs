@@ -257,7 +257,7 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 
         JsonElement body = await ReadJsonAsync(exchange);
         body.GetProperty("accessToken").GetString().Should().NotBeNullOrWhiteSpace();
-        body.GetProperty("requiresTenantSetup").GetBoolean().Should().BeTrue();
+        body.GetProperty("userId").GetGuid().Should().NotBeEmpty();
 
         // The ticket is single-use: a replay cannot mint a second session.
         using HttpResponseMessage replay = await PostJsonAsync("/api/auth/oauth/exchange", new { ticket });
