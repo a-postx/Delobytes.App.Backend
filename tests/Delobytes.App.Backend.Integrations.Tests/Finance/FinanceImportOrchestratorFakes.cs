@@ -339,7 +339,11 @@ internal sealed class RecordingJobRunExecutionScope : IJobRunExecutionScope
 
     public Guid? LastJobRunId { get; private set; }
 
-    public IDisposable EnterScope(Guid jobRunId, Guid? connectionId = null, Guid? channelId = null)
+    public IDisposable EnterScope(
+        Guid jobRunId,
+        Guid? connectionId = null,
+        Guid? channelId = null,
+        string? channelCode = null)
     {
         Entered++;
         LastJobRunId = jobRunId;

@@ -15,6 +15,11 @@ public interface IJobRunExecutionScope
     /// <param name="jobRunId">JobRun identifier.</param>
     /// <param name="connectionId">Connection the run imports through, where known.</param>
     /// <param name="channelId">Channel of that connection, where known.</param>
+    /// <param name="channelCode">Channel code, where known.</param>
     /// <returns>Scope that restores the previous value when disposed.</returns>
-    public IDisposable EnterScope(Guid jobRunId, Guid? connectionId = null, Guid? channelId = null);
+    public IDisposable EnterScope(
+        Guid jobRunId,
+        Guid? connectionId = null,
+        Guid? channelId = null,
+        string? channelCode = null);
 }

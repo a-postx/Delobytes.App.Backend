@@ -26,4 +26,10 @@ public interface IJobRunExecutionContext
     /// processing.
     /// </summary>
     public Guid? ChannelId { get; }
+
+    /// <summary>
+    /// Gets the channel code (for example "wildberries") of the connection the current run
+    /// imports through. Null outside of JobRun processing or when it was not supplied.
+    /// </summary>
+    public string? ChannelCode { get; }
 }

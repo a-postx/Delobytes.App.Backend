@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Delobytes.App.Backend.Contracts.Observability;
 using Delobytes.App.Backend.Integrations.Application.DTOs;
 using Delobytes.App.Backend.Integrations.Application.Events;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
@@ -160,7 +161,11 @@ public class ProductsImportOrchestrator
         // Correlates every HTTP call made through apiClient below with this JobRun, so
         // RawApiResponseCaptureHandler can attribute captured rows to it. Restored on dispose
         // regardless of outcome.
-        using (IDisposable scope = _executionScope.EnterScope(jobRun.Id, connection.Id, connection.ChannelId))
+        using (IDisposable scope = _executionScope.EnterScope(
+            jobRun.Id,
+            connection.Id,
+            connection.ChannelId,
+            connection.SystemChannelTemplate.Code))
         {
             try
             {
@@ -664,10 +669,16 @@ public class ProductsImportOrchestrator
 
     private async Task FailJobAsync(JobRun jobRun, string errorMessage, CancellationToken cancellationToken)
     {
+        DateTimeOffset completedAt = _timeProvider.GetUtcNow();
         jobRun.Status = JobStatus.Failed;
         jobRun.Error = errorMessage;
-        jobRun.CompletedAt = _timeProvider.GetUtcNow();
+        jobRun.CompletedAt = completedAt;
         await _jobRunRepository.UpdateAsync(jobRun, cancellationToken);
+
+        DelobytesMetrics.RecordJobFinished(
+            jobRun.JobType.ToString(),
+            jobRun.Status.ToString(),
+            completedAt - (jobRun.StartedAt ?? jobRun.CreatedAt));
 
         try
         {

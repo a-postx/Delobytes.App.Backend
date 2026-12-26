@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Identity;
+using Delobytes.App.Backend.Contracts.Observability;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Application.Models;
@@ -189,7 +190,11 @@ public class FinanceImportOrchestrator
 
         // Correlates every HTTP call made through the finance source with this JobRun, so
         // RawApiResponseCaptureHandler can attribute captured rows to it.
-        using (IDisposable scope = _executionScope.EnterScope(run.Id, connection.Id, connection.ChannelId))
+        using (IDisposable scope = _executionScope.EnterScope(
+            run.Id,
+            connection.Id,
+            connection.ChannelId,
+            connection.SystemChannelTemplate.Code))
         {
             try
             {
@@ -471,6 +476,11 @@ public class FinanceImportOrchestrator
         run.CompletedAt = now;
 
         await _jobRuns.UpdateAsync(run, cancellationToken);
+
+        DelobytesMetrics.RecordJobFinished(
+            run.JobType.ToString(),
+            run.Status.ToString(),
+            now - (run.StartedAt ?? run.CreatedAt));
     }
 
     private async Task DeferAsync(JobRun run, DateTimeOffset? retryAt)

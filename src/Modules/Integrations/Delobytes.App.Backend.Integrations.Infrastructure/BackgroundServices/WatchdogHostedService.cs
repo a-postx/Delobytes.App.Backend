@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Contracts.Observability;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Options;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
@@ -208,11 +209,17 @@ public class WatchdogHostedService : BackgroundService
                 ? $"Job stayed Pending for more than {stuckJob.TimeoutMinutes} minutes without being dispatched"
                 : $"Job exceeded timeout of {stuckJob.TimeoutMinutes} minutes";
 
+            DateTimeOffset completedAt = _timeProvider.GetUtcNow();
             jobRun.Status = JobStatus.Failed;
             jobRun.Error = error;
-            jobRun.CompletedAt = _timeProvider.GetUtcNow();
+            jobRun.CompletedAt = completedAt;
 
             await jobRunRepository.UpdateAsync(jobRun, cancellationToken);
+
+            DelobytesMetrics.RecordJobFinished(
+                jobRun.JobType.ToString(),
+                jobRun.Status.ToString(),
+                completedAt - (jobRun.StartedAt ?? jobRun.CreatedAt));
 
             _logger.LogWarning(
                 "WatchdogHostedService: JobRun {JobRunId} ({JobType}, tenant {TenantId}) failed from {StuckStatus} after {TimeoutMinutes} minute(s): {Error}",

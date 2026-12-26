@@ -42,6 +42,14 @@ public class EmailMessageRepository : IEmailMessageRepository
     }
 
     /// <inheritdoc/>
+    public Task<int> CountPendingAsync(CancellationToken cancellationToken)
+    {
+        return _context.EmailMessages.CountAsync(
+            message => message.Status == EmailMessageStatus.Pending,
+            cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
         return _context.SaveChangesAsync(cancellationToken);

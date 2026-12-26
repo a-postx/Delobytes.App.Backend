@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Contracts.Observability;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
@@ -47,7 +48,8 @@ public sealed class BatchImportFinalizer
         jobRun.RecordsUpdated = totals.TotalUpdated;
         jobRun.RecordsSkipped = totals.TotalSkipped;
         jobRun.RecordsFailed = totals.TotalFailed;
-        jobRun.CompletedAt = _timeProvider.GetUtcNow();
+        DateTimeOffset completedAt = _timeProvider.GetUtcNow();
+        jobRun.CompletedAt = completedAt;
 
         bool hasErrors = totals.TotalFailed > 0 || totals.CombinedErrors != null;
 
@@ -88,6 +90,11 @@ public sealed class BatchImportFinalizer
 
             return BatchImportFinalizationResult.AlreadyFinalized;
         }
+
+        DelobytesMetrics.RecordJobFinished(
+            jobRun.JobType.ToString(),
+            jobRun.Status.ToString(),
+            completedAt - (jobRun.StartedAt ?? jobRun.CreatedAt));
 
         _logger.LogInformation(
             "JobRun {JobRunId} finalised with status {Status}, total Created={Created}, Updated={Updated}, Skipped={Skipped}, Failed={Failed}",

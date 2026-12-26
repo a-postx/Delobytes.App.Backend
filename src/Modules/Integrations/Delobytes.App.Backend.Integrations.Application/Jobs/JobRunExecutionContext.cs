@@ -25,15 +25,23 @@ public class JobRunExecutionContext : IJobRunExecutionContext, IJobRunExecutionS
     /// <inheritdoc/>
     public Guid? ChannelId => _ambientRun.Value?.ChannelId;
 
+    /// <inheritdoc/>
+    public string? ChannelCode => _ambientRun.Value?.ChannelCode;
+
     /// <summary>
     /// Sets the current run for the duration of its processing.
     /// </summary>
     /// <param name="jobRunId">JobRun identifier.</param>
     /// <param name="connectionId">Connection the run imports through, where known.</param>
     /// <param name="channelId">Channel of that connection, where known.</param>
-    public void SetCurrent(Guid jobRunId, Guid? connectionId = null, Guid? channelId = null)
+    /// <param name="channelCode">Channel code, where known.</param>
+    public void SetCurrent(
+        Guid jobRunId,
+        Guid? connectionId = null,
+        Guid? channelId = null,
+        string? channelCode = null)
     {
-        _ambientRun.Value = new AmbientRun(jobRunId, connectionId, channelId);
+        _ambientRun.Value = new AmbientRun(jobRunId, connectionId, channelId, channelCode);
     }
 
     /// <summary>
@@ -53,10 +61,15 @@ public class JobRunExecutionContext : IJobRunExecutionContext, IJobRunExecutionS
     /// <param name="jobRunId">JobRun identifier.</param>
     /// <param name="connectionId">Connection the run imports through, where known.</param>
     /// <param name="channelId">Channel of that connection, where known.</param>
-    public IDisposable EnterScope(Guid jobRunId, Guid? connectionId = null, Guid? channelId = null)
+    /// <param name="channelCode">Channel code, where known.</param>
+    public IDisposable EnterScope(
+        Guid jobRunId,
+        Guid? connectionId = null,
+        Guid? channelId = null,
+        string? channelCode = null)
     {
         AmbientRun? previous = _ambientRun.Value;
-        _ambientRun.Value = new AmbientRun(jobRunId, connectionId, channelId);
+        _ambientRun.Value = new AmbientRun(jobRunId, connectionId, channelId, channelCode);
 
         return new Scope(previous);
     }
@@ -65,7 +78,7 @@ public class JobRunExecutionContext : IJobRunExecutionContext, IJobRunExecutionS
     /// What a captured raw response is attributed to: the run itself, plus the cabinet and channel
     /// it went through. The last two are optional because they are not needed to identify a run.
     /// </summary>
-    private sealed record AmbientRun(Guid JobRunId, Guid? ConnectionId, Guid? ChannelId);
+    private sealed record AmbientRun(Guid JobRunId, Guid? ConnectionId, Guid? ChannelId, string? ChannelCode);
 
     private sealed class Scope : IDisposable
     {

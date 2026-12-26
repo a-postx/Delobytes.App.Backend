@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Contracts.Observability;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Domain.Enums;
@@ -27,11 +28,17 @@ public sealed class JobRunLifecycle
     /// <param name="cancellationToken">Unused; the write deliberately bypasses the caller's token.</param>
     public async Task FailAsync(JobRun jobRun, string error, CancellationToken cancellationToken)
     {
+        DateTimeOffset completedAt = _timeProvider.GetUtcNow();
         jobRun.Status = JobStatus.Failed;
         jobRun.Error = error;
-        jobRun.CompletedAt = _timeProvider.GetUtcNow();
+        jobRun.CompletedAt = completedAt;
 
         await _jobRunRepository.UpdateAsync(jobRun, CancellationToken.None);
+
+        DelobytesMetrics.RecordJobFinished(
+            jobRun.JobType.ToString(),
+            jobRun.Status.ToString(),
+            completedAt - (jobRun.StartedAt ?? jobRun.CreatedAt));
     }
 
     /// <summary>

@@ -22,6 +22,13 @@ public interface IEmailMessageRepository
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Counts outbox rows waiting to be sent.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The number of pending messages.</returns>
+    public Task<int> CountPendingAsync(CancellationToken cancellationToken);
+
+    /// <summary>
     /// Persists the outcome of a batch.
     /// </summary>
     /// <returns>A task representing the operation.</returns>

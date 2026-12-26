@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Contracts.Observability;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Options;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
@@ -72,6 +73,13 @@ public class RawApiResponseCaptureHandler : DelegatingHandler
         {
             HttpResponseMessage response = await base.SendAsync(request, cancellationToken);
 
+            if (!response.IsSuccessStatusCode)
+            {
+                DelobytesMetrics.RecordChannelRequestFailed(
+                    _jobRunExecutionContext.ChannelCode ?? "unknown",
+                    (int)response.StatusCode);
+            }
+
             // Buffers the content into memory: this read does not consume the stream the API
             // client still needs to deserialize afterwards (HttpContent replays buffered reads).
             string responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -98,6 +106,10 @@ public class RawApiResponseCaptureHandler : DelegatingHandler
             // Network-level failures (including retries exhausted by the resilience handler
             // further down the pipeline) never reach the API client as an HttpResponseMessage,
             // so this is the only place able to record that the call was attempted at all.
+            DelobytesMetrics.RecordChannelRequestFailed(
+                _jobRunExecutionContext.ChannelCode ?? "unknown",
+                0);
+
             await CaptureAsync(
                 jobRunId.Value,
                 request,

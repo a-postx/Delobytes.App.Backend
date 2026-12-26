@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Delobytes.App.Backend.Contracts.Observability;
 using Delobytes.App.Backend.Notifications.Application.Interfaces;
 using Delobytes.App.Backend.Notifications.Application.Options;
 using Delobytes.App.Backend.Notifications.Application.Templates;
@@ -46,6 +47,9 @@ public sealed class EmailMessageProcessor
         DateTimeOffset now = _timeProvider.GetUtcNow();
         TimeSpan stuckTimeout = TimeSpan.FromMinutes(_options.Dispatch.StuckSendingMinutes);
 
+        int pending = await _repository.CountPendingAsync(cancellationToken);
+        DelobytesMetrics.ReportEmailOutboxPending(pending);
+
         IReadOnlyList<EmailMessage> batch = await _repository.ClaimBatchAsync(
             _options.Dispatch.BatchSize, now, stuckTimeout, cancellationToken);
 
@@ -65,6 +69,7 @@ public sealed class EmailMessageProcessor
                     message.Id,
                     message.Purpose);
 
+                DelobytesMetrics.RecordEmailProcessed(message.Purpose.ToString(), "failed");
                 message.Status = EmailMessageStatus.Failed;
                 message.LastError = $"Unknown template for purpose '{message.Purpose}'.";
                 continue;
@@ -78,6 +83,7 @@ public sealed class EmailMessageProcessor
 
                 if (result.Accepted)
                 {
+                    DelobytesMetrics.RecordEmailProcessed(message.Purpose.ToString(), "sent");
                     message.Status = EmailMessageStatus.Sent;
                     message.SentAt = now;
                     message.ProviderMessageId = result.ProviderMessageId;
@@ -91,6 +97,7 @@ public sealed class EmailMessageProcessor
                 }
                 else
                 {
+                    DelobytesMetrics.RecordEmailProcessed(message.Purpose.ToString(), "failed");
                     RecordFailure(message, result.Error, now);
                     _logger.LogError(
                         "Email message {EmailMessageId} ({DedupeKey}, {Purpose}, attempt {AttemptCount}) rejected: {Error}",
@@ -103,6 +110,7 @@ public sealed class EmailMessageProcessor
             }
             catch (Exception ex)
             {
+                DelobytesMetrics.RecordEmailProcessed(message.Purpose.ToString(), "failed");
                 RecordFailure(message, ex.Message, now);
                 _logger.LogError(
                     ex,
