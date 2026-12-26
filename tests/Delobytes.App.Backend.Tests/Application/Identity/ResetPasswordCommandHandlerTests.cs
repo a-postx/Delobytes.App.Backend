@@ -15,7 +15,7 @@ public class ResetPasswordCommandHandlerTests
     private readonly Mock<IUserTokenRepository> _tokenRepository = new();
     private readonly Mock<IUserTokenHasher> _tokenHasher = new();
     private readonly Mock<IPasswordHasher> _passwordHasher = new();
-    private readonly Mock<ITokenValidityCache> _tokenValidityCache = new();
+    private readonly Mock<IUserAuthorizationCache> _authorizationCache = new();
     private readonly ResetPasswordCommandHandler _handler;
 
     public ResetPasswordCommandHandlerTests()
@@ -26,7 +26,7 @@ public class ResetPasswordCommandHandlerTests
             _tokenRepository.Object,
             _tokenHasher.Object,
             _passwordHasher.Object,
-            _tokenValidityCache.Object,
+            _authorizationCache.Object,
             new FixedTimeProvider(Now));
     }
 
@@ -93,7 +93,7 @@ public class ResetPasswordCommandHandlerTests
         token.ConsumedAt.Should().Be(Now);
 
         _tokenRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
-        _tokenValidityCache.Verify(c => c.Invalidate(user.Id), Times.Once);
+        _authorizationCache.Verify(c => c.InvalidateUser(user.Id), Times.Once);
     }
 
     [Fact]

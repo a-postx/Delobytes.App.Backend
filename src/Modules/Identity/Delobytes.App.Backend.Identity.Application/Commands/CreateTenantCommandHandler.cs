@@ -39,6 +39,7 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
     private readonly ITenantRepository _tenantRepository;
     private readonly ITenantMembershipRepository _membershipRepository;
     private readonly IJwtTokenService _jwtTokenService;
+    private readonly IUserAuthorizationCache _authorizationCache;
     private readonly MultitenancyOptions _options;
     private readonly TimeProvider _timeProvider;
 
@@ -47,6 +48,7 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
         ITenantRepository tenantRepository,
         ITenantMembershipRepository membershipRepository,
         IJwtTokenService jwtTokenService,
+        IUserAuthorizationCache authorizationCache,
         IOptions<MultitenancyOptions> options,
         TimeProvider timeProvider)
     {
@@ -54,6 +56,7 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
         _tenantRepository = tenantRepository;
         _membershipRepository = membershipRepository;
         _jwtTokenService = jwtTokenService;
+        _authorizationCache = authorizationCache;
         _options = options.Value;
         _timeProvider = timeProvider;
     }
@@ -115,6 +118,7 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
         // Both repositories share the same DbContext unit of work,
         // so one SaveChanges call persists both the tenant and the membership.
         await _tenantRepository.SaveChangesAsync(cancellationToken);
+        _authorizationCache.Invalidate(request.UserId, tenant.Id);
 
         string token = _jwtTokenService.GenerateToken(request.UserId, tenant.Id, Role.Administrator);
 

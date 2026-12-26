@@ -217,6 +217,7 @@ public class InvitationTenantScopedFlowTests
                 new TenantMembershipRepository(ctx),
                 new UserRepository(ctx),
                 FakeJwt().Object,
+                Mock.Of<IUserAuthorizationCache>(),
                 TimeProvider.System);
 
             Func<Task<AcceptInvitationResponse>> act = () => acceptHandler.Handle(
@@ -300,6 +301,7 @@ public class InvitationTenantScopedFlowTests
                 new TenantMembershipRepository(ctx),
                 new UserRepository(ctx),
                 FakeJwt().Object,
+                Mock.Of<IUserAuthorizationCache>(),
                 TimeProvider.System);
 
             Func<Task<AcceptInvitationResponse>> act = () => acceptHandler.Handle(

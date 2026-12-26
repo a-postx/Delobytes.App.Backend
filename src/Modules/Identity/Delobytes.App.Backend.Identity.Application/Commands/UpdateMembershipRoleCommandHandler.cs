@@ -41,10 +41,14 @@ public class UpdateMembershipRoleResponse
 public class UpdateMembershipRoleCommandHandler : IRequestHandler<UpdateMembershipRoleCommand, UpdateMembershipRoleResponse>
 {
     private readonly ITenantMembershipRepository _membershipRepository;
+    private readonly IUserAuthorizationCache _authorizationCache;
 
-    public UpdateMembershipRoleCommandHandler(ITenantMembershipRepository membershipRepository)
+    public UpdateMembershipRoleCommandHandler(
+        ITenantMembershipRepository membershipRepository,
+        IUserAuthorizationCache authorizationCache)
     {
         _membershipRepository = membershipRepository;
+        _authorizationCache = authorizationCache;
     }
 
     /// <inheritdoc/>
@@ -74,6 +78,7 @@ public class UpdateMembershipRoleCommandHandler : IRequestHandler<UpdateMembersh
         targetMembership.Role = request.NewRole;
 
         await _membershipRepository.SaveChangesAsync(cancellationToken);
+        _authorizationCache.Invalidate(targetMembership.UserId, targetMembership.TenantId);
 
         return new UpdateMembershipRoleResponse
         {

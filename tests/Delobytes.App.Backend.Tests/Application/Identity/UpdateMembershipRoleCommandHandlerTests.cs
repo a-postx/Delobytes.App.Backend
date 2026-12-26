@@ -10,12 +10,16 @@ namespace Delobytes.App.Backend.Tests.Application.Identity;
 public class UpdateMembershipRoleCommandHandlerTests
 {
     private readonly Mock<ITenantMembershipRepository> _membershipRepository;
+    private readonly Mock<IUserAuthorizationCache> _authorizationCache;
     private readonly UpdateMembershipRoleCommandHandler _handler;
 
     public UpdateMembershipRoleCommandHandlerTests()
     {
         _membershipRepository = new Mock<ITenantMembershipRepository>();
-        _handler = new UpdateMembershipRoleCommandHandler(_membershipRepository.Object);
+        _authorizationCache = new Mock<IUserAuthorizationCache>();
+        _handler = new UpdateMembershipRoleCommandHandler(
+            _membershipRepository.Object,
+            _authorizationCache.Object);
     }
 
     private static TenantMembership BuildMembership(Guid userId, Guid tenantId, Role role)
@@ -195,6 +199,7 @@ public class UpdateMembershipRoleCommandHandlerTests
         response.Role.Should().Be("Manager");
 
         _membershipRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _authorizationCache.Verify(c => c.Invalidate(targetUserId, tenantId), Times.Once);
     }
 
     [Fact]

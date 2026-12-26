@@ -18,6 +18,7 @@ public class CreateTenantCommandHandlerTests
     private readonly Mock<ITenantRepository> _tenantRepo;
     private readonly Mock<ITenantMembershipRepository> _membershipRepo;
     private readonly Mock<IJwtTokenService> _jwtService;
+    private readonly Mock<IUserAuthorizationCache> _authorizationCache;
     private readonly Mock<IOptions<MultitenancyOptions>> _options;
 
     public CreateTenantCommandHandlerTests()
@@ -26,6 +27,7 @@ public class CreateTenantCommandHandlerTests
         _tenantRepo = new Mock<ITenantRepository>();
         _membershipRepo = new Mock<ITenantMembershipRepository>();
         _jwtService = new Mock<IJwtTokenService>();
+        _authorizationCache = new Mock<IUserAuthorizationCache>();
         _options = new Mock<IOptions<MultitenancyOptions>>();
 
         _options.Setup(o => o.Value).Returns(new MultitenancyOptions { MaxTenantsPerUser = 2 });
@@ -37,6 +39,7 @@ public class CreateTenantCommandHandlerTests
             _tenantRepo.Object,
             _membershipRepo.Object,
             _jwtService.Object,
+            _authorizationCache.Object,
             _options.Object,
             TimeProvider.System);
 

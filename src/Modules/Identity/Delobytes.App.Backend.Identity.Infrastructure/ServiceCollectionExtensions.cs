@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Text;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Authorization;
@@ -7,9 +8,9 @@ using Delobytes.App.Backend.Contracts.Modules;
 using Delobytes.App.Backend.Contracts.Notifications;
 using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
+using Delobytes.App.Backend.Identity.Application.Models;
 using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Identity.Application.Services;
-using Delobytes.App.Backend.Identity.Domain.Entities;
 using Delobytes.App.Backend.Identity.Infrastructure.BackgroundServices;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
 using Delobytes.App.Backend.Identity.Infrastructure.Services;
@@ -93,7 +94,7 @@ public static class ServiceCollectionExtensions
 
         services.Configure<OAuthLoginCleanupOptions>(configuration.GetSection("OAuthLoginCleanup"));
 
-        services.AddSingleton<ITokenValidityCache, TokenValidityCache>();
+        services.AddSingleton<IUserAuthorizationCache, UserAuthorizationCache>();
 
         // Every authentication entry point issues its session through this service.
         services.AddScoped<IUserSessionIssuer, UserSessionIssuer>();
@@ -163,8 +164,10 @@ public static class ServiceCollectionExtensions
             {
                 OnTokenValidated = async context =>
                 {
-                    string? subject = context.Principal?.FindFirst(JwtClaimNames.Subject)?.Value;
-                    string? issuedAt = context.Principal?.FindFirst(JwtClaimNames.IssuedAt)?.Value;
+                    ClaimsPrincipal? principal = context.Principal;
+                    string? subject = principal?.FindFirst(JwtClaimNames.Subject)?.Value;
+                    string? issuedAt = principal?.FindFirst(JwtClaimNames.IssuedAt)?.Value;
+                    string? tenantClaim = principal?.FindFirst(JwtClaimNames.TenantId)?.Value;
 
                     if (!Guid.TryParse(subject, out Guid userId)
                         || !long.TryParse(issuedAt, NumberStyles.Integer, CultureInfo.InvariantCulture, out long issuedAtSeconds))
@@ -173,27 +176,76 @@ public static class ServiceCollectionExtensions
                         return;
                     }
 
-                    ITokenValidityCache cache = context.HttpContext.RequestServices
-                        .GetRequiredService<ITokenValidityCache>();
+                    Guid? tenantId = null;
 
-                    if (!cache.TryGet(userId, out DateTimeOffset? tokensValidAfter))
+                    if (!string.IsNullOrEmpty(tenantClaim))
+                    {
+                        if (!Guid.TryParse(tenantClaim, out Guid parsedTenantId))
+                        {
+                            context.Fail("Token has an invalid tenant identifier.");
+                            return;
+                        }
+
+                        tenantId = parsedTenantId;
+                    }
+
+                    IUserAuthorizationCache cache = context.HttpContext.RequestServices
+                        .GetRequiredService<IUserAuthorizationCache>();
+
+                    if (!cache.TryGet(userId, tenantId, out UserAuthorizationSnapshot? snapshot))
                     {
                         IUserRepository users = context.HttpContext.RequestServices
                             .GetRequiredService<IUserRepository>();
 
-                        User? user = await users.FindByIdAsync(userId, context.HttpContext.RequestAborted);
-                        tokensValidAfter = user?.TokensValidAfter;
-                        cache.Set(userId, tokensValidAfter);
+                        snapshot = await users.FindAuthorizationSnapshotAsync(
+                            userId,
+                            tenantId,
+                            context.HttpContext.RequestAborted);
+
+                        cache.Set(userId, tenantId, snapshot);
+                    }
+
+                    if (snapshot is null || !snapshot.UserIsActive)
+                    {
+                        context.Fail("User account is inactive or does not exist.");
+                        return;
                     }
 
                     // iat has one-second precision. Comparing whole seconds accepts tokens
                     // issued in the same second as the password change, so a fresh login is
                     // never rejected; earlier tokens are still revoked. Grace is under one second.
-                    if (tokensValidAfter.HasValue
-                        && issuedAtSeconds < tokensValidAfter.Value.ToUnixTimeSeconds())
+                    if (snapshot.TokensValidAfter.HasValue
+                        && issuedAtSeconds < snapshot.TokensValidAfter.Value.ToUnixTimeSeconds())
                     {
                         context.Fail("Token was revoked by a password change.");
+                        return;
                     }
+
+                    if (!tenantId.HasValue)
+                    {
+                        return;
+                    }
+
+                    if (!snapshot.MembershipIsActive || !snapshot.Role.HasValue || !snapshot.TenantIsActive)
+                    {
+                        context.Fail("Tenant membership is not active.");
+                        return;
+                    }
+
+                    ClaimsIdentity? identity = principal?.Identity as ClaimsIdentity;
+
+                    if (identity is null)
+                    {
+                        context.Fail("Token principal has no identity.");
+                        return;
+                    }
+
+                    foreach (Claim roleClaim in identity.FindAll(JwtClaimNames.Role).ToArray())
+                    {
+                        identity.RemoveClaim(roleClaim);
+                    }
+
+                    identity.AddClaim(new Claim(JwtClaimNames.Role, snapshot.Role.Value.ToString()));
                 },
             };
         });

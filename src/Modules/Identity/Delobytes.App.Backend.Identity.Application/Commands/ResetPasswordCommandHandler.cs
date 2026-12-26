@@ -23,20 +23,20 @@ public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand,
     private readonly IUserTokenRepository _tokenRepository;
     private readonly IUserTokenHasher _tokenHasher;
     private readonly IPasswordHasher _passwordHasher;
-    private readonly ITokenValidityCache _tokenValidityCache;
+    private readonly IUserAuthorizationCache _authorizationCache;
     private readonly TimeProvider _timeProvider;
 
     public ResetPasswordCommandHandler(
         IUserTokenRepository tokenRepository,
         IUserTokenHasher tokenHasher,
         IPasswordHasher passwordHasher,
-        ITokenValidityCache tokenValidityCache,
+        IUserAuthorizationCache authorizationCache,
         TimeProvider timeProvider)
     {
         _tokenRepository = tokenRepository;
         _tokenHasher = tokenHasher;
         _passwordHasher = passwordHasher;
-        _tokenValidityCache = tokenValidityCache;
+        _authorizationCache = authorizationCache;
         _timeProvider = timeProvider;
     }
 
@@ -85,7 +85,7 @@ public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand,
 
         await _tokenRepository.SaveChangesAsync(cancellationToken);
 
-        _tokenValidityCache.Invalidate(user.Id);
+        _authorizationCache.InvalidateUser(user.Id);
 
         return Unit.Value;
     }

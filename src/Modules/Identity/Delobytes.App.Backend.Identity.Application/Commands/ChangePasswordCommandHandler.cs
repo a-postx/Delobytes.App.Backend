@@ -24,18 +24,18 @@ public class ChangePasswordCommandHandler : IRequestHandler<ChangePasswordComman
 {
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
-    private readonly ITokenValidityCache _tokenValidityCache;
+    private readonly IUserAuthorizationCache _authorizationCache;
     private readonly TimeProvider _timeProvider;
 
     public ChangePasswordCommandHandler(
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,
-        ITokenValidityCache tokenValidityCache,
+        IUserAuthorizationCache authorizationCache,
         TimeProvider timeProvider)
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
-        _tokenValidityCache = tokenValidityCache;
+        _authorizationCache = authorizationCache;
         _timeProvider = timeProvider;
     }
 
@@ -60,7 +60,7 @@ public class ChangePasswordCommandHandler : IRequestHandler<ChangePasswordComman
 
         await _userRepository.SaveChangesAsync(cancellationToken);
 
-        _tokenValidityCache.Invalidate(user.Id);
+        _authorizationCache.InvalidateUser(user.Id);
 
         return Unit.Value;
     }

@@ -42,6 +42,7 @@ public class TenantTaxDefaultsTests
             _tenantRepositoryMock.Object,
             _membershipRepositoryMock.Object,
             _jwtTokenServiceMock.Object,
+            Mock.Of<IUserAuthorizationCache>(),
             optionsMock.Object,
             TimeProvider.System);
     }

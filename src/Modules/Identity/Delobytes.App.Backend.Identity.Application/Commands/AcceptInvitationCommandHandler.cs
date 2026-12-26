@@ -42,6 +42,7 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
     private readonly ITenantMembershipRepository _membershipRepository;
     private readonly IUserRepository _userRepository;
     private readonly IJwtTokenService _jwtTokenService;
+    private readonly IUserAuthorizationCache _authorizationCache;
     private readonly TimeProvider _timeProvider;
 
     public AcceptInvitationCommandHandler(
@@ -49,12 +50,14 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
         ITenantMembershipRepository membershipRepository,
         IUserRepository userRepository,
         IJwtTokenService jwtTokenService,
+        IUserAuthorizationCache authorizationCache,
         TimeProvider timeProvider)
     {
         _invitationRepository = invitationRepository;
         _membershipRepository = membershipRepository;
         _userRepository = userRepository;
         _jwtTokenService = jwtTokenService;
+        _authorizationCache = authorizationCache;
         _timeProvider = timeProvider;
     }
 
@@ -115,6 +118,7 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
         invitation.AcceptedByUserId = request.UserId;
 
         await _membershipRepository.SaveChangesAsync(cancellationToken);
+        _authorizationCache.Invalidate(request.UserId, invitation.TenantId);
 
         string token = _jwtTokenService.GenerateToken(request.UserId, invitation.TenantId, invitation.Role);
 

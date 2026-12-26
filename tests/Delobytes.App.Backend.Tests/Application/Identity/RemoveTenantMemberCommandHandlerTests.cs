@@ -10,12 +10,16 @@ namespace Delobytes.App.Backend.Tests.Application.Identity;
 public class RemoveTenantMemberCommandHandlerTests
 {
     private readonly Mock<ITenantMembershipRepository> _membershipRepository;
+    private readonly Mock<IUserAuthorizationCache> _authorizationCache;
     private readonly RemoveTenantMemberCommandHandler _handler;
 
     public RemoveTenantMemberCommandHandlerTests()
     {
         _membershipRepository = new Mock<ITenantMembershipRepository>();
-        _handler = new RemoveTenantMemberCommandHandler(_membershipRepository.Object);
+        _authorizationCache = new Mock<IUserAuthorizationCache>();
+        _handler = new RemoveTenantMemberCommandHandler(
+            _membershipRepository.Object,
+            _authorizationCache.Object);
     }
 
     private static TenantMembership BuildMembership(Guid userId, Guid tenantId, Role role)
@@ -188,6 +192,7 @@ public class RemoveTenantMemberCommandHandlerTests
         response.Success.Should().BeTrue();
         _membershipRepository.Verify(r => r.Remove(targetMembership), Times.Once);
         _membershipRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _authorizationCache.Verify(c => c.Invalidate(targetUserId, tenantId), Times.Once);
     }
 
     [Fact]

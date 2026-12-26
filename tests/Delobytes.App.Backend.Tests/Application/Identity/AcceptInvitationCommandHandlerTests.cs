@@ -16,6 +16,7 @@ public class AcceptInvitationCommandHandlerTests
     private readonly Mock<ITenantMembershipRepository> _membershipRepo;
     private readonly Mock<IUserRepository> _userRepo;
     private readonly Mock<IJwtTokenService> _jwtService;
+    private readonly Mock<IUserAuthorizationCache> _authorizationCache;
 
     public AcceptInvitationCommandHandlerTests()
     {
@@ -23,6 +24,7 @@ public class AcceptInvitationCommandHandlerTests
         _membershipRepo = new Mock<ITenantMembershipRepository>();
         _userRepo = new Mock<IUserRepository>();
         _jwtService = new Mock<IJwtTokenService>();
+        _authorizationCache = new Mock<IUserAuthorizationCache>();
     }
 
     private AcceptInvitationCommandHandler BuildHandler()
@@ -31,6 +33,7 @@ public class AcceptInvitationCommandHandlerTests
             _membershipRepo.Object,
             _userRepo.Object,
             _jwtService.Object,
+            _authorizationCache.Object,
             TimeProvider.System);
 
     private static AcceptInvitationCommand BuildCommand(string token, Guid userId)

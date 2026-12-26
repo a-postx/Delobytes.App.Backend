@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Delobytes.App.Backend.Contracts.Authorization;
+using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
 using Delobytes.AspNetCore.Logging;
@@ -164,6 +166,69 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 
         // Yandex ID exposes no verification flag; the account is confirmed by product decision.
         me.GetProperty("emailConfirmed").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Get_Me_AfterMembershipRemoved_Returns401()
+    {
+        string email = UniqueEmail("removed-member");
+        string setupToken = await RegisterAsync(email);
+        string tenantToken = await CreateTenantAsync(setupToken, "Removal tenant");
+        JsonElement me = await GetMeAsync(tenantToken);
+        Guid userId = me.GetProperty("userId").GetGuid();
+        Guid tenantId = me.GetProperty("tenantId").GetGuid();
+
+        using (IServiceScope scope = _host.Services.CreateScope())
+        {
+            IdentityDbContext db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+            TenantMembership? membership = await db.TenantMemberships
+                .FirstOrDefaultAsync(m => m.UserId == userId && m.TenantId == tenantId);
+
+            membership.Should().NotBeNull();
+            db.TenantMemberships.Remove(membership!);
+            await db.SaveChangesAsync();
+        }
+
+        IUserAuthorizationCache cache = _host.Services.GetRequiredService<IUserAuthorizationCache>();
+        cache.Invalidate(userId, tenantId);
+
+        using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "/api/me");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tenantToken);
+        using HttpResponseMessage response = await _host.Client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task AdminOnlyEndpoint_AfterRoleDemoted_Returns403()
+    {
+        string email = UniqueEmail("demoted-role");
+        string setupToken = await RegisterAsync(email);
+        string tenantToken = await CreateTenantAsync(setupToken, "Demotion tenant");
+        JsonElement me = await GetMeAsync(tenantToken);
+        Guid userId = me.GetProperty("userId").GetGuid();
+        Guid tenantId = me.GetProperty("tenantId").GetGuid();
+
+        using (IServiceScope scope = _host.Services.CreateScope())
+        {
+            IdentityDbContext db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+            TenantMembership? membership = await db.TenantMemberships
+                .FirstOrDefaultAsync(m => m.UserId == userId && m.TenantId == tenantId);
+
+            membership.Should().NotBeNull();
+            membership!.Role = Role.Manager;
+            await db.SaveChangesAsync();
+        }
+
+        IUserAuthorizationCache cache = _host.Services.GetRequiredService<IUserAuthorizationCache>();
+        cache.Invalidate(userId, tenantId);
+
+        using HttpResponseMessage response = await PostJsonAsync(
+            "/api/integrations/jobs/products-import",
+            new { connectionId = Guid.NewGuid() },
+            tenantToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]

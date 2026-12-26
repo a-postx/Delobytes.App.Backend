@@ -16,7 +16,7 @@ public class ChangePasswordCommandHandlerTests
 
     private readonly Mock<IUserRepository> _userRepository = new();
     private readonly Mock<IPasswordHasher> _passwordHasher = new();
-    private readonly Mock<ITokenValidityCache> _tokenValidityCache = new();
+    private readonly Mock<IUserAuthorizationCache> _authorizationCache = new();
     private readonly ChangePasswordCommandHandler _handler;
 
     public ChangePasswordCommandHandlerTests()
@@ -24,7 +24,7 @@ public class ChangePasswordCommandHandlerTests
         _handler = new ChangePasswordCommandHandler(
             _userRepository.Object,
             _passwordHasher.Object,
-            _tokenValidityCache.Object,
+            _authorizationCache.Object,
             new FixedTimeProvider(Now));
     }
 
@@ -80,7 +80,7 @@ public class ChangePasswordCommandHandlerTests
         user.TokensValidAfter.Should().Be(Now);
 
         _userRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
-        _tokenValidityCache.Verify(c => c.Invalidate(user.Id), Times.Once);
+        _authorizationCache.Verify(c => c.InvalidateUser(user.Id), Times.Once);
     }
 
     [Fact]
@@ -109,7 +109,7 @@ public class ChangePasswordCommandHandlerTests
 
         _passwordHasher.Verify(h => h.Hash(It.IsAny<string>()), Times.Never);
         _userRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
-        _tokenValidityCache.Verify(c => c.Invalidate(It.IsAny<Guid>()), Times.Never);
+        _authorizationCache.Verify(c => c.InvalidateUser(It.IsAny<Guid>()), Times.Never);
     }
 
     [Fact]
