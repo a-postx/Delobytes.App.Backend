@@ -366,7 +366,7 @@ public class AuthController : TenantApiControllerBase
     /// <returns>Login result with JWT token.</returns>
     [HttpPost("oauth/exchange")]
     [AllowAnonymous]
-    [EnableRateLimiting("oauth-callback")]
+    [EnableRateLimiting("oauth-exchange")]
     [EnableCors(CorsPolicies.OAuthFrontend)]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<LoginResponse>> ExchangeOAuthTicket(

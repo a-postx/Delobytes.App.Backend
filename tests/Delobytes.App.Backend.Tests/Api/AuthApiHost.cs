@@ -5,6 +5,7 @@ using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
 using Delobytes.App.Backend.Notifications.Infrastructure.Persistence;
 using Delobytes.App.Backend.Persistence;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -61,6 +62,7 @@ public class AuthApiHost : IAsyncLifetime
         ["RateLimiting:RegisterPerMinute"] = "1000",
         ["RateLimiting:OAuthCallbackPerMinute"] = "1000",
         ["RateLimiting:OAuthAuthorizePerMinute"] = "1000",
+        ["RateLimiting:OAuthExchangePerMinute"] = "1000",
     };
 
     public async ValueTask InitializeAsync()
@@ -85,6 +87,19 @@ public class AuthApiHost : IAsyncLifetime
         await _app.StartAsync();
 
         Client = _app.GetTestServer().CreateClient();
+    }
+
+    /// <summary>
+    /// Creates a client whose requests start with the given connection context, so tests can
+    /// simulate a reverse proxy address and forwarded headers.
+    /// </summary>
+    public HttpClient CreateClient(Action<HttpContext> configureContext)
+    {
+        TestServer server = _app.GetTestServer();
+        return new HttpClient(server.CreateHandler(configureContext), disposeHandler: true)
+        {
+            BaseAddress = server.BaseAddress,
+        };
     }
 
     public async ValueTask DisposeAsync()

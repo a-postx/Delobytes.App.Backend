@@ -82,17 +82,18 @@ internal static class ApiSurface
         });
 
         // Limits anonymous authentication traffic per client address: password guessing on
-        // login, bulk sign-up on register, and OAuth code replay on the callbacks. The email
-        // flows are limited separately because a confirmation or reset link is a token guess
-        // surface of its own.
-        // Behind a reverse proxy this key is only useful with ForwardedHeaders configured
-        // to trust that proxy. Limits are configurable so HTTP tests can exercise the
+        // login, bulk sign-up on register, and OAuth code replay on the callbacks and ticket
+        // exchange. The email flows are limited separately because a confirmation or reset
+        // link is a token guess surface of its own. Behind a reverse proxy
+        // ForwardedHeadersSetup rewrites RemoteIpAddress from trusted proxy headers before
+        // the rate limiter runs. Limits are configurable so HTTP tests can exercise the
         // endpoints without exhausting the bucket, while production keeps the defaults.
         IConfigurationSection rateLimits = builder.Configuration.GetSection("RateLimiting");
         int loginPermitLimit = rateLimits.GetValue("LoginPerMinute", 10);
         int registerPermitLimit = rateLimits.GetValue("RegisterPerMinute", 5);
         int oauthCallbackPermitLimit = rateLimits.GetValue("OAuthCallbackPerMinute", 10);
         int oauthAuthorizePermitLimit = rateLimits.GetValue("OAuthAuthorizePerMinute", 10);
+        int oauthExchangePermitLimit = rateLimits.GetValue("OAuthExchangePerMinute", 10);
         int confirmEmailPermitLimit = rateLimits.GetValue("ConfirmEmailPerMinute", 10);
         int resendConfirmationPermitLimit = rateLimits.GetValue("ResendConfirmationPerMinute", 5);
         int forgotPasswordPermitLimit = rateLimits.GetValue("ForgotPasswordPerMinute", 5);
@@ -109,6 +110,8 @@ internal static class ApiSurface
             options.AddPolicy("oauth-callback", httpContext => PerClientAddress(httpContext, oauthCallbackPermitLimit));
 
             options.AddPolicy("oauth-authorize", httpContext => PerClientAddress(httpContext, oauthAuthorizePermitLimit));
+
+            options.AddPolicy("oauth-exchange", httpContext => PerClientAddress(httpContext, oauthExchangePermitLimit));
 
             options.AddPolicy("confirm-email", httpContext => PerClientAddress(httpContext, confirmEmailPermitLimit));
 

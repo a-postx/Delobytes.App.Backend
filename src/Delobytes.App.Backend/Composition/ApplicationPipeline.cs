@@ -13,6 +13,10 @@ internal static class ApplicationPipeline
 {
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
+        // Rewrite RemoteIpAddress and Request.Scheme from the trusted proxy headers before any
+        // middleware (logging, rate limiting, exception handling) reads the client address.
+        app.UseConfiguredForwardedHeaders();
+
         app.UseMiddleware<CorrelationIdMiddleware>();
 
         app.UseHttpContextLogging();

@@ -5,8 +5,9 @@ using FluentAssertions;
 namespace Delobytes.App.Backend.Tests.Api;
 
 /// <summary>
-/// Verifies that the anonymous account-creating endpoints are throttled per client address
-/// with the production defaults (register: 5 per minute, OAuth authorize and callback: 10 per minute).
+/// Verifies that the anonymous authentication endpoints are throttled per client address with the
+/// production defaults (register: 5 per minute, OAuth authorize, callback and exchange: 10 per
+/// minute) and that the client address is taken from trusted proxy headers.
 /// </summary>
 public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
 {
@@ -87,13 +88,128 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
         rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
     }
 
+    [Fact]
+    public async Task Post_OAuthExchange_AbovePerMinuteLimit_Returns429()
+    {
+        using HttpClient client = CreateForwardedClient("10.0.0.11", "203.0.113.11");
+
+        // A malformed ticket is rejected by the handler (422), but each attempt still consumes the
+        // exchange bucket, which is limited to 10 requests per minute.
+        for (int attempt = 1; attempt <= 10; attempt++)
+        {
+            using HttpResponseMessage allowed = await PostJsonAsync(
+                client,
+                "/api/auth/oauth/exchange",
+                new { ticket = "invalid-ticket" });
+
+            allowed.StatusCode.Should().Be(
+                HttpStatusCode.UnprocessableEntity,
+                "attempt {0} is within the exchange limit",
+                attempt);
+        }
+
+        using HttpResponseMessage rejected = await PostJsonAsync(
+            client,
+            "/api/auth/oauth/exchange",
+            new { ticket = "invalid-ticket" });
+
+        rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
+    [Fact]
+    public async Task Post_OAuthExchange_DoesNotShareBucketWithOAuthCallback()
+    {
+        using HttpClient client = CreateForwardedClient("10.0.0.12", "203.0.113.12");
+
+        for (int attempt = 1; attempt <= 10; attempt++)
+        {
+            using HttpResponseMessage allowed = await client.GetAsync("/api/auth/yandex/callback");
+            allowed.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        }
+
+        using HttpResponseMessage throttledCallback = await client.GetAsync("/api/auth/yandex/callback");
+        throttledCallback.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+
+        using HttpResponseMessage exchange = await PostJsonAsync(
+            client,
+            "/api/auth/oauth/exchange",
+            new { ticket = "invalid-ticket" });
+
+        exchange.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task Get_OAuthAuthorize_SeparatesClientsByTrustedForwardedAddress()
+    {
+        using HttpClient firstClient = CreateForwardedClient("10.0.0.13", "203.0.113.13");
+        using HttpClient secondClient = CreateForwardedClient("10.0.0.13", "203.0.113.14");
+
+        for (int attempt = 1; attempt <= 10; attempt++)
+        {
+            using HttpResponseMessage allowed = await firstClient.GetAsync("/api/auth/yandex/authorize");
+            allowed.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        }
+
+        using HttpResponseMessage rejected = await firstClient.GetAsync("/api/auth/yandex/authorize");
+        rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+
+        using HttpResponseMessage secondClientResponse = await secondClient.GetAsync("/api/auth/yandex/authorize");
+        secondClientResponse.StatusCode.Should().Be(
+            HttpStatusCode.Redirect,
+            "a different forwarded client behind the same trusted proxy has its own bucket");
+    }
+
+    [Fact]
+    public async Task Get_OAuthAuthorize_FromUntrustedProxy_IgnoresForwardedClientAddress()
+    {
+        System.Net.IPAddress proxyAddress = System.Net.IPAddress.Parse("198.51.100.15");
+
+        using HttpClient firstClient = _host.CreateClient(context =>
+        {
+            context.Connection.RemoteIpAddress = proxyAddress;
+            context.Request.Headers["X-Forwarded-For"] = "203.0.113.15";
+        });
+
+        for (int attempt = 1; attempt <= 10; attempt++)
+        {
+            using HttpResponseMessage allowed = await firstClient.GetAsync("/api/auth/yandex/authorize");
+            allowed.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        }
+
+        using HttpClient secondClient = _host.CreateClient(context =>
+        {
+            context.Connection.RemoteIpAddress = proxyAddress;
+            context.Request.Headers["X-Forwarded-For"] = "203.0.113.16";
+        });
+
+        using HttpResponseMessage rejected = await secondClient.GetAsync("/api/auth/yandex/authorize");
+        rejected.StatusCode.Should().Be(
+            HttpStatusCode.TooManyRequests,
+            "forwarded headers from an untrusted address must not split the limiter bucket");
+    }
+
+    private HttpClient CreateForwardedClient(string proxyAddress, string clientAddress)
+    {
+        return _host.CreateClient(context =>
+        {
+            context.Connection.RemoteIpAddress = IPAddress.Parse(proxyAddress);
+            context.Request.Headers["X-Forwarded-For"] = clientAddress;
+            context.Request.Headers["X-Forwarded-Proto"] = "https";
+        });
+    }
+
     private Task<HttpResponseMessage> PostJsonAsync(string path, object body)
+    {
+        return PostJsonAsync(_host.Client, path, body);
+    }
+
+    private static Task<HttpResponseMessage> PostJsonAsync(HttpClient client, string path, object body)
     {
         HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, path)
         {
             Content = JsonContent.Create(body),
         };
 
-        return _host.Client.SendAsync(request);
+        return client.SendAsync(request);
     }
 }
