@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Microsoft.Net.Http.Headers;
 using Moq;
 
 namespace Delobytes.App.Backend.Tests.Application.Controllers;
@@ -122,6 +123,38 @@ public class AuthControllerOAuthTests
                 It.Is<StartOAuthLoginCommand>(command => command.Provider == expectedKind),
                 It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    [Theory]
+    [InlineData("yandex")]
+    [InlineData("google")]
+    public async Task OAuthAuthorize_ConfiguredProvider_CoversStateAndTicketLifetimeInBindingCookie(string providerRoute)
+    {
+        // Arrange
+        _options.SecureCookies = true;
+        _options.StateTtlMinutes = 12;
+        _options.TicketTtlSeconds = 45;
+        SetupStart(new StartOAuthLoginResponse
+        {
+            AuthorizationUrl = "https://provider.example/authorize?state=abc&code_challenge=xyz",
+            BindingToken = "binding-token-value",
+        });
+
+        DefaultHttpContext context = new DefaultHttpContext();
+        AuthController controller = BuildController(context);
+
+        // Act
+        await controller.OAuthAuthorize(providerRoute, CancellationToken.None);
+
+        // Assert
+        string setCookie = context.Response.Headers.SetCookie.ToString();
+        SetCookieHeaderValue cookie = SetCookieHeaderValue.Parse(setCookie);
+        cookie.Name.ToString().Should().Be(BindingCookieName);
+        cookie.MaxAge.Should().Be(TimeSpan.FromMinutes(12) + TimeSpan.FromSeconds(45));
+        cookie.HttpOnly.Should().BeTrue();
+        cookie.Secure.Should().BeTrue();
+        setCookie.Should().ContainEquivalentOf("samesite=lax");
+        setCookie.Should().Contain("path=/api/auth");
     }
 
     [Fact]

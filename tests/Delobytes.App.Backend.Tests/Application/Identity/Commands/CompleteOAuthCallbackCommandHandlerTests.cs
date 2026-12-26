@@ -502,6 +502,34 @@ public class CompleteOAuthCallbackCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_ExistingUnconfirmedUser_WhenProviderEmailDiffers_DoesNotConfirmStoredEmail()
+    {
+        // Arrange
+        User user = BuildUser();
+        _userRepository
+            .Setup(repository => repository.FindByExternalIdAsync("google-sub-001", "GoogleID", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        Mock<IOAuthProvider> provider = BuildProvider(
+            userInfo: new OAuthUserInfo
+            {
+                ExternalId = "google-sub-001",
+                Email = "changed@gmail.com",
+                EmailVerified = true,
+            });
+        CompleteOAuthCallbackCommandHandler handler = BuildHandler(new[] { provider.Object }, BuildState());
+
+        // Act
+        await handler.Handle(BuildCommand(), CancellationToken.None);
+
+        // Assert
+        user.Email.Should().Be("ivan@gmail.com");
+        user.EmailConfirmed.Should().BeFalse();
+        user.EmailConfirmedAt.Should().BeNull();
+        Assert.Single(_addedTickets);
+    }
+
+    [Fact]
     public async Task Handle_ExistingInactiveUser_ThrowsAccountDisabledAndIssuesNoTicket()
     {
         // Arrange

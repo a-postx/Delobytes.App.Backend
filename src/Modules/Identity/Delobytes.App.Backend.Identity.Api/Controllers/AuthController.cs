@@ -266,7 +266,9 @@ public class AuthController : TenantApiControllerBase
                 SameSite = SameSiteMode.Lax,
                 Path = "/api/auth",
                 IsEssential = true,
-                MaxAge = options.StateLifetime,
+                // A callback can succeed just before the state expires and then issue a ticket
+                // that still requires this browser binding for exchange.
+                MaxAge = options.StateLifetime + options.TicketLifetime,
             });
 
         return Redirect(response.AuthorizationUrl);

@@ -14,13 +14,14 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Delobytes.App.Backend.Tests.Infrastructure.Identity;
 
 /// <summary>
-/// Tests the relational branch of <see cref="OAuthLoginRepository"/> on SQLite: the state is
-/// consumed only when state hash, browser binding and provider all match, so a wrong callback
-/// leaves the pending login usable.
+/// Tests the relational branch of <see cref="OAuthLoginRepository"/> on SQLite: states and
+/// one-time tickets are consumed only when hashes, browser binding and expiry match, so a wrong
+/// attempt leaves the pending login usable.
 /// </summary>
 public class OAuthLoginRepositoryTests : IDisposable
 {
     private const string RawState = "raw-state";
+    private const string RawTicket = "raw-ticket";
     private const string BindingToken = "raw-binding";
     private const string Provider = "Google";
     private static readonly DateTimeOffset Now = new DateTimeOffset(2026, 12, 26, 10, 0, 0, TimeSpan.Zero);
@@ -141,6 +142,86 @@ public class OAuthLoginRepositoryTests : IDisposable
         (await ReadConsumedAtAsync()).Should().BeNull();
     }
 
+    [Fact]
+    public async Task ConsumeTicket_ValidBinding_ConsumesOnce()
+    {
+        // Arrange
+        Guid userId = await SeedUserAsync();
+        await SeedTicketAsync(userId, Now.AddSeconds(30));
+
+        // Act
+        OAuthLoginTicket? first = await ConsumeTicketAsync(
+            OAuthPkce.Hash(RawTicket),
+            OAuthPkce.Hash(BindingToken));
+        OAuthLoginTicket? second = await ConsumeTicketAsync(
+            OAuthPkce.Hash(RawTicket),
+            OAuthPkce.Hash(BindingToken));
+
+        // Assert
+        first.Should().NotBeNull();
+        first!.ConsumedAt.Should().Be(Now);
+        first.TicketHash.Should().Be(OAuthPkce.Hash(RawTicket));
+        second.Should().BeNull();
+        (await ReadTicketConsumedAtAsync()).Should().Be(Now);
+    }
+
+    [Fact]
+    public async Task ConsumeTicket_WrongBinding_DoesNotConsumeTicket()
+    {
+        // Arrange
+        Guid userId = await SeedUserAsync();
+        await SeedTicketAsync(userId, Now.AddSeconds(30));
+
+        // Act
+        OAuthLoginTicket? wrong = await ConsumeTicketAsync(
+            OAuthPkce.Hash(RawTicket),
+            OAuthPkce.Hash("another-binding"));
+
+        // Assert
+        wrong.Should().BeNull();
+        (await ReadTicketConsumedAtAsync()).Should().BeNull();
+
+        OAuthLoginTicket? valid = await ConsumeTicketAsync(
+            OAuthPkce.Hash(RawTicket),
+            OAuthPkce.Hash(BindingToken));
+        valid.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task ConsumeTicket_Expired_ReturnsNullWithoutConsuming()
+    {
+        // Arrange
+        Guid userId = await SeedUserAsync();
+        await SeedTicketAsync(userId, Now.AddSeconds(-1));
+
+        // Act
+        OAuthLoginTicket? ticket = await ConsumeTicketAsync(
+            OAuthPkce.Hash(RawTicket),
+            OAuthPkce.Hash(BindingToken));
+
+        // Assert
+        ticket.Should().BeNull();
+        (await ReadTicketConsumedAtAsync()).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ConsumeTicket_AlreadyConsumed_ReturnsNull()
+    {
+        // Arrange
+        Guid userId = await SeedUserAsync();
+        DateTimeOffset consumedAt = Now.AddSeconds(-10);
+        await SeedTicketAsync(userId, Now.AddSeconds(30), consumedAt);
+
+        // Act
+        OAuthLoginTicket? ticket = await ConsumeTicketAsync(
+            OAuthPkce.Hash(RawTicket),
+            OAuthPkce.Hash(BindingToken));
+
+        // Assert
+        ticket.Should().BeNull();
+        (await ReadTicketConsumedAtAsync()).Should().Be(consumedAt);
+    }
+
     private async Task<OAuthAuthorizationState?> ConsumeAsync(
         string stateHash,
         string bindingHash,
@@ -182,5 +263,66 @@ public class OAuthLoginRepositoryTests : IDisposable
             .FirstOrDefaultAsync(candidate => candidate.StateHash == OAuthPkce.Hash(RawState));
 
         return state?.ConsumedAt;
+    }
+
+    private async Task<Guid> SeedUserAsync()
+    {
+        using IServiceScope scope = _provider.CreateScope();
+        IdentityDbContext context = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+
+        User user = new User
+        {
+            Id = EntityId.New(),
+            ExternalId = $"google-{Guid.NewGuid():N}",
+            IdentityProvider = "GoogleID",
+            Email = "ticket-test@example.com",
+            NormalizedEmail = "ticket-test@example.com",
+            CreatedAt = Now,
+            IsActive = true,
+        };
+
+        context.Users.Add(user);
+        await context.SaveChangesAsync();
+
+        return user.Id;
+    }
+
+    private async Task SeedTicketAsync(Guid userId, DateTimeOffset expiresAt, DateTimeOffset? consumedAt = null)
+    {
+        using IServiceScope scope = _provider.CreateScope();
+        IdentityDbContext context = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+
+        context.OAuthLoginTickets.Add(new OAuthLoginTicket
+        {
+            Id = EntityId.New(),
+            UserId = userId,
+            TicketHash = OAuthPkce.Hash(RawTicket),
+            BindingHash = OAuthPkce.Hash(BindingToken),
+            CreatedAt = Now.AddMinutes(-1),
+            ExpiresAt = expiresAt,
+            ConsumedAt = consumedAt,
+        });
+
+        await context.SaveChangesAsync();
+    }
+
+    private async Task<OAuthLoginTicket?> ConsumeTicketAsync(string ticketHash, string bindingHash)
+    {
+        using IServiceScope scope = _provider.CreateScope();
+        IOAuthLoginRepository repository = scope.ServiceProvider.GetRequiredService<IOAuthLoginRepository>();
+
+        return await repository.ConsumeTicketAsync(ticketHash, bindingHash, Now, CancellationToken.None);
+    }
+
+    private async Task<DateTimeOffset?> ReadTicketConsumedAtAsync()
+    {
+        using IServiceScope scope = _provider.CreateScope();
+        IdentityDbContext context = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
+
+        OAuthLoginTicket? ticket = await context.OAuthLoginTickets
+            .AsNoTracking()
+            .FirstOrDefaultAsync(candidate => candidate.TicketHash == OAuthPkce.Hash(RawTicket));
+
+        return ticket?.ConsumedAt;
     }
 }
