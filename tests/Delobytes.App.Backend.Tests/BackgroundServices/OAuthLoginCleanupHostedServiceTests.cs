@@ -7,12 +7,11 @@ using Delobytes.App.Backend.Identity.Domain.Entities;
 using Delobytes.App.Backend.Identity.Infrastructure.BackgroundServices;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence.Repositories;
+using Delobytes.App.Backend.Tests.Infrastructure.Identity;
 using Delobytes.Testing;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -205,39 +204,5 @@ public class OAuthLoginCleanupHostedServiceTests : IDisposable
 
         (await context.OAuthAuthorizationStates.CountAsync()).Should().Be(expectedStates);
         (await context.OAuthLoginTickets.CountAsync()).Should().Be(expectedTickets);
-    }
-
-    // SQLite cannot compare DateTimeOffset in SQL; storing it as UTC ticks lets the cleanup
-    // predicate execute server-side, the way Npgsql does with timestamptz.
-    private sealed class SqliteIdentityDbContext : IdentityDbContext
-    {
-        public SqliteIdentityDbContext(DbContextOptions<IdentityDbContext> options, ITenantContext tenantContext)
-            : base(options, tenantContext)
-        {
-        }
-
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-        {
-            base.OnModelCreating(modelBuilder);
-
-            foreach (IMutableEntityType entityType in modelBuilder.Model.GetEntityTypes())
-            {
-                foreach (IMutableProperty property in entityType.GetProperties())
-                {
-                    if (property.ClrType == typeof(DateTimeOffset))
-                    {
-                        property.SetValueConverter(new ValueConverter<DateTimeOffset, long>(
-                            value => value.ToUnixTimeMilliseconds(),
-                            value => DateTimeOffset.FromUnixTimeMilliseconds(value)));
-                    }
-                    else if (property.ClrType == typeof(DateTimeOffset?))
-                    {
-                        property.SetValueConverter(new ValueConverter<DateTimeOffset?, long?>(
-                            value => value.HasValue ? value.Value.ToUnixTimeMilliseconds() : null,
-                            value => value.HasValue ? DateTimeOffset.FromUnixTimeMilliseconds(value.Value) : null));
-                    }
-                }
-            }
-        }
     }
 }

@@ -162,7 +162,7 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
         me.GetProperty("identityProvider").GetString().Should().Be("YandexID");
         me.GetProperty("canChangePassword").GetBoolean().Should().BeFalse();
 
-        // D5: the provider verified the address, so the account is confirmed by construction.
+        // Yandex ID exposes no verification flag; the account is confirmed by product decision.
         me.GetProperty("emailConfirmed").GetBoolean().Should().BeTrue();
     }
 
@@ -394,6 +394,58 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
         second.StatusCode.Should().Be(HttpStatusCode.Redirect);
         second.Headers.Location!.ToString().Should().Be(
             "https://app.example.test/auth/google/callback?error=oauth_state_invalid");
+    }
+
+    [Fact]
+    public async Task OAuthCallback_WrongBindingCookie_DoesNotBurnState()
+    {
+        // Arrange
+        (string state, string bindingCookie) = await StartOAuthAsync("google");
+
+        // Act: a callback from another browser must fail without consuming the state.
+        using HttpResponseMessage wrong = await SendCallbackAsync(
+            "google",
+            "stub-code",
+            state,
+            $"{BindingCookieName}=another-browser");
+
+        // Assert
+        wrong.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        wrong.Headers.Location!.ToString().Should().Be(
+            "https://app.example.test/auth/google/callback?error=oauth_state_invalid");
+
+        // The original browser can still complete the login with the same state.
+        using HttpResponseMessage valid = await SendCallbackAsync("google", "stub-code", state, bindingCookie);
+        valid.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        string ticket = QueryHelpers.ParseQuery(valid.Headers.Location!.Query)["ticket"].ToString();
+        ticket.Should().NotBeNullOrWhiteSpace();
+
+        using HttpResponseMessage exchange = await PostJsonAsync(
+            "/api/auth/oauth/exchange",
+            new { ticket },
+            cookie: bindingCookie);
+        exchange.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task OAuthCallback_WrongProvider_DoesNotBurnState()
+    {
+        // Arrange
+        (string state, string bindingCookie) = await StartOAuthAsync("google");
+
+        // Act: a callback routed through the other provider must fail without consuming the state.
+        using HttpResponseMessage wrong = await SendCallbackAsync("yandex", "stub-code", state, bindingCookie);
+
+        // Assert
+        wrong.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        wrong.Headers.Location!.ToString().Should().Be(
+            "https://app.example.test/auth/yandex/callback?error=oauth_state_invalid");
+
+        // The original provider callback still works with the same state.
+        using HttpResponseMessage valid = await SendCallbackAsync("google", "stub-code", state, bindingCookie);
+        valid.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        string ticket = QueryHelpers.ParseQuery(valid.Headers.Location!.Query)["ticket"].ToString();
+        ticket.Should().NotBeNullOrWhiteSpace();
     }
 
     [Fact]

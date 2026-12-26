@@ -13,12 +13,16 @@ using Microsoft.Extensions.Options;
 namespace Delobytes.App.Backend.Identity.Application.Commands;
 
 /// <summary>
-/// Handles the server-side OAuth callback: consumes the state exactly once, checks the browser
-/// binding and provider, exchanges the code using the stored redirect URI and PKCE verifier,
-/// resolves or creates the local user, and issues a one-time login ticket instead of a JWT.
+/// Handles the server-side OAuth callback: atomically consumes the state only when the browser
+/// binding and provider match (a mismatch does not burn the pending login), exchanges the code
+/// using the stored redirect URI and PKCE verifier, resolves or creates the local user, and
+/// issues a one-time login ticket instead of a JWT.
 /// </summary>
 public class CompleteOAuthCallbackCommandHandler : IRequestHandler<CompleteOAuthCallbackCommand, CompleteOAuthCallbackResponse>
 {
+    private const int MaxExternalIdLength = 500;
+    private const int MaxEmailLength = 256;
+
     private readonly IReadOnlyDictionary<OAuthProviderKind, IOAuthProvider> _providers;
     private readonly IUserRepository _userRepository;
     private readonly IOAuthLoginRepository _loginRepository;
@@ -60,12 +64,12 @@ public class CompleteOAuthCallbackCommandHandler : IRequestHandler<CompleteOAuth
 
         OAuthAuthorizationState? state = await _loginRepository.ConsumeStateAsync(
             OAuthPkce.Hash(request.State),
+            OAuthPkce.Hash(request.BindingToken),
+            provider.Kind.ToString(),
             now,
             cancellationToken);
 
-        if (state is null
-            || !OAuthPkce.FixedTimeEquals(state.BindingHash, OAuthPkce.Hash(request.BindingToken))
-            || !string.Equals(state.Provider, provider.Kind.ToString(), StringComparison.Ordinal))
+        if (state is null)
         {
             throw new AppException(IdentityErrorCodes.OAuthStateInvalid);
         }
@@ -83,6 +87,17 @@ public class CompleteOAuthCallbackCommandHandler : IRequestHandler<CompleteOAuth
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
         {
             throw new AppException(IdentityErrorCodes.OAuthLoginFailed, innerException: exception);
+        }
+
+        // A profile without a stable external identifier cannot be mapped to a user, and an
+        // empty value would collapse all such profiles into one account. The limits match the
+        // Users columns so an anomalous payload fails as a login error instead of a DB error.
+        if (userInfo is null
+            || string.IsNullOrWhiteSpace(userInfo.ExternalId)
+            || userInfo.ExternalId.Length > MaxExternalIdLength
+            || (userInfo.Email?.Length ?? 0) > MaxEmailLength)
+        {
+            throw new AppException(IdentityErrorCodes.OAuthLoginFailed);
         }
 
         User? user = await ResolveOrCreateUserAsync(provider, userInfo, now, cancellationToken);
@@ -122,6 +137,16 @@ public class CompleteOAuthCallbackCommandHandler : IRequestHandler<CompleteOAuth
                 throw new AppException(IdentityErrorCodes.AccountDisabled);
             }
 
+            // A later provider confirmation upgrades the address; a confirmed address is never
+            // downgraded, and the email must still be the same address.
+            if (!user.EmailConfirmed
+                && userInfo.EmailVerified
+                && !string.IsNullOrWhiteSpace(userInfo.Email)
+                && user.HasEmail(userInfo.Email))
+            {
+                user.ConfirmEmail(now);
+            }
+
             return user;
         }
 
@@ -148,10 +173,10 @@ public class CompleteOAuthCallbackCommandHandler : IRequestHandler<CompleteOAuth
             CreatedAt = now,
             IsActive = true,
 
-            // The provider verified the address before issuing the profile, so asking the
-            // user to confirm it again would only add noise.
-            EmailConfirmed = true,
-            EmailConfirmedAt = now,
+            // Google decides this by email_verified; Yandex ID exposes no verification flag,
+            // so its provider reports the address as confirmed by product decision.
+            EmailConfirmed = userInfo.EmailVerified,
+            EmailConfirmedAt = userInfo.EmailVerified ? now : null,
         };
 
         _userRepository.Add(user);

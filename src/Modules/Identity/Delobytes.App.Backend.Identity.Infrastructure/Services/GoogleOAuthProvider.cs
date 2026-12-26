@@ -83,10 +83,13 @@ internal sealed class GoogleOAuthProvider : IOAuthProvider
             "Google",
             cancellationToken);
 
+        string email = userInfo.Email ?? string.Empty;
+
         return new OAuthUserInfo
         {
             ExternalId = userInfo.Sub,
-            Email = userInfo.Email ?? string.Empty,
+            Email = email,
+            EmailVerified = userInfo.EmailVerified == true && !string.IsNullOrWhiteSpace(email),
         };
     }
 
@@ -97,5 +100,8 @@ internal sealed class GoogleOAuthProvider : IOAuthProvider
 
         [JsonPropertyName("email")]
         public string? Email { get; set; }
+
+        [JsonPropertyName("email_verified")]
+        public bool? EmailVerified { get; set; }
     }
 }

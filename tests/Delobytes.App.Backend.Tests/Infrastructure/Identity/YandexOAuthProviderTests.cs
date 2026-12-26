@@ -120,6 +120,9 @@ public class YandexOAuthProviderTests
         userInfo.ExternalId.Should().Be("yandex-id-001");
         userInfo.Email.Should().Be("ivan@yandex.ru");
 
+        // Yandex ID exposes no verification flag; the provider treats the address as confirmed.
+        userInfo.EmailVerified.Should().BeTrue();
+
         _handler.Requests.Should().HaveCount(2);
 
         RecordedHttpRequest tokenRequest = _handler.Requests[0];
@@ -153,6 +156,7 @@ public class YandexOAuthProviderTests
         // Assert
         userInfo.ExternalId.Should().Be("yandex-id-002");
         userInfo.Email.Should().BeEmpty();
+        userInfo.EmailVerified.Should().BeTrue();
     }
 
     [Fact]

@@ -42,8 +42,10 @@ public class User
 
     /// <summary>
     /// Gets or sets a value indicating whether the address was confirmed by its owner.
-    /// OAuth-created accounts are confirmed by construction; local accounts stay unconfirmed
-    /// until the confirmation link is opened or a password reset proves mailbox control.
+    /// Local accounts stay unconfirmed until the confirmation link is opened or a password
+    /// reset proves mailbox control. OAuth accounts take the provider's verification result:
+    /// Google's <c>email_verified</c>; Yandex ID exposes no verification flag and is treated
+    /// as confirmed by product decision.
     /// </summary>
     public bool EmailConfirmed { get; set; }
 

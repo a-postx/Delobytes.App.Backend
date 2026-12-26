@@ -87,6 +87,10 @@ internal sealed class YandexOAuthProvider : IOAuthProvider
         {
             ExternalId = userInfo.Id,
             Email = userInfo.DefaultEmail ?? string.Empty,
+
+            // Yandex ID exposes no email-verification flag in /info; the product treats the
+            // provider's default email as confirmed.
+            EmailVerified = true,
         };
     }
 

@@ -21,14 +21,23 @@ public interface IOAuthLoginRepository
     public void AddTicket(OAuthLoginTicket ticket);
 
     /// <summary>
-    /// Atomically consumes an active state matching the hash.
+    /// Atomically consumes an active state matching the hash, the browser-binding hash and the
+    /// provider. A mismatch, expiry or prior use leaves the state untouched and returns
+    /// <see langword="null"/>.
     /// </summary>
     /// <param name="stateHash">Lower-case hex SHA-256 of the presented state.</param>
+    /// <param name="bindingHash">Lower-case hex SHA-256 of the browser-binding cookie value.</param>
+    /// <param name="provider">Provider kind stored when the login was started.</param>
     /// <param name="now">Current instant.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The consumed state, or <see langword="null"/> when it is missing, expired or already used.</returns>
+    /// <returns>
+    /// The consumed state, or <see langword="null"/> when it is missing, expired, already used
+    /// or does not match the browser or provider.
+    /// </returns>
     public Task<OAuthAuthorizationState?> ConsumeStateAsync(
         string stateHash,
+        string bindingHash,
+        string provider,
         DateTimeOffset now,
         CancellationToken cancellationToken);
 

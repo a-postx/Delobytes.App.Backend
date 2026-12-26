@@ -37,13 +37,19 @@ public class OAuthLoginRepository : IOAuthLoginRepository
     /// <inheritdoc/>
     public async Task<OAuthAuthorizationState?> ConsumeStateAsync(
         string stateHash,
+        string bindingHash,
+        string provider,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         if (_context.Database.IsRelational())
         {
             int affected = await _context.OAuthAuthorizationStates
-                .Where(state => state.StateHash == stateHash && state.ConsumedAt == null && state.ExpiresAt > now)
+                .Where(state => state.StateHash == stateHash
+                    && state.BindingHash == bindingHash
+                    && state.Provider == provider
+                    && state.ConsumedAt == null
+                    && state.ExpiresAt > now)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(state => state.ConsumedAt, now), cancellationToken);
 
             if (affected == 0)
@@ -59,7 +65,10 @@ public class OAuthLoginRepository : IOAuthLoginRepository
         OAuthAuthorizationState? state = await _context.OAuthAuthorizationStates
             .FirstOrDefaultAsync(candidate => candidate.StateHash == stateHash, cancellationToken);
 
-        if (state is null || !state.IsActive(now))
+        if (state is null
+            || !OAuthPkce.FixedTimeEquals(state.BindingHash, bindingHash)
+            || !string.Equals(state.Provider, provider, StringComparison.Ordinal)
+            || !state.IsActive(now))
         {
             return null;
         }

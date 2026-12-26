@@ -87,7 +87,12 @@ public class CompleteOAuthCallbackCommandHandlerTests
                 _authorizedRedirectUris.Add(redirectUri);
                 _authorizedCodeVerifiers.Add(codeVerifier);
             })
-            .ReturnsAsync(userInfo ?? new OAuthUserInfo { ExternalId = "google-sub-001", Email = "ivan@gmail.com" });
+            .ReturnsAsync(userInfo ?? new OAuthUserInfo
+            {
+                ExternalId = "google-sub-001",
+                Email = "ivan@gmail.com",
+                EmailVerified = true,
+            });
         return provider;
     }
 
@@ -95,12 +100,22 @@ public class CompleteOAuthCallbackCommandHandlerTests
         IEnumerable<IOAuthProvider> providers,
         OAuthAuthorizationState? state = null)
     {
+        // Mirrors the repository contract: only a state matching the hash, browser binding and
+        // provider is consumed; any mismatch leaves it untouched and returns null.
         _loginRepository
             .Setup(repository => repository.ConsumeStateAsync(
-                OAuthPkce.Hash(RawState),
-                Now,
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<DateTimeOffset>(),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(state);
+            .Returns((string stateHash, string bindingHash, string provider, DateTimeOffset _, CancellationToken _) =>
+                Task.FromResult(state is not null
+                    && state.StateHash == stateHash
+                    && string.Equals(state.BindingHash, bindingHash, StringComparison.Ordinal)
+                    && string.Equals(state.Provider, provider, StringComparison.Ordinal)
+                        ? state
+                        : null));
 
         return new CompleteOAuthCallbackCommandHandler(
             providers,
@@ -176,9 +191,18 @@ public class CompleteOAuthCallbackCommandHandlerTests
         ticket.ExpiresAt.Should().Be(Now.AddSeconds(60));
         ticket.ConsumedAt.Should().BeNull();
 
+        // The provider now confirms the address that was unconfirmed before.
+        user.EmailConfirmed.Should().BeTrue();
+        user.EmailConfirmedAt.Should().Be(Now);
+
         _addedUsers.Should().BeEmpty();
         _loginRepository.Verify(
-            repository => repository.ConsumeStateAsync(OAuthPkce.Hash(RawState), Now, It.IsAny<CancellationToken>()),
+            repository => repository.ConsumeStateAsync(
+                OAuthPkce.Hash(RawState),
+                OAuthPkce.Hash(BindingToken),
+                "Google",
+                Now,
+                It.IsAny<CancellationToken>()),
             Times.Once);
         _loginRepository.Verify(
             repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),
@@ -197,7 +221,12 @@ public class CompleteOAuthCallbackCommandHandlerTests
             .ReturnsAsync((User?)null);
 
         Mock<IOAuthProvider> provider = BuildProvider(
-            userInfo: new OAuthUserInfo { ExternalId = "new-sub", Email = "new@googlemail.com" });
+            userInfo: new OAuthUserInfo
+            {
+                ExternalId = "new-sub",
+                Email = "new@googlemail.com",
+                EmailVerified = true,
+            });
         CompleteOAuthCallbackCommandHandler handler = BuildHandler(new[] { provider.Object }, BuildState());
 
         // Act
@@ -234,7 +263,12 @@ public class CompleteOAuthCallbackCommandHandlerTests
 
         Mock<IOAuthProvider> provider = BuildProvider(
             kind: OAuthProviderKind.Yandex,
-            userInfo: new OAuthUserInfo { ExternalId = "yandex-id", Email = string.Empty });
+            userInfo: new OAuthUserInfo
+            {
+                ExternalId = "yandex-id",
+                Email = string.Empty,
+                EmailVerified = true,
+            });
         CompleteOAuthCallbackCommandHandler handler = BuildHandler(new[] { provider.Object }, BuildState(provider: "Yandex"));
 
         // Act
@@ -244,8 +278,200 @@ public class CompleteOAuthCallbackCommandHandlerTests
         _userRepository.Verify(
             repository => repository.FindByEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never);
-        Assert.Single(_addedUsers);
+        User user = Assert.Single(_addedUsers);
+        user.EmailConfirmed.Should().BeTrue();
+        user.EmailConfirmedAt.Should().Be(Now);
         Assert.Single(_addedTickets);
+    }
+
+    [Fact]
+    public async Task Handle_NewUser_WithUnverifiedGoogleEmail_CreatesUnconfirmedUser()
+    {
+        // Arrange
+        _userRepository
+            .Setup(repository => repository.FindByExternalIdAsync("new-sub", "GoogleID", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
+        _userRepository
+            .Setup(repository => repository.FindByEmailAsync("new@googlemail.com", "GoogleID", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
+
+        Mock<IOAuthProvider> provider = BuildProvider(
+            userInfo: new OAuthUserInfo
+            {
+                ExternalId = "new-sub",
+                Email = "new@googlemail.com",
+                EmailVerified = false,
+            });
+        CompleteOAuthCallbackCommandHandler handler = BuildHandler(new[] { provider.Object }, BuildState());
+
+        // Act
+        await handler.Handle(BuildCommand(), CancellationToken.None);
+
+        // Assert
+        User user = Assert.Single(_addedUsers);
+        user.EmailConfirmed.Should().BeFalse();
+        user.EmailConfirmedAt.Should().BeNull();
+        Assert.Single(_addedTickets);
+    }
+
+    [Fact]
+    public async Task Handle_ExistingUnconfirmedUser_WithUnverifiedGoogleEmail_KeepsUnconfirmed()
+    {
+        // Arrange
+        User user = BuildUser();
+        _userRepository
+            .Setup(repository => repository.FindByExternalIdAsync("google-sub-001", "GoogleID", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        Mock<IOAuthProvider> provider = BuildProvider(
+            userInfo: new OAuthUserInfo
+            {
+                ExternalId = "google-sub-001",
+                Email = "ivan@gmail.com",
+                EmailVerified = false,
+            });
+        CompleteOAuthCallbackCommandHandler handler = BuildHandler(new[] { provider.Object }, BuildState());
+
+        // Act
+        await handler.Handle(BuildCommand(), CancellationToken.None);
+
+        // Assert
+        user.EmailConfirmed.Should().BeFalse();
+        user.EmailConfirmedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_ExistingConfirmedUser_WithUnverifiedGoogleEmail_KeepsConfirmed()
+    {
+        // Arrange
+        DateTimeOffset confirmedAt = Now.AddDays(-1);
+        User user = BuildUser();
+        user.EmailConfirmed = true;
+        user.EmailConfirmedAt = confirmedAt;
+        _userRepository
+            .Setup(repository => repository.FindByExternalIdAsync("google-sub-001", "GoogleID", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        Mock<IOAuthProvider> provider = BuildProvider(
+            userInfo: new OAuthUserInfo
+            {
+                ExternalId = "google-sub-001",
+                Email = "ivan@gmail.com",
+                EmailVerified = false,
+            });
+        CompleteOAuthCallbackCommandHandler handler = BuildHandler(new[] { provider.Object }, BuildState());
+
+        // Act
+        await handler.Handle(BuildCommand(), CancellationToken.None);
+
+        // Assert
+        user.EmailConfirmed.Should().BeTrue();
+        user.EmailConfirmedAt.Should().Be(confirmedAt);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Handle_MissingExternalId_ThrowsLoginFailedWithoutCreatingUser(string? externalId)
+    {
+        // Arrange
+        Mock<IOAuthProvider> provider = BuildProvider(
+            userInfo: new OAuthUserInfo
+            {
+                ExternalId = externalId!,
+                Email = "ivan@gmail.com",
+                EmailVerified = true,
+            });
+        CompleteOAuthCallbackCommandHandler handler = BuildHandler(new[] { provider.Object }, BuildState());
+
+        // Act
+        AppException exception = await Assert.ThrowsAsync<AppException>(
+            () => handler.Handle(BuildCommand(), CancellationToken.None));
+
+        // Assert
+        exception.Code.Should().Be(IdentityErrorCodes.OAuthLoginFailed);
+        _addedUsers.Should().BeEmpty();
+        _addedTickets.Should().BeEmpty();
+        _userRepository.Verify(
+            repository => repository.FindByExternalIdAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _loginRepository.Verify(
+            repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ExternalIdTooLong_ThrowsLoginFailedWithoutCreatingUser()
+    {
+        // Arrange
+        Mock<IOAuthProvider> provider = BuildProvider(
+            userInfo: new OAuthUserInfo
+            {
+                ExternalId = new string('a', 501),
+                Email = "ivan@gmail.com",
+                EmailVerified = true,
+            });
+        CompleteOAuthCallbackCommandHandler handler = BuildHandler(new[] { provider.Object }, BuildState());
+
+        // Act
+        AppException exception = await Assert.ThrowsAsync<AppException>(
+            () => handler.Handle(BuildCommand(), CancellationToken.None));
+
+        // Assert
+        exception.Code.Should().Be(IdentityErrorCodes.OAuthLoginFailed);
+        _addedUsers.Should().BeEmpty();
+        _addedTickets.Should().BeEmpty();
+        _userRepository.Verify(
+            repository => repository.FindByExternalIdAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_EmailTooLong_ThrowsLoginFailedWithoutCreatingUser()
+    {
+        // Arrange
+        Mock<IOAuthProvider> provider = BuildProvider(
+            userInfo: new OAuthUserInfo
+            {
+                ExternalId = "google-sub-001",
+                Email = new string('a', 257),
+                EmailVerified = true,
+            });
+        CompleteOAuthCallbackCommandHandler handler = BuildHandler(new[] { provider.Object }, BuildState());
+
+        // Act
+        AppException exception = await Assert.ThrowsAsync<AppException>(
+            () => handler.Handle(BuildCommand(), CancellationToken.None));
+
+        // Assert
+        exception.Code.Should().Be(IdentityErrorCodes.OAuthLoginFailed);
+        _addedUsers.Should().BeEmpty();
+        _addedTickets.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_NullUserInfo_ThrowsLoginFailedWithoutCreatingUser()
+    {
+        // Arrange
+        Mock<IOAuthProvider> provider = BuildProvider();
+        provider
+            .Setup(candidate => candidate.AuthorizeAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((OAuthUserInfo)null!);
+        CompleteOAuthCallbackCommandHandler handler = BuildHandler(new[] { provider.Object }, BuildState());
+
+        // Act
+        AppException exception = await Assert.ThrowsAsync<AppException>(
+            () => handler.Handle(BuildCommand(), CancellationToken.None));
+
+        // Assert
+        exception.Code.Should().Be(IdentityErrorCodes.OAuthLoginFailed);
+        _addedUsers.Should().BeEmpty();
+        _addedTickets.Should().BeEmpty();
     }
 
     [Fact]
@@ -308,7 +534,12 @@ public class CompleteOAuthCallbackCommandHandlerTests
         // Assert
         exception.Code.Should().Be(IdentityErrorCodes.OAuthProviderNotConfigured);
         _loginRepository.Verify(
-            repository => repository.ConsumeStateAsync(It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
+            repository => repository.ConsumeStateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -344,7 +575,12 @@ public class CompleteOAuthCallbackCommandHandlerTests
         // Assert
         exception.Code.Should().Be(IdentityErrorCodes.OAuthStateInvalid);
         _loginRepository.Verify(
-            repository => repository.ConsumeStateAsync(It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
+            repository => repository.ConsumeStateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()),
             Times.Never);
         _authorizedCodes.Should().BeEmpty();
     }
@@ -382,7 +618,12 @@ public class CompleteOAuthCallbackCommandHandlerTests
         _authorizedCodes.Should().BeEmpty();
         _addedTickets.Should().BeEmpty();
         _loginRepository.Verify(
-            repository => repository.ConsumeStateAsync(It.IsAny<string>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
+            repository => repository.ConsumeStateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -400,6 +641,14 @@ public class CompleteOAuthCallbackCommandHandlerTests
         // Assert
         exception.Code.Should().Be(IdentityErrorCodes.OAuthStateInvalid);
         _authorizedCodes.Should().BeEmpty();
+        _loginRepository.Verify(
+            repository => repository.ConsumeStateAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                "Google",
+                It.IsAny<DateTimeOffset>(),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]

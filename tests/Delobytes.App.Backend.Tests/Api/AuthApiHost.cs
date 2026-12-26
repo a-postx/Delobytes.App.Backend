@@ -122,7 +122,7 @@ public class AuthApiHost : IAsyncLifetime
             return new StubOAuthProvider(
                 OAuthProviderKind.Yandex,
                 "YandexID",
-                new OAuthUserInfo { ExternalId = "stub-yandex-sub", Email = "stub-yandex@example.com" },
+                new OAuthUserInfo { ExternalId = "stub-yandex-sub", Email = "stub-yandex@example.com", EmailVerified = true },
                 "https://stub-yandex.example",
                 options.Yandex);
         });
@@ -132,7 +132,7 @@ public class AuthApiHost : IAsyncLifetime
             return new StubOAuthProvider(
                 OAuthProviderKind.Google,
                 "GoogleID",
-                new OAuthUserInfo { ExternalId = "stub-google-sub", Email = "stub-google@example.com" },
+                new OAuthUserInfo { ExternalId = "stub-google-sub", Email = "stub-google@example.com", EmailVerified = true },
                 "https://stub-google.example",
                 options.Google);
         });

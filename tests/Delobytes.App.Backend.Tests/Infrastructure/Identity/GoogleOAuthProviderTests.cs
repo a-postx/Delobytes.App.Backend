@@ -119,6 +119,7 @@ public class GoogleOAuthProviderTests
         // Assert
         userInfo.ExternalId.Should().Be("google-sub-001");
         userInfo.Email.Should().Be("ivan@gmail.com");
+        userInfo.EmailVerified.Should().BeTrue();
 
         _handler.Requests.Should().HaveCount(2);
 
@@ -153,6 +154,54 @@ public class GoogleOAuthProviderTests
         // Assert
         userInfo.ExternalId.Should().Be("google-sub-002");
         userInfo.Email.Should().BeEmpty();
+        userInfo.EmailVerified.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AuthorizeAsync_WhenEmailNotVerified_ReturnsUnverifiedEmail()
+    {
+        // Arrange
+        _handler.Enqueue(JsonResponse("{\"access_token\":\"google-access-token\"}"));
+        _handler.Enqueue(JsonResponse("{\"sub\":\"google-sub-003\",\"email\":\"ivan@gmail.com\",\"email_verified\":false}"));
+
+        // Act
+        OAuthUserInfo userInfo = await _provider.AuthorizeAsync("auth-code", RedirectUri, CodeVerifier, CancellationToken.None);
+
+        // Assert
+        userInfo.ExternalId.Should().Be("google-sub-003");
+        userInfo.Email.Should().Be("ivan@gmail.com");
+        userInfo.EmailVerified.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AuthorizeAsync_WhenEmailVerifiedFlagMissing_ReturnsUnverifiedEmail()
+    {
+        // Arrange
+        _handler.Enqueue(JsonResponse("{\"access_token\":\"google-access-token\"}"));
+        _handler.Enqueue(JsonResponse("{\"sub\":\"google-sub-004\",\"email\":\"ivan@gmail.com\"}"));
+
+        // Act
+        OAuthUserInfo userInfo = await _provider.AuthorizeAsync("auth-code", RedirectUri, CodeVerifier, CancellationToken.None);
+
+        // Assert
+        userInfo.Email.Should().Be("ivan@gmail.com");
+        userInfo.EmailVerified.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AuthorizeAsync_WhenEmailVerifiedButEmailMissing_ReturnsUnverifiedEmail()
+    {
+        // Arrange
+        _handler.Enqueue(JsonResponse("{\"access_token\":\"google-access-token\"}"));
+        _handler.Enqueue(JsonResponse("{\"sub\":\"google-sub-005\",\"email_verified\":true}"));
+
+        // Act
+        OAuthUserInfo userInfo = await _provider.AuthorizeAsync("auth-code", RedirectUri, CodeVerifier, CancellationToken.None);
+
+        // Assert
+        userInfo.ExternalId.Should().Be("google-sub-005");
+        userInfo.Email.Should().BeEmpty();
+        userInfo.EmailVerified.Should().BeFalse();
     }
 
     [Fact]
