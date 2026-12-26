@@ -55,4 +55,12 @@ public interface IOAuthLoginRepository
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The number of affected rows.</returns>
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Deletes authorization states and login tickets whose expiry is earlier than the cutoff.
+    /// </summary>
+    /// <param name="threshold">Expiry cutoff; rows with <c>ExpiresAt</c> before it are removed.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Total number of deleted rows.</returns>
+    public Task<int> DeleteExpiredBeforeAsync(DateTimeOffset threshold, CancellationToken cancellationToken);
 }

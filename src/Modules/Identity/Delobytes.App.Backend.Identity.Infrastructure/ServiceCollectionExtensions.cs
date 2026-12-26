@@ -3,12 +3,14 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Authorization;
+using Delobytes.App.Backend.Contracts.Modules;
 using Delobytes.App.Backend.Contracts.Notifications;
 using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Identity.Application.Services;
 using Delobytes.App.Backend.Identity.Domain.Entities;
+using Delobytes.App.Backend.Identity.Infrastructure.BackgroundServices;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence;
 using Delobytes.App.Backend.Identity.Infrastructure.Services;
 using Delobytes.App.Backend.Persistence;
@@ -88,6 +90,8 @@ public static class ServiceCollectionExtensions
 
         services.AddOptions<OAuthOptions>()
             .Bind(configuration.GetSection("OAuth"));
+
+        services.Configure<OAuthLoginCleanupOptions>(configuration.GetSection("OAuthLoginCleanup"));
 
         services.AddSingleton<ITokenValidityCache, TokenValidityCache>();
 
@@ -205,6 +209,9 @@ public static class ServiceCollectionExtensions
         // The plain [Authorize] attribute on controllers relies on the default policy
         // registered by the framework, so no named policies are defined here.
         services.AddAuthorization();
+
+        // All module background jobs honour the host-wide Background:Enabled switch.
+        services.AddModuleHostedService<OAuthLoginCleanupHostedService>(configuration);
 
         return services;
     }

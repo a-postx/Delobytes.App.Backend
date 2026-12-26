@@ -12,6 +12,8 @@ namespace Delobytes.App.Backend.Identity.Infrastructure.Persistence.Repositories
 /// </summary>
 public class OAuthLoginRepository : IOAuthLoginRepository
 {
+    private const int CleanupBatchSize = 500;
+
     private readonly IdentityDbContext _context;
 
     /// <param name="context">Identity database context.</param>
@@ -112,5 +114,88 @@ public class OAuthLoginRepository : IOAuthLoginRepository
     public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
     {
         return _context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<int> DeleteExpiredBeforeAsync(DateTimeOffset threshold, CancellationToken cancellationToken)
+    {
+        if (_context.Database.IsRelational())
+        {
+            int deletedStates = await DeleteExpiredStatesAsync(threshold, cancellationToken);
+            int deletedTickets = await DeleteExpiredTicketsAsync(threshold, cancellationToken);
+
+            return deletedStates + deletedTickets;
+        }
+
+        List<OAuthAuthorizationState> expiredStates = await _context.OAuthAuthorizationStates
+            .Where(state => state.ExpiresAt < threshold)
+            .ToListAsync(cancellationToken);
+
+        List<OAuthLoginTicket> expiredTickets = await _context.OAuthLoginTickets
+            .Where(ticket => ticket.ExpiresAt < threshold)
+            .ToListAsync(cancellationToken);
+
+        _context.OAuthAuthorizationStates.RemoveRange(expiredStates);
+        _context.OAuthLoginTickets.RemoveRange(expiredTickets);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return expiredStates.Count + expiredTickets.Count;
+    }
+
+    // The date filter is evaluated while selecting the batch because EF Core's SQLite provider
+    // cannot translate a DateTimeOffset comparison inside ExecuteDeleteAsync; the delete itself
+    // then runs server-side by primary key.
+    private async Task<int> DeleteExpiredStatesAsync(DateTimeOffset threshold, CancellationToken cancellationToken)
+    {
+        int deleted = 0;
+
+        while (true)
+        {
+            List<Guid> ids = await _context.OAuthAuthorizationStates
+                .AsNoTracking()
+                .Where(state => state.ExpiresAt < threshold)
+                .OrderBy(state => state.Id)
+                .Select(state => state.Id)
+                .Take(CleanupBatchSize)
+                .ToListAsync(cancellationToken);
+
+            if (ids.Count == 0)
+            {
+                break;
+            }
+
+            deleted += await _context.OAuthAuthorizationStates
+                .Where(state => ids.Contains(state.Id))
+                .ExecuteDeleteAsync(cancellationToken);
+        }
+
+        return deleted;
+    }
+
+    private async Task<int> DeleteExpiredTicketsAsync(DateTimeOffset threshold, CancellationToken cancellationToken)
+    {
+        int deleted = 0;
+
+        while (true)
+        {
+            List<Guid> ids = await _context.OAuthLoginTickets
+                .AsNoTracking()
+                .Where(ticket => ticket.ExpiresAt < threshold)
+                .OrderBy(ticket => ticket.Id)
+                .Select(ticket => ticket.Id)
+                .Take(CleanupBatchSize)
+                .ToListAsync(cancellationToken);
+
+            if (ids.Count == 0)
+            {
+                break;
+            }
+
+            deleted += await _context.OAuthLoginTickets
+                .Where(ticket => ids.Contains(ticket.Id))
+                .ExecuteDeleteAsync(cancellationToken);
+        }
+
+        return deleted;
     }
 }
