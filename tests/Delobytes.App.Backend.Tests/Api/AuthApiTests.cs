@@ -16,7 +16,7 @@ namespace Delobytes.App.Backend.Tests.Api;
 /// </summary>
 public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 {
-    private const string Password = "Secret123!";
+    private const string Password = "Secret123!Ab";
 
     private readonly AuthApiHost _host;
 

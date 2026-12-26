@@ -17,14 +17,14 @@ public class RegisterCommandValidatorTests
         RegisterCommand command = new RegisterCommand
         {
             Email = "user@example.com",
-            Password = "password123",
+            Password = "StrongPass123",
         };
 
         // Act
         ValidationResult result = _validator.Validate(command);
 
         // Assert
-        Assert.True(result.IsValid);
+        Assert.True(result.IsValid, string.Join("; ", result.Errors.Select(error => $"{error.PropertyName}: {error.ErrorMessage}")));
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class RegisterCommandValidatorTests
         RegisterCommand command = new RegisterCommand
         {
             Email = "not-an-email",
-            Password = "password123",
+            Password = "StrongPass123",
         };
 
         // Act

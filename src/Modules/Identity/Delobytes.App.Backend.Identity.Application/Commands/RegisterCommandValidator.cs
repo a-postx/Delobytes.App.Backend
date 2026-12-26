@@ -15,6 +15,6 @@ public class RegisterCommandValidator : AbstractValidator<RegisterCommand>
             .MaximumLength(256);
 
         RuleFor(x => x.Password)
-            .NotEmpty();
+            .ApplyPasswordPolicy();
     }
 }

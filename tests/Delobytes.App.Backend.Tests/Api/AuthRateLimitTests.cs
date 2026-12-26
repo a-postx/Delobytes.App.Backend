@@ -28,7 +28,7 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
                 new
                 {
                     email = $"limit-{attempt}-{Guid.NewGuid():N}@example.com",
-                    password = "Secret123!",
+                    password = "Secret123!Ab",
                 });
 
             allowed.StatusCode.Should().Be(
@@ -39,7 +39,7 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
 
         using HttpResponseMessage rejected = await PostJsonAsync(
             "/api/auth/register",
-            new { email = $"limit-6-{Guid.NewGuid():N}@example.com", password = "Secret123!" });
+            new { email = $"limit-6-{Guid.NewGuid():N}@example.com", password = "Secret123!Ab" });
 
         rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
     }
