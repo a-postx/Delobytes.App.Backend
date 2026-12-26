@@ -78,6 +78,7 @@ public partial class Program
             .AddHostConfiguration()
             .AddApiSurface()
             .AddObservability()
+            .AddTelemetry()
             .AddModules()
             .AddAppInfrastructure();
 

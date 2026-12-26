@@ -62,4 +62,25 @@ public sealed class ApiSmokeTests : IClassFixture<ApiHost>
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    [Fact]
+    public async Task Get_HealthLive_Returns200()
+    {
+        using HttpResponseMessage response = await _host.Client.GetAsync("/health/live");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Get_Metrics_ReturnsPrometheusText()
+    {
+        using HttpResponseMessage statusResponse = await _host.Client.GetAsync("/status");
+        statusResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using HttpResponseMessage response = await _host.Client.GetAsync("/metrics");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        string body = await response.Content.ReadAsStringAsync();
+        body.Should().Contain("http_server_request_duration");
+    }
 }

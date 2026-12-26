@@ -67,6 +67,14 @@ public class AppSecretsValidator : IValidateOptions<AppSecrets>
             }
         }
 
+        // OTLP export is explicitly enabled per environment; when it is on the endpoint must exist
+        // so traces and metrics are not silently dropped.
+        bool otlpEnabled = _configuration.GetValue<bool>("Observability:OtlpEnabled");
+        if (otlpEnabled && string.IsNullOrWhiteSpace(_configuration["Observability:OtlpEndpoint"]))
+        {
+            failures.Add("Observability:OtlpEndpoint is not configured.");
+        }
+
         if (failures.Count > 0)
         {
             return ValidateOptionsResult.Fail(failures);

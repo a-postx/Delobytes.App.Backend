@@ -9,6 +9,7 @@ using System.Text.Unicode;
 using Delobytes.App.Backend.Contracts.Secrets;
 using Microsoft.AspNetCore.Http.Json;
 using Serilog;
+using Serilog.Enrichers.Span;
 using Serilog.Events;
 using Serilog.Exceptions;
 using Serilog.Exceptions.Core;
@@ -95,6 +96,7 @@ internal static class WebApplicationBuilderExtensions
             .ReadFrom.Configuration(context.Configuration)
             .ReadFrom.Services(services)
             .Enrich.FromLogContext()
+            .Enrich.WithSpan()
             .Enrich.WithProperty("AppName", Program.AppName ?? string.Empty)
             .Enrich.WithProperty("Version", Program.AppVersion != null ? Program.AppVersion.ToString() : string.Empty)
             .Enrich.WithProperty("NodeId", Node.Id)

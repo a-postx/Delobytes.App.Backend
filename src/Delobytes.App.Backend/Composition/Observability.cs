@@ -27,6 +27,8 @@ internal static class Observability
             options.SkipPaths = new List<PathString>
             {
                 "/metrics",
+                "/health/live",
+                "/health/ready",
                 "/api/auth/login",
                 "/api/auth/register",
                 "/api/auth/change-password",

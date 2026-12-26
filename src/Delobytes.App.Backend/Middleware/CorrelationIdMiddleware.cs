@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Delobytes.App.Backend.Constants;
 using Delobytes.App.Backend.Services;
 using Serilog.Context;
@@ -29,6 +30,7 @@ public class CorrelationIdMiddleware
 
         context.Items[CorrelationIdProvider.HttpContextItemKey] = correlationId;
         context.TraceIdentifier = correlationId.ToString();
+        Activity.Current?.SetTag("app.correlation_id", correlationId.ToString());
 
         // Set directly rather than through Response.OnStarting: OnStarting does not run for a
         // response that completes without flushing, and a header set here survives the rest of the

@@ -6,6 +6,8 @@ using Delobytes.AspNetCore.Common.Constants;
 using Delobytes.AspNetCore.Logging;
 using MassTransit;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using OpenTelemetry.Metrics;
 
 namespace Delobytes.App.Backend.Composition;
 
@@ -57,34 +59,48 @@ internal static class ApplicationPipeline
             .WithTags("System")
             .Produces<object>(StatusCodes.Status200OK);
 
-        app.MapHealthChecks("/metrics", new HealthCheckOptions
+        app.MapHealthChecks("/health/live", new HealthCheckOptions
         {
-            ResponseWriter = async (context, report) =>
-            {
-                context.Response.ContentType = "application/json";
-                JsonSerializerOptions jsonOptions = new(JsonSerializerDefaults.Web);
-                string result = JsonSerializer.Serialize(
-                    new
-                    {
-                        status = report.Status.ToString(),
-                        totalDuration = report.TotalDuration,
-                        entries = report.Entries.ToDictionary(
-                            e => e.Key,
-                            e => new
-                            {
-                                status = e.Value.Status.ToString(),
-                                duration = e.Value.Duration,
-                                description = e.Value.Description,
-                            }),
-                    },
-                    jsonOptions);
-                await context.Response.WriteAsync(result);
-            },
+            Predicate = _ => false,
         });
+
+        app.MapHealthChecks("/health/ready", new HealthCheckOptions
+        {
+            Predicate = check => check.Tags.Contains("ready"),
+            ResponseWriter = WriteHealthReport,
+        });
+
+        bool prometheusEnabled = app.Configuration.GetValue("Observability:PrometheusEnabled", true);
+        if (prometheusEnabled)
+        {
+            app.MapPrometheusScrapingEndpoint("/metrics");
+        }
 
         app.MapControllers();
 
         return app;
+    }
+
+    private static async Task WriteHealthReport(HttpContext context, HealthReport report)
+    {
+        context.Response.ContentType = "application/json";
+        JsonSerializerOptions jsonOptions = new(JsonSerializerDefaults.Web);
+        string result = JsonSerializer.Serialize(
+            new
+            {
+                status = report.Status.ToString(),
+                totalDuration = report.TotalDuration,
+                entries = report.Entries.ToDictionary(
+                    e => e.Key,
+                    e => new
+                    {
+                        status = e.Value.Status.ToString(),
+                        duration = e.Value.Duration,
+                        description = e.Value.Description,
+                    }),
+            },
+            jsonOptions);
+        await context.Response.WriteAsync(result);
     }
 
     /// <summary>
