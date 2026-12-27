@@ -21,11 +21,4 @@ public interface ITenantSettingsProvider
     /// на каждую уникальную дату.
     /// </returns>
     public Task<IReadOnlyList<TenantTaxProfileSnapshot>> GetTaxProfileHistoryAsync(CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Возвращает лимит одновременно выполняемых фоновых задач (JobRun) для текущего тенанта.
-    /// Используется планировщиком/воркером фоновых заданий Integrations.
-    /// </summary>
-    /// <returns>Максимальное число одновременно выполняемых JobRun для тенанта.</returns>
-    public Task<int> GetMaxBackgroundJobsParallelismAsync(CancellationToken cancellationToken);
 }

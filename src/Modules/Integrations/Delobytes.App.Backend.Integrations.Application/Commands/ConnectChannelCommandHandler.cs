@@ -2,6 +2,8 @@ using System.Text.Json;
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Identity;
+using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Integrations.Application.DTOs.Catalog;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Interfaces.Repositories;
@@ -50,6 +52,9 @@ public class ConnectChannelCommandHandler : IRequestHandler<ConnectChannelComman
     private readonly IApiKeyValidatorFactory _validatorFactory;
     private readonly IChannelApiClientFactory _channelApiClientFactory;
     private readonly IEventPublisher _eventPublisher;
+    private readonly IIntegrationsTransactionFactory _transactionFactory;
+    private readonly ITenantEntitlementsProvider _entitlementsProvider;
+    private readonly ITenantContext _tenantContext;
     private readonly TimeProvider _timeProvider;
 
     public ConnectChannelCommandHandler(
@@ -58,6 +63,9 @@ public class ConnectChannelCommandHandler : IRequestHandler<ConnectChannelComman
         IApiKeyValidatorFactory validatorFactory,
         IChannelApiClientFactory channelApiClientFactory,
         IEventPublisher eventPublisher,
+        IIntegrationsTransactionFactory transactionFactory,
+        ITenantEntitlementsProvider entitlementsProvider,
+        ITenantContext tenantContext,
         TimeProvider timeProvider)
     {
         _templateRepository = templateRepository;
@@ -65,6 +73,9 @@ public class ConnectChannelCommandHandler : IRequestHandler<ConnectChannelComman
         _validatorFactory = validatorFactory;
         _channelApiClientFactory = channelApiClientFactory;
         _eventPublisher = eventPublisher;
+        _transactionFactory = transactionFactory;
+        _entitlementsProvider = entitlementsProvider;
+        _tenantContext = tenantContext;
         _timeProvider = timeProvider;
     }
 
@@ -126,9 +137,9 @@ public class ConnectChannelCommandHandler : IRequestHandler<ConnectChannelComman
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
         bool isNew = existing is null;
+        Guid tenantId = _tenantContext.TenantId
+            ?? throw new UnauthorizedAccessException("Пользователь не аутентифицирован.");
 
-        // ChannelId is minted before the channel exists. Catalog inserts the row with exactly this
-        // identifier when it consumes ConnectionProvisioningStartedEvent.
         Connection connection = existing ?? new Connection
         {
             Id = EntityId.New(),
@@ -138,27 +149,53 @@ public class ConnectChannelCommandHandler : IRequestHandler<ConnectChannelComman
             CreatedAt = now,
         };
 
-        connection.ApiKey = request.ApiKey;
-        connection.ApiSecret = request.ApiSecret;
-        connection.Settings = effectiveSettings != null
-            ? JsonSerializer.Serialize(effectiveSettings)
-            : null;
-        connection.CustomerName = accountInfo?.CustomerName;
-        connection.CustomerLegalName = accountInfo?.LegalName;
-        connection.CustomerInn = accountInfo?.Inn;
-        connection.Status = ConnectionStatus.Provisioning;
+        await using IIntegrationsTransaction transaction = await _transactionFactory.BeginAsync(cancellationToken);
 
-        // A replaced key starts a new streak: answers about the old credential say nothing about
-        // this one, and carrying them over would stop a fresh key on its first transient answer.
-        connection.ConsecutiveCredentialRejections = 0;
-        connection.UpdatedAt = now;
-
-        if (isNew)
+        try
         {
-            _connectionRepository.Add(connection);
-        }
+            await _connectionRepository.LockConnectionQuotaAsync(tenantId, cancellationToken);
 
-        await _connectionRepository.SaveChangesAsync(cancellationToken);
+            bool wasCounted = existing is not null && existing.Status != ConnectionStatus.Failed;
+            TenantEntitlements entitlements = await _entitlementsProvider.GetAsync(cancellationToken);
+
+            if (entitlements.MaxConnections.HasValue && !wasCounted)
+            {
+                int connected = await _connectionRepository.CountConnectedAsync(cancellationToken);
+
+                if (connected >= entitlements.MaxConnections.Value)
+                {
+                    throw new AppException(IntegrationsErrorCodes.ConnectionLimitReached);
+                }
+            }
+
+            connection.ApiKey = request.ApiKey;
+            connection.ApiSecret = request.ApiSecret;
+            connection.Settings = effectiveSettings != null
+                ? JsonSerializer.Serialize(effectiveSettings)
+                : null;
+            connection.CustomerName = accountInfo?.CustomerName;
+            connection.CustomerLegalName = accountInfo?.LegalName;
+            connection.CustomerInn = accountInfo?.Inn;
+            connection.Status = ConnectionStatus.Provisioning;
+
+            // A replaced key starts a new streak: answers about the old credential say nothing about
+            // this one, and carrying them over would stop a fresh key on its first transient answer.
+            connection.ConsecutiveCredentialRejections = 0;
+            connection.UpdatedAt = now;
+
+            if (isNew)
+            {
+                _connectionRepository.Add(connection);
+            }
+
+            await _connectionRepository.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
 
         await _eventPublisher.PublishAsync(
             new ConnectionProvisioningStartedEvent

@@ -1,6 +1,7 @@
 using System.Security;
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Identity.Application.Commands;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Domain.Entities;
@@ -44,6 +45,15 @@ public class InvitationTenantScopedFlowTests
         Mock<ITenantContext> mock = new Mock<ITenantContext>();
         mock.Setup(t => t.TenantId).Returns(tenantId);
         return mock;
+    }
+
+    private static ITenantEntitlementsProvider UnlimitedEntitlements()
+    {
+        Mock<ITenantEntitlementsProvider> mock = new Mock<ITenantEntitlementsProvider>();
+        mock.Setup(p => p.GetAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new TenantEntitlements());
+        mock.Setup(p => p.GetForTenantAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements());
+        return mock.Object;
     }
 
     private static Mock<IJwtTokenService> FakeJwt()
@@ -108,6 +118,8 @@ public class InvitationTenantScopedFlowTests
             new InvitationRepository(ctx, TimeProvider.System),
             new TenantMembershipRepository(ctx),
             new UserRepository(ctx),
+            new IdentityTransactionFactory(ctx),
+            UnlimitedEntitlements(),
             TimeProvider.System);
 
         CreateInvitationResponse response = await handler.Handle(
@@ -143,6 +155,8 @@ public class InvitationTenantScopedFlowTests
             new InvitationRepository(ctx, TimeProvider.System),
             new TenantMembershipRepository(ctx),
             new UserRepository(ctx),
+            new IdentityTransactionFactory(ctx),
+            UnlimitedEntitlements(),
             TimeProvider.System);
 
         Func<Task> act = () => handler.Handle(
@@ -176,6 +190,8 @@ public class InvitationTenantScopedFlowTests
                 new InvitationRepository(ctx, TimeProvider.System),
                 new TenantMembershipRepository(ctx),
                 new UserRepository(ctx),
+            new IdentityTransactionFactory(ctx),
+            UnlimitedEntitlements(),
             TimeProvider.System);
 
             CreateInvitationResponse created = await createHandler.Handle(
@@ -220,6 +236,7 @@ public class InvitationTenantScopedFlowTests
                 FakeJwt().Object,
                 Mock.Of<IUserAuthorizationCache>(),
                 new IdentityTransactionFactory(ctx),
+                UnlimitedEntitlements(),
                 TimeProvider.System);
 
             Func<Task<AcceptInvitationResponse>> act = () => acceptHandler.Handle(
@@ -264,6 +281,8 @@ public class InvitationTenantScopedFlowTests
                 new InvitationRepository(ctx, TimeProvider.System),
                 new TenantMembershipRepository(ctx),
                 new UserRepository(ctx),
+            new IdentityTransactionFactory(ctx),
+            UnlimitedEntitlements(),
             TimeProvider.System);
 
             CreateInvitationResponse created = await createHandler.Handle(
@@ -306,6 +325,7 @@ public class InvitationTenantScopedFlowTests
                 FakeJwt().Object,
                 Mock.Of<IUserAuthorizationCache>(),
                 new IdentityTransactionFactory(ctx),
+                UnlimitedEntitlements(),
                 TimeProvider.System);
 
             Func<Task<AcceptInvitationResponse>> act = () => acceptHandler.Handle(
@@ -330,6 +350,8 @@ public class InvitationTenantScopedFlowTests
                 new InvitationRepository(ctx, TimeProvider.System),
                 new TenantMembershipRepository(ctx),
                 new UserRepository(ctx),
+            new IdentityTransactionFactory(ctx),
+            UnlimitedEntitlements(),
             TimeProvider.System);
 
             CreateInvitationResponse created = await createHandler.Handle(
@@ -391,6 +413,8 @@ public class InvitationTenantScopedFlowTests
                 new InvitationRepository(ctx, TimeProvider.System),
                 new TenantMembershipRepository(ctx),
                 new UserRepository(ctx),
+            new IdentityTransactionFactory(ctx),
+            UnlimitedEntitlements(),
             TimeProvider.System);
 
             CreateInvitationResponse created = await createHandler.Handle(

@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Contracts.Authorization;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Identity.Application.Commands;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Domain.Entities;
@@ -15,12 +16,25 @@ public class CreateInvitationCommandHandlerTests
     private readonly Mock<IInvitationRepository> _invitationRepo;
     private readonly Mock<ITenantMembershipRepository> _membershipRepo;
     private readonly Mock<IUserRepository> _userRepo;
+    private readonly Mock<IIdentityTransactionFactory> _transactionFactory;
+    private readonly Mock<IIdentityTransaction> _transaction;
+    private readonly Mock<ITenantEntitlementsProvider> _entitlementsProvider;
 
     public CreateInvitationCommandHandlerTests()
     {
         _invitationRepo = new Mock<IInvitationRepository>();
         _membershipRepo = new Mock<ITenantMembershipRepository>();
         _userRepo = new Mock<IUserRepository>();
+        _transactionFactory = new Mock<IIdentityTransactionFactory>();
+        _transaction = new Mock<IIdentityTransaction>();
+        _entitlementsProvider = new Mock<ITenantEntitlementsProvider>();
+
+        _transactionFactory
+            .Setup(factory => factory.BeginAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(_transaction.Object);
+        _entitlementsProvider
+            .Setup(provider => provider.GetForTenantAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements());
     }
 
     private static CreateInvitationCommand BuildCommand(Guid tenantId, Guid invitedByUserId, string email = "invitee@example.com", Role role = Role.Manager)
@@ -48,6 +62,8 @@ public class CreateInvitationCommandHandlerTests
             _invitationRepo.Object,
             _membershipRepo.Object,
             _userRepo.Object,
+            _transactionFactory.Object,
+            _entitlementsProvider.Object,
             TimeProvider.System);
 
     // ── Authorization checks ──────────────────────────────────────────────────────────
@@ -392,5 +408,91 @@ public class CreateInvitationCommandHandlerTests
 
         _invitationRepo.Verify(r => r.Add(It.IsAny<Invitation>()), Times.Once);
         _invitationRepo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_SeatLimitReached_RejectsInvitationAndRollsBack()
+    {
+        // Arrange
+        Guid tenantId = Guid.NewGuid();
+        Guid inviterId = Guid.NewGuid();
+        string email = "overlimit@example.com";
+        CreateInvitationCommand command = BuildCommand(tenantId, inviterId, email);
+
+        _membershipRepo
+            .Setup(r => r.FindActiveByUserAndTenantAsync(inviterId, tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildMembership(inviterId, tenantId, Role.Administrator));
+        _userRepo
+            .Setup(r => r.FindByEmailAsync(email, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
+        _invitationRepo
+            .Setup(r => r.FindPendingByTenantAndEmailAsync(tenantId, email, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Invitation?)null);
+        _entitlementsProvider
+            .Setup(provider => provider.GetForTenantAsync(tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements { MaxUsers = 2 });
+        _membershipRepo
+            .Setup(r => r.CountActiveByTenantAsync(tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+        _invitationRepo
+            .Setup(r => r.CountPendingByTenantAsync(tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+
+        // Act
+        Func<Task> act = async () => await BuildHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(IdentityErrorCodes.SeatLimitReached);
+        _membershipRepo.Verify(
+            r => r.LockSeatQuotaAsync(tenantId, It.IsAny<CancellationToken>()),
+            Times.Once);
+        _invitationRepo.Verify(r => r.Add(It.IsAny<Invitation>()), Times.Never);
+        _invitationRepo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _transaction.Verify(t => t.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_SeatUsageBelowLimit_CreatesInvitation()
+    {
+        // Arrange
+        Guid tenantId = Guid.NewGuid();
+        Guid inviterId = Guid.NewGuid();
+        string email = "underlimit@example.com";
+        CreateInvitationCommand command = BuildCommand(tenantId, inviterId, email);
+
+        _membershipRepo
+            .Setup(r => r.FindActiveByUserAndTenantAsync(inviterId, tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildMembership(inviterId, tenantId, Role.Administrator));
+        _userRepo
+            .Setup(r => r.FindByEmailAsync(email, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
+        _invitationRepo
+            .Setup(r => r.FindPendingByTenantAndEmailAsync(tenantId, email, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Invitation?)null);
+        _entitlementsProvider
+            .Setup(provider => provider.GetForTenantAsync(tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements { MaxUsers = 2 });
+        _membershipRepo
+            .Setup(r => r.CountActiveByTenantAsync(tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+        _invitationRepo
+            .Setup(r => r.CountPendingByTenantAsync(tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(0);
+        _invitationRepo
+            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+
+        // Act
+        CreateInvitationResponse response = await BuildHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        response.InvitationId.Should().NotBeEmpty();
+        _membershipRepo.Verify(
+            r => r.LockSeatQuotaAsync(tenantId, It.IsAny<CancellationToken>()),
+            Times.Once);
+        _invitationRepo.Verify(r => r.Add(It.IsAny<Invitation>()), Times.Once);
+        _transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 }

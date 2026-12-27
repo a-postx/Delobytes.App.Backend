@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Application.Models;
@@ -34,6 +35,7 @@ public partial class SchedulerHostedServiceTests
     private readonly Mock<IJobRunRepository> _jobRunRepositoryMock = new Mock<IJobRunRepository>();
     private readonly Mock<IConnectionRepository> _connectionRepositoryMock = new Mock<IConnectionRepository>();
     private readonly Mock<ITenantSettingsProvider> _tenantSettingsProviderMock = new Mock<ITenantSettingsProvider>();
+    private readonly Mock<ITenantEntitlementsProvider> _entitlementsProviderMock = new Mock<ITenantEntitlementsProvider>();
     private readonly StubTenantContextSetter _tenantContext = new StubTenantContextSetter();
 
     public SchedulerHostedServiceTests()
@@ -48,9 +50,9 @@ public partial class SchedulerHostedServiceTests
 
         // The scheduler now refuses to create a JobRun once the tenant's parallelism limit is
         // reached; these tests exercise the tick itself, so give every tenant room to run.
-        _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(4);
+        _entitlementsProviderMock
+            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildEntitlements(4));
 
         _jobRunRepositoryMock
             .Setup(r => r.CountRunningJobsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
@@ -572,6 +574,11 @@ public partial class SchedulerHostedServiceTests
             Times.Never);
     }
 
+    private static TenantEntitlements BuildEntitlements(int parallelism)
+    {
+        return new TenantEntitlements { MaxBackgroundJobsParallelism = parallelism };
+    }
+
     private SchedulerHostedService BuildScheduler(
         int tickIntervalSeconds = 3600,
         IChannelRateLimiter? ordersRateLimiter = null,
@@ -582,6 +589,7 @@ public partial class SchedulerHostedServiceTests
         services.AddSingleton(_jobRunRepositoryMock.Object);
         services.AddSingleton(_connectionRepositoryMock.Object);
         services.AddSingleton(_tenantSettingsProviderMock.Object);
+        services.AddSingleton(_entitlementsProviderMock.Object);
         services.AddSingleton<ITenantContextSetter>(_tenantContext);
         services.AddSingleton<JobRunStarter>(new JobRunStarter(
             _jobRunRepositoryMock.Object,
@@ -894,9 +902,9 @@ public partial class SchedulerHostedServiceTests
         SetupDueSchedules(schedule);
         DateTimeOffset? nextRunAtBeforeTick = schedule.NextRunAt;
 
-        _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(parallelism);
+        _entitlementsProviderMock
+            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildEntitlements(parallelism));
         _jobRunRepositoryMock
             .Setup(r => r.CountRunningJobsAsync(_tenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(parallelism);
@@ -922,9 +930,9 @@ public partial class SchedulerHostedServiceTests
         // tenant must not even reach the limiter.
         SetupDueSchedules(BuildSchedule(JobType.WbOrdersImport));
 
-        _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
+        _entitlementsProviderMock
+            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildEntitlements(1));
         _jobRunRepositoryMock
             .Setup(r => r.CountRunningJobsAsync(_tenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
@@ -945,9 +953,9 @@ public partial class SchedulerHostedServiceTests
 
         SetupDueSchedules(BuildSchedule(JobType.OzonOrdersImportFbo));
 
-        _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(2);
+        _entitlementsProviderMock
+            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildEntitlements(2));
         _jobRunRepositoryMock
             .Setup(r => r.CountRunningJobsAsync(_tenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);

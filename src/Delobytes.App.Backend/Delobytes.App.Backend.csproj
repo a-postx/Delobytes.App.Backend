@@ -78,6 +78,8 @@
     <ProjectReference Include="..\Modules\Finance\Delobytes.App.Backend.Finance.Api\Delobytes.App.Backend.Finance.Api.csproj" />
     <ProjectReference Include="..\Modules\Notifications\Delobytes.App.Backend.Notifications.Infrastructure\Delobytes.App.Backend.Notifications.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\Notifications\Delobytes.App.Backend.Notifications.Api\Delobytes.App.Backend.Notifications.Api.csproj" />
+    <ProjectReference Include="..\Modules\Billing\Delobytes.App.Backend.Billing.Infrastructure\Delobytes.App.Backend.Billing.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Billing\Delobytes.App.Backend.Billing.Api\Delobytes.App.Backend.Billing.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>

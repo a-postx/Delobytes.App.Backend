@@ -1,9 +1,11 @@
 using Delobytes.App.Backend.Contracts.Authorization;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Identity.Application.Commands;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 
@@ -22,6 +24,7 @@ public class CreateTenantCommandHandlerTests
     private readonly Mock<IUserAuthorizationCache> _authorizationCache;
     private readonly Mock<IIdentityTransactionFactory> _transactionFactory;
     private readonly Mock<IIdentityTransaction> _transaction;
+    private readonly Mock<ITenantPlanProvisioner> _planProvisioner;
     private readonly Mock<IOptions<MultitenancyOptions>> _options;
 
     public CreateTenantCommandHandlerTests()
@@ -34,11 +37,15 @@ public class CreateTenantCommandHandlerTests
         _authorizationCache = new Mock<IUserAuthorizationCache>();
         _transactionFactory = new Mock<IIdentityTransactionFactory>();
         _transaction = new Mock<IIdentityTransaction>();
+        _planProvisioner = new Mock<ITenantPlanProvisioner>();
         _options = new Mock<IOptions<MultitenancyOptions>>();
 
         _transactionFactory
             .Setup(factory => factory.BeginAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(_transaction.Object);
+        _planProvisioner
+            .Setup(provisioner => provisioner.AssignDefaultPlanAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
         _options.Setup(o => o.Value).Returns(new MultitenancyOptions { MaxTenantsPerUser = 2 });
     }
 
@@ -51,8 +58,10 @@ public class CreateTenantCommandHandlerTests
             _jwtService.Object,
             _authorizationCache.Object,
             _transactionFactory.Object,
+            _planProvisioner.Object,
             _options.Object,
-            TimeProvider.System);
+            TimeProvider.System,
+            Mock.Of<ILogger<CreateTenantCommandHandler>>());
 
     private static CreateTenantCommand BuildCommand(Guid userId, string tenantName = "New Tenant", Guid? currentTenantId = null)
         => new CreateTenantCommand

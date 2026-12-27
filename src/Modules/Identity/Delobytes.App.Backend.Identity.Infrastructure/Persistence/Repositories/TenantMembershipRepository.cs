@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Domain.Entities;
@@ -26,6 +28,30 @@ public class TenantMembershipRepository : ITenantMembershipRepository
     public Task<int> CountActiveByUserAsync(Guid userId, CancellationToken cancellationToken)
         => _context.TenantMemberships
             .CountAsync(m => m.UserId == userId && m.IsActive, cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<int> CountActiveByTenantAsync(Guid tenantId, CancellationToken cancellationToken)
+        => _context.TenantMemberships
+            .CountAsync(m => m.TenantId == tenantId && m.IsActive, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task LockSeatQuotaAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        if (!string.Equals(
+                _context.Database.ProviderName,
+                "Npgsql.EntityFrameworkCore.PostgreSQL",
+                StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes($"identity-seat-quota:{tenantId:N}"));
+        long lockKey = BitConverter.ToInt64(hash, 0);
+
+        await _context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock({lockKey})",
+            cancellationToken);
+    }
 
     /// <inheritdoc/>
     public async Task<IReadOnlyList<TenantMembership>> GetActiveByUserAsync(Guid userId, CancellationToken cancellationToken)

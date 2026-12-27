@@ -29,7 +29,7 @@ public partial class WorkerHostedServiceTests
     private readonly Guid _connectionId = Guid.NewGuid();
     private readonly Mock<ITenantDirectory> _tenantDirectoryMock = new Mock<ITenantDirectory>();
     private readonly Mock<IJobRunRepository> _jobRunRepositoryMock = new Mock<IJobRunRepository>();
-    private readonly Mock<ITenantSettingsProvider> _tenantSettingsProviderMock = new Mock<ITenantSettingsProvider>();
+    private readonly Mock<ITenantEntitlementsProvider> _entitlementsProviderMock = new Mock<ITenantEntitlementsProvider>();
     private readonly Mock<IEventPublisher> _eventPublisherMock = new Mock<IEventPublisher>();
     private readonly StubTenantContextSetter _tenantContext = new StubTenantContextSetter();
 
@@ -39,9 +39,9 @@ public partial class WorkerHostedServiceTests
             .Setup(r => r.GetActiveTenantIdsAsync(It.IsAny<Guid?>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Guid> { _tenantId });
 
-        _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
+        _entitlementsProviderMock
+            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildEntitlements(1));
 
         _jobRunRepositoryMock
             .Setup(r => r.CountRunningJobsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
@@ -178,9 +178,9 @@ public partial class WorkerHostedServiceTests
     public async Task Tick_RequestsOnlyAvailableSlots_AsThePendingLimit()
     {
         // parallelism = 3, running = 1 → at most 2 more may start.
-        _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(3);
+        _entitlementsProviderMock
+            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildEntitlements(3));
         _jobRunRepositoryMock
             .Setup(r => r.CountRunningJobsAsync(_tenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
@@ -216,9 +216,9 @@ public partial class WorkerHostedServiceTests
     [Fact]
     public async Task Tick_WhenParallelismIsZero_SkipsTheTenantEntirely()
     {
-        _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(0);
+        _entitlementsProviderMock
+            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildEntitlements(0));
 
         WorkerHostedService worker = BuildWorker();
 
@@ -236,9 +236,9 @@ public partial class WorkerHostedServiceTests
     public async Task Tick_WhenParallelismIsNegative_SkipsTheTenantEntirely()
     {
         // A mis-seeded negative value must not be read as "unlimited".
-        _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(-1);
+        _entitlementsProviderMock
+            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildEntitlements(-1));
 
         WorkerHostedService worker = BuildWorker();
 
@@ -255,9 +255,9 @@ public partial class WorkerHostedServiceTests
         JobRun first = BuildJobRun(JobType.WbOrdersImport);
         JobRun second = BuildJobRun(JobType.ProductsImport);
         SetupPending(first, second);
-        _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(2);
+        _entitlementsProviderMock
+            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildEntitlements(2));
 
         WorkerHostedService worker = BuildWorker();
 
@@ -282,10 +282,10 @@ public partial class WorkerHostedServiceTests
 
         // The provider resolves the limit for the ambient tenant the worker has just switched to,
         // so the two tenants are served in the order the directory returned them.
-        _tenantSettingsProviderMock
-            .SetupSequence(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(5)
-            .ReturnsAsync(2);
+        _entitlementsProviderMock
+            .SetupSequence(p => p.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildEntitlements(5))
+            .ReturnsAsync(BuildEntitlements(2));
 
         WorkerHostedService worker = BuildWorker();
 
@@ -310,10 +310,10 @@ public partial class WorkerHostedServiceTests
             .ReturnsAsync(new List<Guid> { failingTenantId, healthyTenantId });
 
         // The failing tenant is served first; the healthy one must still be dispatched afterwards.
-        _tenantSettingsProviderMock
-            .SetupSequence(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
+        _entitlementsProviderMock
+            .SetupSequence(p => p.GetAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("tenant not found"))
-            .ReturnsAsync(1);
+            .ReturnsAsync(BuildEntitlements(1));
 
         JobRun pending = BuildJobRun(JobType.WbOrdersImport);
         _jobRunRepositoryMock
@@ -341,9 +341,9 @@ public partial class WorkerHostedServiceTests
             .Setup(r => r.GetActiveTenantIdsAsync(It.IsAny<Guid?>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Guid> { tenantAId, tenantBId });
 
-        _tenantSettingsProviderMock
-            .Setup(p => p.GetMaxBackgroundJobsParallelismAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
+        _entitlementsProviderMock
+            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildEntitlements(1));
 
         JobRun tenantAJob = BuildJobRun(JobType.WbOrdersImport);
         JobRun tenantBJob = BuildJobRun(JobType.WbOrdersImport);
@@ -401,7 +401,7 @@ public partial class WorkerHostedServiceTests
         ServiceCollection services = new ServiceCollection();
         services.AddSingleton(_tenantDirectoryMock.Object);
         services.AddSingleton(_jobRunRepositoryMock.Object);
-        services.AddSingleton(_tenantSettingsProviderMock.Object);
+        services.AddSingleton(_entitlementsProviderMock.Object);
         services.AddSingleton(_eventPublisherMock.Object);
         services.AddSingleton<ITenantContextSetter>(_tenantContext);
 
@@ -417,6 +417,11 @@ public partial class WorkerHostedServiceTests
             NullLogger<WorkerHostedService>.Instance,
             TimeProvider.System,
             new ChannelJobTypeRegistry(new ChannelModule[] { new WildberriesChannelModule(), new OzonChannelModule() }));
+    }
+
+    private static TenantEntitlements BuildEntitlements(int parallelism)
+    {
+        return new TenantEntitlements { MaxBackgroundJobsParallelism = parallelism };
     }
 
     private void SetupPending(params JobRun[] jobs)

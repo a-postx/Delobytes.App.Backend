@@ -23,6 +23,6 @@ public sealed class ModuleCompositionTests : IClassFixture<ApiHost>
         IReadOnlyList<IModule> modules = _host.Services.GetRequiredService<IReadOnlyList<IModule>>();
 
         modules.Select(module => module.Name)
-            .Should().Equal("Catalog", "Finance", "Identity", "Integrations", "Notifications", "Sales");
+            .Should().Equal("Billing", "Catalog", "Finance", "Identity", "Integrations", "Notifications", "Sales");
     }
 }

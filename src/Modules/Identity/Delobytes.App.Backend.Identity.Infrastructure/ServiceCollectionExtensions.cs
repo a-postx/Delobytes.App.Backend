@@ -83,6 +83,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IUserTokenHasher, Services.UserTokenHasher>();
         services.AddScoped<ITenantSettingsProvider, Services.TenantSettingsProvider>();
         services.AddScoped<ITenantDirectory, Services.TenantDirectory>();
+        services.AddScoped<ITenantLegacySettingsReader, Services.TenantLegacySettingsReader>();
+        services.AddScoped<ITenantUsageProvider, Services.TenantUsersUsageProvider>();
         services.AddScoped<ITenantTimeService, Services.TenantTimeService>();
         services.AddScoped<ITenantAlertRecipientProvider, Services.TenantAlertRecipientProvider>();
 

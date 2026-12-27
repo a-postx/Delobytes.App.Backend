@@ -62,14 +62,6 @@ public class TenantSettingsProvider : ITenantSettingsProvider
             .ToList();
     }
 
-    /// <inheritdoc/>
-    public async Task<int> GetMaxBackgroundJobsParallelismAsync(CancellationToken cancellationToken)
-    {
-        Tenant tenant = await FindCurrentTenantAsync(cancellationToken);
-
-        return tenant.MaxBackgroundJobsParallelism;
-    }
-
     private Guid ResolveTenantId()
     {
         return _tenantContext.TenantId

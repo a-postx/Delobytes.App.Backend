@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Models;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
@@ -57,6 +59,33 @@ public class ConnectionRepository : IConnectionRepository
                 .AsNoTracking()
                 .Include(c => c.SystemChannelTemplate)
                 .ToListAsync(ct);
+    }
+
+    /// <inheritdoc/>
+    public Task<int> CountConnectedAsync(CancellationToken cancellationToken)
+    {
+        return _context.Connections.CountAsync(
+            connection => connection.Status != ConnectionStatus.Failed,
+            cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task LockConnectionQuotaAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        if (!string.Equals(
+                _context.Database.ProviderName,
+                "Npgsql.EntityFrameworkCore.PostgreSQL",
+                StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes($"integrations-connection-quota:{tenantId:N}"));
+        long lockKey = BitConverter.ToInt64(hash, 0);
+
+        await _context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock({lockKey})",
+            cancellationToken);
     }
 
     /// <inheritdoc/>

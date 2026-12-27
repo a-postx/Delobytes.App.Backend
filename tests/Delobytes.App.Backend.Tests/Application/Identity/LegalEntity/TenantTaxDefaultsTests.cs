@@ -1,9 +1,11 @@
 using Delobytes.App.Backend.Contracts.Authorization;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Identity.Application.Commands;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Identity.Domain.Constants;
 using Delobytes.App.Backend.Identity.Domain.Entities;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
 namespace Delobytes.App.Backend.Tests.Application.Identity.LegalEntity;
@@ -50,8 +52,10 @@ public class TenantTaxDefaultsTests
             _jwtTokenServiceMock.Object,
             Mock.Of<IUserAuthorizationCache>(),
             transactionFactoryMock.Object,
+            Mock.Of<ITenantPlanProvisioner>(),
             optionsMock.Object,
-            TimeProvider.System);
+            TimeProvider.System,
+            Mock.Of<ILogger<CreateTenantCommandHandler>>());
     }
 
     private void SetupFirstTenantCreation(Guid userId)

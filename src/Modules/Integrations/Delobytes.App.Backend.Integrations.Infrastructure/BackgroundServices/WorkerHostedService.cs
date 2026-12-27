@@ -1,4 +1,3 @@
-using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Integrations.Application.Events;
@@ -15,8 +14,7 @@ namespace Delobytes.App.Backend.Integrations.Infrastructure.BackgroundServices;
 
 /// <summary>
 /// Ticks on a fixed interval and, for every active tenant, dispatches as many Pending
-/// <see cref="JobRun"/> rows as fit within the tenant's configured background job
-/// parallelism (Tenant.MaxBackgroundJobsParallelism). Dispatch means publishing the internal
+/// <see cref="JobRun"/> rows as fit within the tenant's plan parallelism entitlement. Dispatch means publishing the internal
 /// event that triggers the corresponding orchestration handler (ProductsImportOrchestrator,
 /// OrdersImportOrchestrator); the orchestrator itself transitions the JobRun to Running.
 /// </summary>
@@ -117,11 +115,13 @@ public class WorkerHostedService : BackgroundService
         try
         {
             IJobRunRepository jobRunRepository = scope.ServiceProvider.GetRequiredService<IJobRunRepository>();
-            ITenantSettingsProvider tenantSettingsProvider = scope.ServiceProvider.GetRequiredService<ITenantSettingsProvider>();
+            ITenantEntitlementsProvider entitlementsProvider =
+                scope.ServiceProvider.GetRequiredService<ITenantEntitlementsProvider>();
             IEventPublisher eventPublisher = scope.ServiceProvider.GetRequiredService<IEventPublisher>();
             ICorrelationScope correlationScope = scope.ServiceProvider.GetRequiredService<ICorrelationScope>();
 
-            int parallelism = await tenantSettingsProvider.GetMaxBackgroundJobsParallelismAsync(cancellationToken);
+            TenantEntitlements entitlements = await entitlementsProvider.GetAsync(cancellationToken);
+            int parallelism = entitlements.MaxBackgroundJobsParallelism;
 
             if (parallelism <= 0)
             {

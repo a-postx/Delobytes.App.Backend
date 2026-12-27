@@ -1,3 +1,5 @@
+using Delobytes.App.Backend.Billing.Infrastructure.Persistence;
+using Delobytes.App.Backend.Billing.Infrastructure.Services;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Models;
 using Delobytes.App.Backend.Identity.Application.Options;
@@ -90,6 +92,12 @@ public class AuthApiHost : IAsyncLifetime
 
         await _app.StartAsync();
 
+        using (IServiceScope scope = _app.Services.CreateScope())
+        {
+            PlanCatalogSeeder seeder = scope.ServiceProvider.GetRequiredService<PlanCatalogSeeder>();
+            await seeder.SeedPlansAsync();
+        }
+
         Client = _app.GetTestServer().CreateClient();
     }
 
@@ -133,6 +141,12 @@ public class AuthApiHost : IAsyncLifetime
         services.RemoveAll<IDbContextOptionsConfiguration<NotificationsDbContext>>();
         services.AddModuleDbContext<NotificationsDbContext>(
             (_, options) => options.UseInMemoryDatabase(databaseName + "-notifications"));
+
+        services.RemoveAll<BillingDbContext>();
+        services.RemoveAll<DbContextOptions<BillingDbContext>>();
+        services.RemoveAll<IDbContextOptionsConfiguration<BillingDbContext>>();
+        services.AddModuleDbContext<BillingDbContext>(
+            (_, options) => options.UseInMemoryDatabase(databaseName + "-billing"));
 
         services.RemoveAll<IOAuthProvider>();
         services.AddScoped<IOAuthProvider>(sp =>

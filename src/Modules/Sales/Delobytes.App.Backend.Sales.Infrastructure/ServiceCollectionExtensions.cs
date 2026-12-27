@@ -1,4 +1,5 @@
 using System.Reflection;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Persistence;
 using Delobytes.App.Backend.Sales.Application.Interfaces;
 using Delobytes.App.Backend.Sales.Application.Interfaces.Repositories;
@@ -7,6 +8,7 @@ using Delobytes.App.Backend.Sales.Application.Services;
 using Delobytes.App.Backend.Sales.Infrastructure.Messaging;
 using Delobytes.App.Backend.Sales.Infrastructure.Persistence;
 using Delobytes.App.Backend.Sales.Infrastructure.Persistence.Repositories;
+using Delobytes.App.Backend.Sales.Infrastructure.Services;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +46,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ChannelProductLinker>();
         services.AddScoped<IOrderStatsRepository, OrderStatsRepository>();
         services.AddScoped<IOrderLineRepublishRepository, OrderLineRepublishRepository>();
+        services.AddScoped<ITenantUsageProvider, TenantOrdersUsageProvider>();
 
         // Registered independently of Integrations' own TryAddSingleton call: Sales must not
         // depend on that module being loaded first.

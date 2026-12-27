@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Application.Options;
@@ -118,6 +119,8 @@ public class SchedulerHostedService : BackgroundService
             IJobRunRepository jobRunRepository = scope.ServiceProvider.GetRequiredService<IJobRunRepository>();
             IJobScheduleRepository scheduleRepository = scope.ServiceProvider.GetRequiredService<IJobScheduleRepository>();
             ITenantSettingsProvider tenantSettingsProvider = scope.ServiceProvider.GetRequiredService<ITenantSettingsProvider>();
+            ITenantEntitlementsProvider entitlementsProvider =
+                scope.ServiceProvider.GetRequiredService<ITenantEntitlementsProvider>();
             JobRunStarter jobRunStarter = scope.ServiceProvider.GetRequiredService<JobRunStarter>();
 
             Connection? connection = await connectionRepository.FindByIdWithTemplateAsync(schedule.ConnectionId, cancellationToken);
@@ -156,7 +159,8 @@ public class SchedulerHostedService : BackgroundService
             // Pending JobRun while the tenant's slot is already full would just sit in the table
             // until WorkerHostedService's own check lets it through, masking why the schedule
             // "did not fire" from an operator's point of view.
-            int parallelism = await tenantSettingsProvider.GetMaxBackgroundJobsParallelismAsync(cancellationToken);
+            TenantEntitlements entitlements = await entitlementsProvider.GetAsync(cancellationToken);
+            int parallelism = entitlements.MaxBackgroundJobsParallelism;
             int runningCount = await jobRunRepository.CountRunningJobsAsync(schedule.TenantId, cancellationToken);
 
             if (runningCount >= parallelism)

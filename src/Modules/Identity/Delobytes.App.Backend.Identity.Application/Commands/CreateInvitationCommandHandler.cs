@@ -1,6 +1,7 @@
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Identity;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using MediatR;
@@ -57,17 +58,23 @@ public class CreateInvitationCommandHandler : IRequestHandler<CreateInvitationCo
     private readonly IInvitationRepository _invitationRepository;
     private readonly ITenantMembershipRepository _membershipRepository;
     private readonly IUserRepository _userRepository;
+    private readonly IIdentityTransactionFactory _transactionFactory;
+    private readonly ITenantEntitlementsProvider _entitlementsProvider;
     private readonly TimeProvider _timeProvider;
 
     public CreateInvitationCommandHandler(
         IInvitationRepository invitationRepository,
         ITenantMembershipRepository membershipRepository,
         IUserRepository userRepository,
+        IIdentityTransactionFactory transactionFactory,
+        ITenantEntitlementsProvider entitlementsProvider,
         TimeProvider timeProvider)
     {
         _invitationRepository = invitationRepository;
         _membershipRepository = membershipRepository;
         _userRepository = userRepository;
+        _transactionFactory = transactionFactory;
+        _entitlementsProvider = entitlementsProvider;
         _timeProvider = timeProvider;
     }
 
@@ -103,30 +110,59 @@ public class CreateInvitationCommandHandler : IRequestHandler<CreateInvitationCo
             throw new AppException(IdentityErrorCodes.InvitationAlreadyExists);
         }
 
-        string token = Guid.NewGuid().ToString();
-        DateTimeOffset now = _timeProvider.GetUtcNow();
+        TenantEntitlements entitlements =
+            await _entitlementsProvider.GetForTenantAsync(request.TenantId, cancellationToken);
 
-        Invitation invitation = new Invitation
+        await using IIdentityTransaction transaction = await _transactionFactory.BeginAsync(cancellationToken);
+
+        try
         {
-            Id = EntityId.New(),
-            TenantId = request.TenantId,
-            Email = request.Email,
-            Role = request.Role,
-            Token = token,
-            ExpiresAt = now.AddDays(7),
-            IsAccepted = false,
-        };
+            await _membershipRepository.LockSeatQuotaAsync(request.TenantId, cancellationToken);
 
-        _invitationRepository.Add(invitation);
-        await _invitationRepository.SaveChangesAsync(cancellationToken);
+            if (entitlements.MaxUsers.HasValue)
+            {
+                int activeUsers =
+                    await _membershipRepository.CountActiveByTenantAsync(request.TenantId, cancellationToken);
+                int pendingInvitations =
+                    await _invitationRepository.CountPendingByTenantAsync(request.TenantId, cancellationToken);
 
-        return new CreateInvitationResponse
+                if (activeUsers + pendingInvitations >= entitlements.MaxUsers.Value)
+                {
+                    throw new AppException(IdentityErrorCodes.SeatLimitReached);
+                }
+            }
+
+            string token = Guid.NewGuid().ToString();
+            DateTimeOffset now = _timeProvider.GetUtcNow();
+
+            Invitation invitation = new Invitation
+            {
+                Id = EntityId.New(),
+                TenantId = request.TenantId,
+                Email = request.Email,
+                Role = request.Role,
+                Token = token,
+                ExpiresAt = now.AddDays(7),
+                IsAccepted = false,
+            };
+
+            _invitationRepository.Add(invitation);
+            await _invitationRepository.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return new CreateInvitationResponse
+            {
+                InvitationId = invitation.Id,
+                Token = invitation.Token,
+                Email = invitation.Email,
+                Role = invitation.Role.ToString(),
+                ExpiresAt = invitation.ExpiresAt,
+            };
+        }
+        catch
         {
-            InvitationId = invitation.Id,
-            Token = invitation.Token,
-            Email = invitation.Email,
-            Role = invitation.Role.ToString(),
-            ExpiresAt = invitation.ExpiresAt,
-        };
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
     }
 }

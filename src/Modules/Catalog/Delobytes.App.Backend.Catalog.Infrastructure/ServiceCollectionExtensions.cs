@@ -16,7 +16,9 @@ using Delobytes.App.Backend.Catalog.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Repositories;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence.Stores;
+using Delobytes.App.Backend.Catalog.Infrastructure.Services;
 using Delobytes.App.Backend.Contracts.Modules;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Persistence;
 using FluentValidation;
 using MassTransit;
@@ -69,6 +71,7 @@ public static class ServiceCollectionExtensions
         // The read contract other modules resolve SKUs through. Scoped: it reads the scoped
         // CatalogDbContext, whose tenant filter is what keeps the result inside one tenant.
         services.AddScoped<IProductSkuLookup, ProductSkuLookup>();
+        services.AddScoped<ITenantUsageProvider, TenantSkusUsageProvider>();
 
         // Scoped: the transaction belongs to the DbContext of this scope.
         services.AddScoped<ICatalogTransactionFactory, CatalogTransactionFactory>();

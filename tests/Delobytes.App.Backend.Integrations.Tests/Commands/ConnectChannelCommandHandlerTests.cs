@@ -1,3 +1,5 @@
+using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Integrations.Application.Commands;
 using Delobytes.App.Backend.Integrations.Application.DTOs.Catalog;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
@@ -25,8 +27,23 @@ public class ConnectChannelCommandHandlerTests
     private readonly Mock<IChannelApiClient> _apiClient = new();
     private readonly Mock<IApiKeyValidator> _validator = new();
     private readonly Mock<IEventPublisher> _eventPublisher = new();
+    private readonly Mock<IIntegrationsTransactionFactory> _transactionFactory = new();
+    private readonly Mock<IIntegrationsTransaction> _transaction = new();
+    private readonly Mock<ITenantEntitlementsProvider> _entitlementsProvider = new();
+    private readonly Mock<ITenantContext> _tenantContext = new();
 
     private Connection? _capturedConnection;
+
+    public ConnectChannelCommandHandlerTests()
+    {
+        _tenantContext.SetupGet(context => context.TenantId).Returns(Guid.NewGuid());
+        _transactionFactory
+            .Setup(factory => factory.BeginAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(_transaction.Object);
+        _entitlementsProvider
+            .Setup(provider => provider.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements { MaxConnections = null });
+    }
     private ConnectionProvisioningStartedEvent? _publishedEvent;
 
     private static SystemChannelTemplate BuildTemplate(string code = "wildberries")
@@ -51,6 +68,9 @@ public class ConnectChannelCommandHandlerTests
             _validatorFactory.Object,
             _apiClientFactory.Object,
             _eventPublisher.Object,
+            _transactionFactory.Object,
+            _entitlementsProvider.Object,
+            _tenantContext.Object,
             TimeProvider.System);
     }
 
@@ -528,5 +548,70 @@ public class ConnectChannelCommandHandlerTests
         existing.Settings.Should().Contain(
             "654321",
             "one legal entity may hold several cabinets, so a matching INN is enough to rebind");
+    }
+
+    [Fact]
+    public async Task Handle_ConnectionLimitReached_RejectsNewConnectionAndRollsBack()
+    {
+        SystemChannelTemplate template = BuildTemplate();
+        SetupTemplate(template);
+        SetupExisting(null);
+        SetupValidCredentials();
+        SetupAccountInfo(null);
+        _entitlementsProvider
+            .Setup(provider => provider.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements { MaxConnections = 1 });
+        _connectionRepo
+            .Setup(repository => repository.CountConnectedAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+
+        Func<Task> act = () => CreateHandler().Handle(BuildCommand(), CancellationToken.None);
+
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(IntegrationsErrorCodes.ConnectionLimitReached);
+        _connectionRepo.Verify(
+            repository => repository.LockConnectionQuotaAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Once);
+        _connectionRepo.Verify(repository => repository.Add(It.IsAny<Connection>()), Times.Never);
+        _connectionRepo.Verify(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _transaction.Verify(transaction => transaction.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _transaction.Verify(transaction => transaction.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_ReconnectingCountedConnectionAtLimit_IsAllowed()
+    {
+        SystemChannelTemplate template = BuildTemplate();
+        Connection existing = new Connection
+        {
+            Id = Guid.NewGuid(),
+            ChannelId = Guid.NewGuid(),
+            SystemChannelTemplateId = template.Id,
+            Name = template.DisplayName,
+            ApiKey = "expired-key-000000",
+            Status = ConnectionStatus.Inactive,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        SetupTemplate(template);
+        SetupExisting(existing);
+        SetupValidCredentials();
+        SetupAccountInfo(null);
+        CaptureSavedConnection();
+        CapturePublishedEvent();
+        _entitlementsProvider
+            .Setup(provider => provider.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements { MaxConnections = 1 });
+        _connectionRepo
+            .Setup(repository => repository.CountConnectedAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("existing counted connection must not consume a new slot"));
+
+        await CreateHandler().Handle(BuildCommand(), CancellationToken.None);
+
+        existing.Status.Should().Be(ConnectionStatus.Provisioning);
+        _connectionRepo.Verify(
+            repository => repository.CountConnectedAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
+        _transaction.Verify(transaction => transaction.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 }

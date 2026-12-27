@@ -1,0 +1,37 @@
+using Delobytes.App.Backend.Billing.Application.Interfaces;
+using Delobytes.App.Backend.Billing.Domain.Entities;
+using Delobytes.App.Backend.Billing.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace Delobytes.App.Backend.Billing.Infrastructure.Persistence.Repositories;
+
+/// <summary>
+/// EF Core repository of the global plan catalog.
+/// </summary>
+public sealed class PlanRepository : IPlanRepository
+{
+    private readonly BillingDbContext _context;
+
+    public PlanRepository(BillingDbContext context)
+    {
+        _context = context;
+    }
+
+    /// <inheritdoc/>
+    public Task<Plan?> FindByCodeAsync(string code, CancellationToken cancellationToken)
+    {
+        return _context.Plans.FirstOrDefaultAsync(plan => plan.Code == code, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public void Add(Plan plan)
+    {
+        _context.Plans.Add(plan);
+    }
+
+    /// <inheritdoc/>
+    public Task<int> SaveChangesAsync(CancellationToken cancellationToken)
+    {
+        return _context.SaveChangesAsync(cancellationToken);
+    }
+}

@@ -1,6 +1,7 @@
 using System.Reflection;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Modules;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Integrations.Application.Finance;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Interfaces.Repositories;
@@ -86,6 +87,8 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 
         services.AddScoped<IConnectionRepository, ConnectionRepository>();
+        services.AddScoped<IIntegrationsTransactionFactory, IntegrationsTransactionFactory>();
+        services.AddScoped<ITenantUsageProvider, TenantConnectionsUsageProvider>();
         services.AddScoped<IJobRunRepository, JobRunRepository>();
         services.AddScoped<IJobCheckpointRepository, JobCheckpointRepository>();
         services.AddScoped<ISyncCheckpointRepository, SyncCheckpointRepository>();

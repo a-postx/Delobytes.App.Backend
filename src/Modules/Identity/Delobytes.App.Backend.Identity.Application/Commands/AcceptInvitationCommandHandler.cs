@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Identity;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using MediatR;
@@ -50,6 +51,7 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
     private readonly IJwtTokenService _jwtTokenService;
     private readonly IUserAuthorizationCache _authorizationCache;
     private readonly IIdentityTransactionFactory _transactionFactory;
+    private readonly ITenantEntitlementsProvider _entitlementsProvider;
     private readonly TimeProvider _timeProvider;
 
     public AcceptInvitationCommandHandler(
@@ -60,6 +62,7 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
         IJwtTokenService jwtTokenService,
         IUserAuthorizationCache authorizationCache,
         IIdentityTransactionFactory transactionFactory,
+        ITenantEntitlementsProvider entitlementsProvider,
         TimeProvider timeProvider)
     {
         _invitationRepository = invitationRepository;
@@ -69,6 +72,7 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
         _jwtTokenService = jwtTokenService;
         _authorizationCache = authorizationCache;
         _transactionFactory = transactionFactory;
+        _entitlementsProvider = entitlementsProvider;
         _timeProvider = timeProvider;
     }
 
@@ -117,6 +121,9 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
             throw new AppException(IdentityErrorCodes.AlreadyMember);
         }
 
+        TenantEntitlements entitlements =
+            await _entitlementsProvider.GetForTenantAsync(invitation.TenantId, cancellationToken);
+
         TenantMembership membership = new TenantMembership
         {
             Id = EntityId.New(),
@@ -130,6 +137,19 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
         await using IIdentityTransaction transaction = await _transactionFactory.BeginAsync(cancellationToken);
         try
         {
+            await _membershipRepository.LockSeatQuotaAsync(invitation.TenantId, cancellationToken);
+
+            if (entitlements.MaxUsers.HasValue)
+            {
+                int activeUsers =
+                    await _membershipRepository.CountActiveByTenantAsync(invitation.TenantId, cancellationToken);
+
+                if (activeUsers >= entitlements.MaxUsers.Value)
+                {
+                    throw new AppException(IdentityErrorCodes.SeatLimitReached);
+                }
+            }
+
             _membershipRepository.Add(membership);
 
             invitation.IsAccepted = true;

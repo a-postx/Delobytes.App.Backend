@@ -25,6 +25,7 @@ public static class IdentityErrorCodes
     public static readonly ErrorCode AlreadyMember = new ErrorCode("identity.membership.already_member", 409, "Пользователь уже является членом этого аккаунта.");
     public static readonly ErrorCode LastAdministratorProtected = new ErrorCode("identity.membership.last_administrator", 409, "Нельзя оставить аккаунт без администратора.");
     public static readonly ErrorCode TenantLimitReached = new ErrorCode("identity.tenant.limit_reached", 409, "Достигнут максимальный лимит аккаунтов.");
+    public static readonly ErrorCode SeatLimitReached = new ErrorCode("identity.seat.limit_reached", 409, "Достигнут лимит пользователей на текущем тарифе.");
     public static readonly ErrorCode CurrentTenantRequired = new ErrorCode("identity.tenant.current_required", 422, "Для создания дополнительного аккаунта необходимо указать текущий активный аккаунт.");
     public static readonly ErrorCode TenantTaxProfileNotFound = new ErrorCode("identity.tenant_tax_profile.not_found", 404, "Налоговый профиль не найден.");
     public static readonly ErrorCode TenantTaxProfileConflict = new ErrorCode("identity.tenant_tax_profile.conflict", 409, "Версия налогового профиля с такой датой начала уже существует.");

@@ -1,10 +1,12 @@
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Identity;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Delobytes.App.Backend.Identity.Application.Commands;
@@ -48,8 +50,10 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
     private readonly IJwtTokenService _jwtTokenService;
     private readonly IUserAuthorizationCache _authorizationCache;
     private readonly IIdentityTransactionFactory _transactionFactory;
+    private readonly ITenantPlanProvisioner _planProvisioner;
     private readonly MultitenancyOptions _options;
     private readonly TimeProvider _timeProvider;
+    private readonly ILogger<CreateTenantCommandHandler> _logger;
 
     public CreateTenantCommandHandler(
         IUserRepository userRepository,
@@ -59,8 +63,10 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
         IJwtTokenService jwtTokenService,
         IUserAuthorizationCache authorizationCache,
         IIdentityTransactionFactory transactionFactory,
+        ITenantPlanProvisioner planProvisioner,
         IOptions<MultitenancyOptions> options,
-        TimeProvider timeProvider)
+        TimeProvider timeProvider,
+        ILogger<CreateTenantCommandHandler> logger)
     {
         _userRepository = userRepository;
         _tenantRepository = tenantRepository;
@@ -69,8 +75,10 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
         _jwtTokenService = jwtTokenService;
         _authorizationCache = authorizationCache;
         _transactionFactory = transactionFactory;
+        _planProvisioner = planProvisioner;
         _options = options.Value;
         _timeProvider = timeProvider;
+        _logger = logger;
     }
 
     /// <inheritdoc/>
@@ -154,6 +162,20 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
 
             await transaction.CommitAsync(cancellationToken);
             _authorizationCache.Invalidate(request.UserId, tenant.Id);
+
+            try
+            {
+                await _planProvisioner.AssignDefaultPlanAsync(tenant.Id, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                // Entitlements resolve the default plan as a fallback, so a billing outage must not
+                // report tenant creation as failed after the tenant was already committed.
+                _logger.LogError(
+                    ex,
+                    "Failed to assign the default billing plan to tenant {TenantId}.",
+                    tenant.Id);
+            }
 
             string token = switchSession
                 ? _jwtTokenService.GenerateToken(request.UserId, tenant.Id, Role.Administrator, request.SessionId)

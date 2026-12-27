@@ -29,6 +29,10 @@ public class RawSqlAllowlistTests
         // Advisory lock takes no table data; the per-user session creation guard is not tenant-scoped.
         [MethodKey(typeof(SessionRepository), nameof(SessionRepository.LockUserSessionCreationAsync))] = 1,
 
+        // Advisory locks serialize quota checks per tenant; they take no table data.
+        [MethodKey(typeof(TenantMembershipRepository), nameof(TenantMembershipRepository.LockSeatQuotaAsync))] = 1,
+        [MethodKey(typeof(ConnectionRepository), nameof(ConnectionRepository.LockConnectionQuotaAsync))] = 1,
+
         // Locks sequences by identifiers already loaded through the tenant-filtered EF query.
         [MethodKey(typeof(NumberingSequenceStore), nameof(NumberingSequenceStore.LockSequencesAsync))] = 1,
     };

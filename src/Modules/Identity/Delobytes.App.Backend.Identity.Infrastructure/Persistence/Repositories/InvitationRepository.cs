@@ -60,6 +60,16 @@ public class InvitationRepository : IInvitationRepository
     }
 
     /// <inheritdoc/>
+    public Task<int> CountPendingByTenantAsync(Guid tenantId, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        return _context.Invitations
+            .CountAsync(
+                i => i.TenantId == tenantId && !i.IsAccepted && i.ExpiresAt > now,
+                cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public void Add(Invitation invitation)
         => _context.Invitations.Add(invitation);
 

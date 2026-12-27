@@ -21,6 +21,11 @@ public interface IInvitationRepository
     /// </summary>
     public Task<IReadOnlyList<Invitation>> GetPendingByTenantAsync(Guid tenantId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Returns the number of non-accepted, non-expired invitations for a tenant.
+    /// </summary>
+    public Task<int> CountPendingByTenantAsync(Guid tenantId, CancellationToken cancellationToken);
+
     public void Add(Invitation invitation);
 
     public void Remove(Invitation invitation);

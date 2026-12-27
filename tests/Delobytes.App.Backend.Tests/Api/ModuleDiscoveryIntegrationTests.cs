@@ -19,6 +19,7 @@ public sealed class ModuleDiscoveryIntegrationTests
 {
     private static readonly string[] ConventionModuleAssemblies =
     {
+        "Delobytes.App.Backend.Billing.Api",
         "Delobytes.App.Backend.Catalog.Api",
         "Delobytes.App.Backend.Finance.Api",
         "Delobytes.App.Backend.Identity.Api",

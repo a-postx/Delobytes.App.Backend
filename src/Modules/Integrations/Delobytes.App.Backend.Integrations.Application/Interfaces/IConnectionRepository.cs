@@ -45,6 +45,16 @@ public interface IConnectionRepository
     public Task<List<Connection>> GetAllByTenantAsync(CancellationToken ct);
 
     /// <summary>
+    /// Returns the number of connections of the current tenant that count against the plan limit.
+    /// </summary>
+    public Task<int> CountConnectedAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Acquires the tenant-scoped transaction lock that serializes connection limit checks.
+    /// </summary>
+    public Task LockConnectionQuotaAsync(Guid tenantId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Returns connections stuck in <c>Provisioning</c> across all tenants, oldest first.
     /// </summary>
     /// <param name="updatedBefore">Rows whose last update is older than this instant are stale.</param>

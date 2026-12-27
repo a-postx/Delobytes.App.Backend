@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Delobytes.App.Backend.Billing.Domain\Delobytes.App.Backend.Billing.Domain.csproj" />
+    <ProjectReference Include="..\Delobytes.App.Backend.Billing.Application\Delobytes.App.Backend.Billing.Application.csproj" />
+    <ProjectReference Include="..\Delobytes.App.Backend.Billing.Infrastructure\Delobytes.App.Backend.Billing.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerGen" />
+  </ItemGroup>
+
+</Project>

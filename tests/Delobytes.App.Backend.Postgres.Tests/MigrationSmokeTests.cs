@@ -15,6 +15,7 @@ public sealed class MigrationSmokeTests
 {
     private static readonly string[] ExpectedSchemas =
     {
+        "billing",
         "catalog",
         "finance",
         "identity",

@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Contracts.Authorization;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Identity.Application.Commands;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Domain.Entities;
@@ -20,6 +21,7 @@ public class AcceptInvitationCommandHandlerTests
     private readonly Mock<IUserAuthorizationCache> _authorizationCache;
     private readonly Mock<IIdentityTransactionFactory> _transactionFactory;
     private readonly Mock<IIdentityTransaction> _transaction;
+    private readonly Mock<ITenantEntitlementsProvider> _entitlementsProvider;
 
     public AcceptInvitationCommandHandlerTests()
     {
@@ -31,10 +33,14 @@ public class AcceptInvitationCommandHandlerTests
         _authorizationCache = new Mock<IUserAuthorizationCache>();
         _transactionFactory = new Mock<IIdentityTransactionFactory>();
         _transaction = new Mock<IIdentityTransaction>();
+        _entitlementsProvider = new Mock<ITenantEntitlementsProvider>();
 
         _transactionFactory
             .Setup(factory => factory.BeginAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(_transaction.Object);
+        _entitlementsProvider
+            .Setup(provider => provider.GetForTenantAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements());
     }
 
     private AcceptInvitationCommandHandler BuildHandler()
@@ -46,6 +52,7 @@ public class AcceptInvitationCommandHandlerTests
             _jwtService.Object,
             _authorizationCache.Object,
             _transactionFactory.Object,
+            _entitlementsProvider.Object,
             TimeProvider.System);
 
     private static AcceptInvitationCommand BuildCommand(string token, Guid userId, Guid? sessionId = null)
@@ -667,5 +674,49 @@ public class AcceptInvitationCommandHandlerTests
         _jwtService.Verify(
             s => s.GenerateToken(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Role>(), It.IsAny<Guid?>()),
             Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_SeatLimitReached_RejectsMembershipAndRollsBack()
+    {
+        // Arrange
+        Guid userId = Guid.NewGuid();
+        Guid tenantId = Guid.NewGuid();
+        string email = "overlimit@example.com";
+
+        AcceptInvitationCommand command = BuildCommand("valid-token", userId);
+        Invitation invitation = BuildInvitation(tenantId, email, "valid-token");
+        invitation.Tenant = BuildTenant(tenantId);
+        User user = BuildUser(userId, email);
+
+        _invitationRepo
+            .Setup(r => r.FindByTokenAsync("valid-token", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(invitation);
+        _userRepo
+            .Setup(r => r.FindByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _membershipRepo
+            .Setup(r => r.FindActiveByUserAndTenantAsync(userId, tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TenantMembership?)null);
+        _entitlementsProvider
+            .Setup(provider => provider.GetForTenantAsync(tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements { MaxUsers = 1 });
+        _membershipRepo
+            .Setup(r => r.CountActiveByTenantAsync(tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+
+        // Act
+        Func<Task> act = async () => await BuildHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(IdentityErrorCodes.SeatLimitReached);
+        _membershipRepo.Verify(
+            r => r.LockSeatQuotaAsync(tenantId, It.IsAny<CancellationToken>()),
+            Times.Once);
+        _membershipRepo.Verify(r => r.Add(It.IsAny<TenantMembership>()), Times.Never);
+        _membershipRepo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _transaction.Verify(t => t.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }

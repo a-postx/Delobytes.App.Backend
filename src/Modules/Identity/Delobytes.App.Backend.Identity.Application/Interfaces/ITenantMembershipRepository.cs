@@ -15,6 +15,16 @@ public interface ITenantMembershipRepository
     public Task<int> CountActiveByUserAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Returns the number of active memberships in a tenant.
+    /// </summary>
+    public Task<int> CountActiveByTenantAsync(Guid tenantId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Acquires the tenant-scoped transaction lock that serializes seat limit checks.
+    /// </summary>
+    public Task LockSeatQuotaAsync(Guid tenantId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Returns all active memberships for a user in active tenants, including the related Tenant.
     /// </summary>
     public Task<IReadOnlyList<TenantMembership>> GetActiveByUserAsync(Guid userId, CancellationToken cancellationToken);
