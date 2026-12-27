@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Delobytes.App.Backend.Billing.Application.Interfaces;
 using Delobytes.App.Backend.Billing.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -5,8 +7,9 @@ using Microsoft.EntityFrameworkCore;
 namespace Delobytes.App.Backend.Billing.Infrastructure.Persistence.Repositories;
 
 /// <summary>
-/// Generates monotonic invoice numbers. PostgreSQL uses an atomic upsert, which also works under
-/// concurrency; other providers (tests) increment the row in the scoped context.
+/// Generates monotonic invoice numbers. PostgreSQL serializes allocations for the same sequence
+/// name with a transaction-scoped advisory lock and then increments the tracked EF entity; other
+/// providers (tests) increment the row in the scoped context.
 /// </summary>
 public sealed class BillingSequenceStore : IBillingSequenceStore
 {
@@ -25,16 +28,14 @@ public sealed class BillingSequenceStore : IBillingSequenceStore
                 "Npgsql.EntityFrameworkCore.PostgreSQL",
                 StringComparison.Ordinal))
         {
-            return await _context.Database
-                .SqlQuery<long>(
-                    $"""
-                    INSERT INTO billing."BillingSequences" ("Name", "Value")
-                    VALUES ({sequenceName}, 1)
-                    ON CONFLICT ("Name") DO UPDATE
-                    SET "Value" = billing."BillingSequences"."Value" + 1
-                    RETURNING "Value"
-                    """)
-                .SingleAsync(cancellationToken);
+            if (_context.Database.CurrentTransaction is null)
+            {
+                throw new InvalidOperationException(
+                    "Billing sequences can only be allocated inside an ambient transaction. " +
+                    "Under autocommit PostgreSQL releases the advisory lock as soon as the statement returns.");
+            }
+
+            await LockSequenceAsync(sequenceName, cancellationToken);
         }
 
         BillingSequence? sequence = await _context.BillingSequences
@@ -56,5 +57,15 @@ public sealed class BillingSequenceStore : IBillingSequenceStore
 
         await _context.SaveChangesAsync(cancellationToken);
         return sequence.Value;
+    }
+
+    private async Task LockSequenceAsync(string sequenceName, CancellationToken cancellationToken)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes($"billing-sequence:{sequenceName}"));
+        long lockKey = BitConverter.ToInt64(hash, 0);
+
+        await _context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock({lockKey})",
+            cancellationToken);
     }
 }

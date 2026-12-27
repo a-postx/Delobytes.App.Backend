@@ -37,6 +37,7 @@ public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand,
     private readonly IInvoiceRepository _invoiceRepository;
     private readonly IBillingAuditRepository _auditRepository;
     private readonly IBillingSequenceStore _sequenceStore;
+    private readonly IBillingTransactionFactory _transactionFactory;
     private readonly ITenantBillingProfileProvider _billingProfileProvider;
     private readonly BillingOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -48,6 +49,7 @@ public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand,
         IInvoiceRepository invoiceRepository,
         IBillingAuditRepository auditRepository,
         IBillingSequenceStore sequenceStore,
+        IBillingTransactionFactory transactionFactory,
         ITenantBillingProfileProvider billingProfileProvider,
         IOptions<BillingOptions> options,
         TimeProvider timeProvider)
@@ -58,6 +60,7 @@ public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand,
         _invoiceRepository = invoiceRepository;
         _auditRepository = auditRepository;
         _sequenceStore = sequenceStore;
+        _transactionFactory = transactionFactory;
         _billingProfileProvider = billingProfileProvider;
         _options = options.Value;
         _timeProvider = timeProvider;
@@ -102,8 +105,6 @@ public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand,
         int periodMonths = plan.BillingPeriodMonths > 0 ? plan.BillingPeriodMonths : 1;
         decimal amount = plan.Price;
         decimal vatAmount = CalculateVat(amount, _options.Seller.VatRatePercent);
-        long sequenceValue = await _sequenceStore.NextAsync($"invoice-{now:yyyy}", cancellationToken);
-        string number = $"{_options.InvoiceNumberPrefix}-{now:yyyy}-{sequenceValue:D5}";
 
         BillingPartySnapshot buyerSnapshot = new BillingPartySnapshot
         {
@@ -141,53 +142,67 @@ public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand,
             CorrespondentAccount = _options.Seller.CorrespondentAccount,
         };
 
-        Invoice invoice = new Invoice
-        {
-            Id = EntityId.New(),
-            TenantId = tenantId,
-            PlanId = plan.Id,
-            Number = number,
-            Status = InvoiceStatuses.Issued,
-            PlanCode = plan.Code,
-            PlanName = plan.Name,
-            PeriodMonths = periodMonths,
-            UnitPrice = plan.Price,
-            Amount = amount,
-            VatRatePercent = _options.Seller.VatRatePercent,
-            VatAmount = vatAmount,
-            Currency = plan.Currency,
-            BuyerSnapshotJson = JsonSerializer.Serialize(buyerSnapshot),
-            SellerSnapshotJson = JsonSerializer.Serialize(sellerSnapshot),
-            IssuedAt = now,
-            DueAt = dueAt,
-            CreatedAt = now,
-            UpdatedAt = now,
-        };
+        await using IBillingTransaction transaction = await _transactionFactory.BeginAsync(cancellationToken);
 
-        _invoiceRepository.Add(invoice);
-        _auditRepository.Add(new BillingAuditLog
+        try
         {
-            Id = EntityId.New(),
-            TenantId = tenantId,
-            OccurredAt = now,
-            ActorType = "TenantUser",
-            Actor = _userContext.UserId?.ToString() ?? "unknown",
-            Action = "invoice.created",
-            EntityType = "Invoice",
-            EntityId = invoice.Id,
-            Details = JsonSerializer.Serialize(new
+            long sequenceValue = await _sequenceStore.NextAsync($"invoice-{now:yyyy}", cancellationToken);
+            string number = $"{_options.InvoiceNumberPrefix}-{now:yyyy}-{sequenceValue:D5}";
+
+            Invoice invoice = new Invoice
             {
-                planCode = plan.Code,
-                amount,
-                vatAmount,
-                periodMonths,
-                number,
-            }),
-        });
+                Id = EntityId.New(),
+                TenantId = tenantId,
+                PlanId = plan.Id,
+                Number = number,
+                Status = InvoiceStatuses.Issued,
+                PlanCode = plan.Code,
+                PlanName = plan.Name,
+                PeriodMonths = periodMonths,
+                UnitPrice = plan.Price,
+                Amount = amount,
+                VatRatePercent = _options.Seller.VatRatePercent,
+                VatAmount = vatAmount,
+                Currency = plan.Currency,
+                BuyerSnapshotJson = JsonSerializer.Serialize(buyerSnapshot),
+                SellerSnapshotJson = JsonSerializer.Serialize(sellerSnapshot),
+                IssuedAt = now,
+                DueAt = dueAt,
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
 
-        await _invoiceRepository.SaveChangesAsync(cancellationToken);
+            _invoiceRepository.Add(invoice);
+            _auditRepository.Add(new BillingAuditLog
+            {
+                Id = EntityId.New(),
+                TenantId = tenantId,
+                OccurredAt = now,
+                ActorType = "TenantUser",
+                Actor = _userContext.UserId?.ToString() ?? "unknown",
+                Action = "invoice.created",
+                EntityType = "Invoice",
+                EntityId = invoice.Id,
+                Details = JsonSerializer.Serialize(new
+                {
+                    planCode = plan.Code,
+                    amount,
+                    vatAmount,
+                    periodMonths,
+                    number,
+                }),
+            });
 
-        return BillingResponseMapper.ToInvoiceResponse(invoice, now);
+            await _invoiceRepository.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return BillingResponseMapper.ToInvoiceResponse(invoice, now);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
     }
 
     private static decimal CalculateVat(decimal amount, decimal vatRatePercent)

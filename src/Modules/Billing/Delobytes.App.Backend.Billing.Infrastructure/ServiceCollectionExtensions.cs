@@ -56,6 +56,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInvoiceRepository, InvoiceRepository>();
         services.AddScoped<IBillingAuditRepository, BillingAuditRepository>();
         services.AddScoped<IBillingSequenceStore, BillingSequenceStore>();
+        services.AddScoped<IBillingTransactionFactory, BillingTransactionFactory>();
         services.AddScoped<IBillingDocumentRenderer, BillingDocumentRenderer>();
         services.AddScoped<ITenantEntitlementsProvider, TenantEntitlementsProvider>();
         services.AddScoped<ITenantPlanProvisioner, TenantPlanProvisioner>();

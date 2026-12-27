@@ -7,6 +7,8 @@ public interface IBillingSequenceStore
 {
     /// <summary>
     /// Returns the next value of the named sequence, starting at 1.
+    /// On relational providers this must be called inside an ambient transaction so the
+    /// per-sequence advisory lock covers the invoice write as well.
     /// </summary>
     /// <param name="sequenceName">Stable sequence name.</param>
     /// <param name="cancellationToken">Cancellation token.</param>

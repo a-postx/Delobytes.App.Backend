@@ -31,6 +31,8 @@ public sealed class CreateInvoiceCommandHandlerTests
     private readonly Mock<IInvoiceRepository> _invoiceRepository = new();
     private readonly Mock<IBillingAuditRepository> _auditRepository = new();
     private readonly Mock<IBillingSequenceStore> _sequenceStore = new();
+    private readonly Mock<IBillingTransactionFactory> _transactionFactory = new();
+    private readonly Mock<IBillingTransaction> _transaction = new();
     private readonly Mock<ITenantBillingProfileProvider> _profileProvider = new();
     private readonly BillingOptions _options;
     private Invoice? _savedInvoice;
@@ -56,6 +58,18 @@ public sealed class CreateInvoiceCommandHandlerTests
         _sequenceStore
             .Setup(store => store.NextAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(42);
+        _transactionFactory
+            .Setup(factory => factory.BeginAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(_transaction.Object);
+        _transaction
+            .Setup(transaction => transaction.CommitAsync(It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        _transaction
+            .Setup(transaction => transaction.RollbackAsync(It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+        _transaction
+            .Setup(transaction => transaction.DisposeAsync())
+            .Returns(ValueTask.CompletedTask);
         _profileProvider
             .Setup(provider => provider.GetAsync(TenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TenantBillingProfile
@@ -118,6 +132,7 @@ public sealed class CreateInvoiceCommandHandlerTests
             _invoiceRepository.Object,
             _auditRepository.Object,
             _sequenceStore.Object,
+            _transactionFactory.Object,
             _profileProvider.Object,
             Microsoft.Extensions.Options.Options.Create(_options),
             new FixedTimeProvider(Now));
@@ -170,6 +185,15 @@ public sealed class CreateInvoiceCommandHandlerTests
         response.Status.Should().Be(InvoiceStatuses.Issued);
         _invoiceRepository.Verify(
             repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),
+            Times.Once);
+        _transaction.Verify(
+            transaction => transaction.CommitAsync(It.IsAny<CancellationToken>()),
+            Times.Once);
+        _transaction.Verify(
+            transaction => transaction.RollbackAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
+        _transaction.Verify(
+            transaction => transaction.DisposeAsync(),
             Times.Once);
     }
 
@@ -293,5 +317,35 @@ public sealed class CreateInvoiceCommandHandlerTests
 
         response.VatAmount.Should().Be(0m);
         response.VatRatePercent.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_SaveChangesFails_RollsBackTransactionAndRethrows()
+    {
+        Plan plan = BuildPlan();
+        _planRepository
+            .Setup(repository => repository.FindByCodeAsync("standard", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(plan);
+        _invoiceRepository
+            .Setup(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("db failure"));
+
+        Func<Task> act = () => BuildHandler().Handle(
+            new CreateInvoiceCommand { PlanCode = "standard" },
+            CancellationToken.None);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("db failure");
+        _transactionFactory.Verify(
+            factory => factory.BeginAsync(It.IsAny<CancellationToken>()),
+            Times.Once);
+        _transaction.Verify(
+            transaction => transaction.CommitAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
+        _transaction.Verify(
+            transaction => transaction.RollbackAsync(It.IsAny<CancellationToken>()),
+            Times.Once);
+        _transaction.Verify(
+            transaction => transaction.DisposeAsync(),
+            Times.Once);
     }
 }
