@@ -10,19 +10,31 @@ public class SwitchTenantCommandHandlerTests
 {
     private readonly Mock<ITenantMembershipRepository> _membershipRepositoryMock;
     private readonly Mock<IUserRepository> _userRepositoryMock;
+    private readonly Mock<ISessionService> _sessionServiceMock;
     private readonly Mock<IJwtTokenService> _jwtTokenServiceMock;
+    private readonly Mock<IIdentityTransactionFactory> _transactionFactoryMock;
+    private readonly Mock<IIdentityTransaction> _transactionMock;
     private readonly SwitchTenantCommandHandler _handler;
 
     public SwitchTenantCommandHandlerTests()
     {
         _membershipRepositoryMock = new Mock<ITenantMembershipRepository>();
         _userRepositoryMock = new Mock<IUserRepository>();
+        _sessionServiceMock = new Mock<ISessionService>();
         _jwtTokenServiceMock = new Mock<IJwtTokenService>();
+        _transactionFactoryMock = new Mock<IIdentityTransactionFactory>();
+        _transactionMock = new Mock<IIdentityTransaction>();
+
+        _transactionFactoryMock
+            .Setup(factory => factory.BeginAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(_transactionMock.Object);
 
         _handler = new SwitchTenantCommandHandler(
             _membershipRepositoryMock.Object,
             _userRepositoryMock.Object,
-            _jwtTokenServiceMock.Object);
+            _sessionServiceMock.Object,
+            _jwtTokenServiceMock.Object,
+            _transactionFactoryMock.Object);
     }
 
     [Fact]
@@ -231,5 +243,144 @@ public class SwitchTenantCommandHandlerTests
         _jwtTokenServiceMock.Verify(
             x => x.GenerateToken(userId, targetTenantId, Role.Administrator),
             Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_WithSessionId_ChangesSessionTenantInsideTransaction()
+    {
+        // Arrange
+        Guid userId = Guid.NewGuid();
+        Guid targetTenantId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
+
+        User user = new User
+        {
+            Id = userId,
+            Email = "test@example.com",
+            ExternalId = "test@example.com",
+            IdentityProvider = "Local",
+            IsActive = true,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        TenantMembership targetMembership = new TenantMembership
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            TenantId = targetTenantId,
+            Role = Role.Administrator,
+            IsActive = true,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        SwitchTenantCommand command = new SwitchTenantCommand
+        {
+            UserId = userId,
+            TargetTenantId = targetTenantId,
+            SessionId = sessionId,
+        };
+
+        _membershipRepositoryMock
+            .Setup(x => x.FindActiveByUserAndTenantAsync(userId, targetTenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(targetMembership);
+        _userRepositoryMock
+            .Setup(x => x.FindByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _userRepositoryMock
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+        _sessionServiceMock
+            .Setup(x => x.ChangeTenantAsync(
+                sessionId,
+                userId,
+                targetTenantId,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _jwtTokenServiceMock
+            .Setup(x => x.GenerateToken(userId, targetTenantId, Role.Administrator, sessionId))
+            .Returns("session-bound-jwt");
+
+        // Act
+        SwitchTenantResponse response = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        Assert.Equal("session-bound-jwt", response.AccessToken);
+        _sessionServiceMock.Verify(
+            x => x.ChangeTenantAsync(
+                sessionId,
+                userId,
+                targetTenantId,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        _transactionMock.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_WhenSessionTenantChangeFails_RollsBackAndDoesNotGenerateToken()
+    {
+        // Arrange
+        Guid userId = Guid.NewGuid();
+        Guid targetTenantId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
+
+        User user = new User
+        {
+            Id = userId,
+            Email = "test@example.com",
+            ExternalId = "test@example.com",
+            IdentityProvider = "Local",
+            IsActive = true,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        TenantMembership targetMembership = new TenantMembership
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            TenantId = targetTenantId,
+            Role = Role.Administrator,
+            IsActive = true,
+            CreatedAt = DateTimeOffset.UtcNow,
+        };
+
+        SwitchTenantCommand command = new SwitchTenantCommand
+        {
+            UserId = userId,
+            TargetTenantId = targetTenantId,
+            SessionId = sessionId,
+        };
+
+        _membershipRepositoryMock
+            .Setup(x => x.FindActiveByUserAndTenantAsync(userId, targetTenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(targetMembership);
+        _userRepositoryMock
+            .Setup(x => x.FindByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _userRepositoryMock
+            .Setup(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+        _sessionServiceMock
+            .Setup(x => x.ChangeTenantAsync(
+                sessionId,
+                userId,
+                targetTenantId,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        // Act
+        AppException exception = await Assert.ThrowsAsync<AppException>(
+            () => _handler.Handle(command, CancellationToken.None));
+
+        // Assert
+        Assert.Equal(IdentityErrorCodes.SessionInvalid, exception.Code);
+        _transactionMock.Verify(t => t.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _transactionMock.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _jwtTokenServiceMock.Verify(
+            x => x.GenerateToken(
+                It.IsAny<Guid>(),
+                It.IsAny<Guid?>(),
+                It.IsAny<Role?>(),
+                It.IsAny<Guid?>()),
+            Times.Never);
     }
 }

@@ -24,6 +24,8 @@ public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand,
     private readonly IUserTokenHasher _tokenHasher;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IUserAuthorizationCache _authorizationCache;
+    private readonly ISessionService _sessionService;
+    private readonly IIdentityTransactionFactory _transactionFactory;
     private readonly TimeProvider _timeProvider;
 
     public ResetPasswordCommandHandler(
@@ -31,12 +33,16 @@ public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand,
         IUserTokenHasher tokenHasher,
         IPasswordHasher passwordHasher,
         IUserAuthorizationCache authorizationCache,
+        ISessionService sessionService,
+        IIdentityTransactionFactory transactionFactory,
         TimeProvider timeProvider)
     {
         _tokenRepository = tokenRepository;
         _tokenHasher = tokenHasher;
         _passwordHasher = passwordHasher;
         _authorizationCache = authorizationCache;
+        _sessionService = sessionService;
+        _transactionFactory = transactionFactory;
         _timeProvider = timeProvider;
     }
 
@@ -62,28 +68,39 @@ public class ResetPasswordCommandHandler : IRequestHandler<ResetPasswordCommand,
 
         User user = token.User;
 
-        user.SetPassword(_passwordHasher.Hash(request.NewPassword), now);
-
-        // Following the link proves control of the mailbox, so it confirms the address as well;
-        // otherwise a user who never found the confirmation email stays trapped after the grace period.
-        user.ConfirmEmail(now);
-
-        token.Consume(now);
-
-        IReadOnlyList<UserToken> siblings = await _tokenRepository.GetActiveAsync(
-            user.Id,
-            UserTokenPurpose.PasswordReset,
-            cancellationToken);
-
-        foreach (UserToken sibling in siblings)
+        await using IIdentityTransaction transaction = await _transactionFactory.BeginAsync(cancellationToken);
+        try
         {
-            if (sibling.Id != token.Id)
-            {
-                sibling.Consume(now);
-            }
-        }
+            user.SetPassword(_passwordHasher.Hash(request.NewPassword), now);
 
-        await _tokenRepository.SaveChangesAsync(cancellationToken);
+            // Following the link proves control of the mailbox, so it confirms the address as well;
+            // otherwise a user who never found the confirmation email stays trapped after the grace period.
+            user.ConfirmEmail(now);
+
+            token.Consume(now);
+
+            IReadOnlyList<UserToken> siblings = await _tokenRepository.GetActiveAsync(
+                user.Id,
+                UserTokenPurpose.PasswordReset,
+                cancellationToken);
+
+            foreach (UserToken sibling in siblings)
+            {
+                if (sibling.Id != token.Id)
+                {
+                    sibling.Consume(now);
+                }
+            }
+
+            await _tokenRepository.SaveChangesAsync(cancellationToken);
+            await _sessionService.RevokeAllForUserAsync(user.Id, "password_reset", cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
 
         _authorizationCache.InvalidateUser(user.Id);
 

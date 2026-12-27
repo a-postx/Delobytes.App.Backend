@@ -98,6 +98,7 @@ public class LoginCommandHandlerTests
 
         // Assert
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        _passwordHasher.Verify(h => h.Verify("password123", It.IsAny<string>()), Times.Once);
         _sessionIssuer.Verify(s => s.IssueAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -138,7 +139,7 @@ public class LoginCommandHandlerTests
 
         // Assert
         await act.Should().ThrowAsync<UnauthorizedAccessException>();
-        _passwordHasher.Verify(h => h.Verify(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+        _passwordHasher.Verify(h => h.Verify("password123", It.IsAny<string>()), Times.Once);
     }
 
     [Fact]

@@ -16,17 +16,25 @@ public class ResetPasswordCommandHandlerTests
     private readonly Mock<IUserTokenHasher> _tokenHasher = new();
     private readonly Mock<IPasswordHasher> _passwordHasher = new();
     private readonly Mock<IUserAuthorizationCache> _authorizationCache = new();
+    private readonly Mock<ISessionService> _sessionService = new();
+    private readonly Mock<IIdentityTransactionFactory> _transactionFactory = new();
+    private readonly Mock<IIdentityTransaction> _transaction = new();
     private readonly ResetPasswordCommandHandler _handler;
 
     public ResetPasswordCommandHandlerTests()
     {
         _tokenHasher.Setup(h => h.Hash("raw-token")).Returns("hashed-token");
+        _transactionFactory
+            .Setup(factory => factory.BeginAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(_transaction.Object);
 
         _handler = new ResetPasswordCommandHandler(
             _tokenRepository.Object,
             _tokenHasher.Object,
             _passwordHasher.Object,
             _authorizationCache.Object,
+            _sessionService.Object,
+            _transactionFactory.Object,
             new FixedTimeProvider(Now));
     }
 
@@ -93,7 +101,41 @@ public class ResetPasswordCommandHandlerTests
         token.ConsumedAt.Should().Be(Now);
 
         _tokenRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
         _authorizationCache.Verify(c => c.InvalidateUser(user.Id), Times.Once);
+        _sessionService.Verify(
+            s => s.RevokeAllForUserAsync(user.Id, "password_reset", It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_SessionRevocationFails_RollsBackAndDoesNotInvalidateCache()
+    {
+        // Arrange
+        User user = BuildUser();
+        UserToken token = BuildToken(user);
+
+        _tokenRepository
+            .Setup(r => r.FindByHashAsync("hashed-token", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(token);
+        _tokenRepository
+            .Setup(r => r.GetActiveAsync(user.Id, UserTokenPurpose.PasswordReset, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { token });
+        _passwordHasher
+            .Setup(h => h.Hash("NewPassword123!"))
+            .Returns("new-hash");
+        _sessionService
+            .Setup(s => s.RevokeAllForUserAsync(user.Id, "password_reset", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("Simulated revocation failure."));
+
+        // Act
+        Func<Task> act = async () => await HandleAsync();
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        _transaction.Verify(t => t.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _authorizationCache.Verify(c => c.InvalidateUser(It.IsAny<Guid>()), Times.Never);
     }
 
     [Fact]

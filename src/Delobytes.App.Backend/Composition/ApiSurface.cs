@@ -81,13 +81,13 @@ internal static class ApiSurface
             });
         });
 
-        // Limits anonymous authentication traffic per client address: password guessing on
-        // login, bulk sign-up on register, and OAuth code replay on the callbacks and ticket
-        // exchange. The email flows are limited separately because a confirmation or reset
-        // link is a token guess surface of its own. Behind a reverse proxy
-        // ForwardedHeadersSetup rewrites RemoteIpAddress from trusted proxy headers before
-        // the rate limiter runs. Limits are configurable so HTTP tests can exercise the
-        // endpoints without exhausting the bucket, while production keeps the defaults.
+        // Limits anonymous and session authentication traffic per client address: password
+        // guessing on login, bulk sign-up on register, OAuth code replay on callbacks and ticket
+        // exchange, refresh/logout bursts, and password change guessing. The email flows are
+        // limited separately because a confirmation or reset link is a token guess surface of its
+        // own. Behind a reverse proxy ForwardedHeadersSetup rewrites RemoteIpAddress from trusted
+        // proxy headers before the rate limiter runs. Limits are configurable so HTTP tests can
+        // exercise the endpoints without exhausting the bucket, while production keeps the defaults.
         IConfigurationSection rateLimits = builder.Configuration.GetSection("RateLimiting");
         int loginPermitLimit = rateLimits.GetValue("LoginPerMinute", 10);
         int registerPermitLimit = rateLimits.GetValue("RegisterPerMinute", 5);
@@ -98,6 +98,9 @@ internal static class ApiSurface
         int resendConfirmationPermitLimit = rateLimits.GetValue("ResendConfirmationPerMinute", 5);
         int forgotPasswordPermitLimit = rateLimits.GetValue("ForgotPasswordPerMinute", 5);
         int resetPasswordPermitLimit = rateLimits.GetValue("ResetPasswordPerMinute", 10);
+        int refreshPermitLimit = rateLimits.GetValue("RefreshPerMinute", 30);
+        int logoutPermitLimit = rateLimits.GetValue("LogoutPerMinute", 30);
+        int changePasswordPermitLimit = rateLimits.GetValue("ChangePasswordPerMinute", 10);
 
         builder.Services.AddRateLimiter(options =>
         {
@@ -120,6 +123,14 @@ internal static class ApiSurface
             options.AddPolicy("forgot-password", httpContext => PerClientAddress(httpContext, forgotPasswordPermitLimit));
 
             options.AddPolicy("reset-password", httpContext => PerClientAddress(httpContext, resetPasswordPermitLimit));
+
+            options.AddPolicy("refresh", httpContext => PerClientAddress(httpContext, refreshPermitLimit));
+
+            options.AddPolicy("logout", httpContext => PerClientAddress(httpContext, logoutPermitLimit));
+
+            options.AddPolicy(
+                "change-password",
+                httpContext => PerClientAddress(httpContext, changePasswordPermitLimit));
         });
 
         builder.Services.AddCustomCors(builder.Configuration);

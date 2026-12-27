@@ -1,7 +1,10 @@
+using System.Security.Claims;
+using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Identity.Api.Controllers;
 using Delobytes.App.Backend.Identity.Application.Commands;
 using MediatR;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 
@@ -26,12 +29,13 @@ public class TenantControllerTests
     }
 
     [Fact]
-    public async Task CreateTenantForUser_WithValidRequest_ReturnsOkWithTenantInfo()
+    public async Task CreateTenantForUser_WithCurrentTenant_DoesNotSwitchSessionAndReturnsTenantInfo()
     {
         // Arrange
         Guid userId = Guid.NewGuid();
         Guid currentTenantId = Guid.NewGuid();
         Guid newTenantId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
         string tenantName = "New Company";
 
         CreateTenantForUserRequest request = new CreateTenantForUserRequest
@@ -49,7 +53,7 @@ public class TenantControllerTests
             .Setup(m => m.Send(It.IsAny<CreateTenantCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(mediatorResponse);
 
-        SetupUserClaims(userId, currentTenantId);
+        SetupUserClaims(userId, currentTenantId, sessionId);
 
         // Act
         ActionResult<CreateTenantForUserResponse> result = await _controller.CreateTenantForUser(
@@ -68,7 +72,8 @@ public class TenantControllerTests
                 It.Is<CreateTenantCommand>(cmd =>
                     cmd.UserId == userId &&
                     cmd.TenantName == tenantName &&
-                    cmd.CurrentTenantId == currentTenantId),
+                    cmd.CurrentTenantId == currentTenantId &&
+                    cmd.SessionId == null),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -115,7 +120,8 @@ public class TenantControllerTests
                 It.Is<CreateTenantCommand>(cmd =>
                     cmd.UserId == userId &&
                     cmd.TenantName == tenantName &&
-                    cmd.CurrentTenantId == null),
+                    cmd.CurrentTenantId == null &&
+                    cmd.SessionId == null),
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -169,9 +175,27 @@ public class TenantControllerTests
         Assert.Contains("Администратор", exception.Message);
     }
 
-    private void SetupUserClaims(Guid userId, Guid? tenantId)
+    private void SetupUserClaims(Guid userId, Guid? tenantId, Guid? sessionId = null)
     {
         _userContextMock.SetupGet(c => c.UserId).Returns(userId);
         _tenantContextMock.SetupGet(c => c.TenantId).Returns(tenantId);
+
+        List<Claim> claims = new List<Claim>
+        {
+            new Claim(JwtClaimNames.Subject, userId.ToString()),
+        };
+
+        if (sessionId.HasValue)
+        {
+            claims.Add(new Claim(JwtClaimNames.SessionId, sessionId.Value.ToString()));
+        }
+
+        _controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(claims, "Test")),
+            },
+        };
     }
 }

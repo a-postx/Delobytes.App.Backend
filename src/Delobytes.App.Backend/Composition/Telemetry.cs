@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Delobytes.App.Backend.Contracts.Observability;
 using Delobytes.App.Backend.Contracts.Secrets;
 using Delobytes.App.Backend.Options;
 using OpenTelemetry.Exporter;
@@ -64,6 +65,7 @@ internal static class Telemetry
                     .AddAspNetCoreInstrumentation()
                     .AddHttpClientInstrumentation()
                     .AddRuntimeInstrumentation()
+                    .AddMeter(DelobytesMetrics.MeterName)
                     .AddMeter("Npgsql")
                     .AddMeter("MassTransit");
 

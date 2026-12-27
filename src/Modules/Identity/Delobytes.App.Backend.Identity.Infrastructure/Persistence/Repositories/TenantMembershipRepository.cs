@@ -30,14 +30,16 @@ public class TenantMembershipRepository : ITenantMembershipRepository
     /// <inheritdoc/>
     public async Task<IReadOnlyList<TenantMembership>> GetActiveByUserAsync(Guid userId, CancellationToken cancellationToken)
         => await _context.TenantMemberships
-            .Where(m => m.UserId == userId && m.IsActive)
+            .Where(m => m.UserId == userId && m.IsActive && m.Tenant.IsActive)
             .Include(m => m.Tenant)
             .ToListAsync(cancellationToken);
 
     /// <inheritdoc/>
     public Task<TenantMembership?> FindActiveByUserAndTenantAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken)
         => _context.TenantMemberships
-            .FirstOrDefaultAsync(m => m.UserId == userId && m.TenantId == tenantId && m.IsActive, cancellationToken);
+            .FirstOrDefaultAsync(
+                m => m.UserId == userId && m.TenantId == tenantId && m.IsActive && m.Tenant.IsActive,
+                cancellationToken);
 
     /// <inheritdoc/>
     public Task<int> CountAdministratorsByTenantAsync(Guid tenantId, CancellationToken cancellationToken)

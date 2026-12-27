@@ -5,9 +5,10 @@ using FluentAssertions;
 namespace Delobytes.App.Backend.Tests.Api;
 
 /// <summary>
-/// Verifies that the anonymous authentication endpoints are throttled per client address with the
+/// Verifies that the authentication endpoints are throttled per client address with the
 /// production defaults (register: 5 per minute, OAuth authorize, callback and exchange: 10 per
-/// minute) and that the client address is taken from trusted proxy headers.
+/// minute, refresh and logout: 30 per minute, change-password: 10 per minute) and that the
+/// client address is taken from trusted proxy headers.
 /// </summary>
 public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
 {
@@ -33,7 +34,7 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
                 });
 
             allowed.StatusCode.Should().Be(
-                HttpStatusCode.Created,
+                HttpStatusCode.Accepted,
                 "attempt {0} is within the register limit",
                 attempt);
         }
@@ -139,6 +140,78 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
     }
 
     [Fact]
+    public async Task Post_Refresh_AbovePerMinuteLimit_Returns429()
+    {
+        using HttpClient client = CreateForwardedClient("10.0.0.21", "203.0.113.21");
+
+        // A missing refresh cookie is rejected with 401, but each request still consumes the
+        // refresh bucket, which is limited to 30 requests per minute.
+        for (int attempt = 1; attempt <= 30; attempt++)
+        {
+            using HttpResponseMessage allowed = await PostWithoutBodyAsync(client, "/api/auth/refresh");
+
+            allowed.StatusCode.Should().Be(
+                HttpStatusCode.Unauthorized,
+                "attempt {0} is within the refresh limit",
+                attempt);
+        }
+
+        using HttpResponseMessage rejected = await PostWithoutBodyAsync(client, "/api/auth/refresh");
+
+        rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
+    [Fact]
+    public async Task Post_Logout_AbovePerMinuteLimit_Returns429()
+    {
+        using HttpClient client = CreateForwardedClient("10.0.0.22", "203.0.113.22");
+
+        // Logout without any session identifiers is a 204 no-op, but it still consumes the
+        // logout bucket, which is limited to 30 requests per minute.
+        for (int attempt = 1; attempt <= 30; attempt++)
+        {
+            using HttpResponseMessage allowed = await PostWithoutBodyAsync(client, "/api/auth/logout");
+
+            allowed.StatusCode.Should().Be(
+                HttpStatusCode.NoContent,
+                "attempt {0} is within the logout limit",
+                attempt);
+        }
+
+        using HttpResponseMessage rejected = await PostWithoutBodyAsync(client, "/api/auth/logout");
+
+        rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
+    [Fact]
+    public async Task Post_ChangePassword_AbovePerMinuteLimit_Returns429()
+    {
+        using HttpClient client = CreateForwardedClient("10.0.0.23", "203.0.113.23");
+
+        // An unauthenticated request is rejected with 401 before the handler runs, but each
+        // attempt still consumes the change-password bucket, limited to 10 requests per minute.
+        for (int attempt = 1; attempt <= 10; attempt++)
+        {
+            using HttpResponseMessage allowed = await PostJsonAsync(
+                client,
+                "/api/auth/change-password",
+                new { currentPassword = "old-password", newPassword = "NewPassword123!Ab" });
+
+            allowed.StatusCode.Should().Be(
+                HttpStatusCode.Unauthorized,
+                "attempt {0} is within the change-password limit",
+                attempt);
+        }
+
+        using HttpResponseMessage rejected = await PostJsonAsync(
+            client,
+            "/api/auth/change-password",
+            new { currentPassword = "old-password", newPassword = "NewPassword123!Ab" });
+
+        rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+    }
+
+    [Fact]
     public async Task Get_OAuthAuthorize_SeparatesClientsByTrustedForwardedAddress()
     {
         using HttpClient firstClient = CreateForwardedClient("10.0.0.13", "203.0.113.13");
@@ -209,6 +282,13 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
         {
             Content = JsonContent.Create(body),
         };
+
+        return client.SendAsync(request);
+    }
+
+    private static Task<HttpResponseMessage> PostWithoutBodyAsync(HttpClient client, string path)
+    {
+        HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, path);
 
         return client.SendAsync(request);
     }

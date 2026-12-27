@@ -18,7 +18,6 @@ public class RegisterCommandHandlerTests
 
     private readonly Mock<IUserRepository> _userRepository = new();
     private readonly Mock<IPasswordHasher> _passwordHasher = new();
-    private readonly Mock<IUserSessionIssuer> _sessionIssuer = new();
     private readonly Mock<IUserTokenRepository> _tokenRepository = new();
     private readonly Mock<IUserTokenHasher> _tokenHasher = new();
     private readonly Mock<IEmailOutbox> _emailOutbox = new();
@@ -31,11 +30,13 @@ public class RegisterCommandHandlerTests
         _tokenRepository
             .Setup(r => r.GetActiveAsync(It.IsAny<Guid>(), It.IsAny<UserTokenPurpose>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<UserToken>());
+        _userRepository
+            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
 
         _handler = new RegisterCommandHandler(
             _userRepository.Object,
             _passwordHasher.Object,
-            _sessionIssuer.Object,
             _tokenRepository.Object,
             _tokenHasher.Object,
             _emailOutbox.Object,
@@ -60,14 +61,6 @@ public class RegisterCommandHandlerTests
         _passwordHasher
             .Setup(h => h.Hash("Secret123!"))
             .Returns("bcrypt-hash");
-        _sessionIssuer
-            .Setup(s => s.IssueAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((User user, CancellationToken _) => new LoginResponse
-            {
-                UserId = user.Id,
-                AccessToken = "setup-token",
-                RequiresTenantSetup = true,
-            });
 
         // Act
         RegisterResponse response = await _handler.Handle(
@@ -79,14 +72,16 @@ public class RegisterCommandHandlerTests
         addedUser!.EmailConfirmed.Should().BeFalse();
         addedUser.EmailConfirmedAt.Should().BeNull();
         addedUser.CreatedAt.Should().Be(Now);
+        addedUser.PasswordHash.Should().Be("bcrypt-hash");
 
-        response.AccessToken.Should().Be("setup-token");
-        response.UserId.Should().Be(addedUser.Id);
+        response.AccessToken.Should().BeNull();
+        response.UserId.Should().BeNull();
         response.Success.Should().BeTrue();
-        response.RequiresTenantSetup.Should().BeTrue();
+        response.RequiresTenantSetup.Should().BeFalse();
         response.EmailConfirmationRequired.Should().BeTrue();
 
         _userRepository.Verify(r => r.Add(It.IsAny<User>()), Times.Once);
+        _userRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         _tokenRepository.Verify(r => r.Add(It.Is<UserToken>(t =>
             t.UserId == addedUser.Id
             && t.Purpose == UserTokenPurpose.EmailConfirmation
@@ -101,7 +96,7 @@ public class RegisterCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ConfirmedExistingAccount_ThrowsConflictWithoutEnqueue()
+    public async Task Handle_ConfirmedExistingAccount_ReturnsSameResponseWithoutEnqueueOrCreate()
     {
         // Arrange
         string email = "taken@example.com";
@@ -120,17 +115,21 @@ public class RegisterCommandHandlerTests
             .ReturnsAsync(existing);
 
         // Act
-        Func<Task> act = async () => await _handler.Handle(
+        RegisterResponse response = await _handler.Handle(
             new RegisterCommand { Email = email, Password = "Secret123!" },
             CancellationToken.None);
 
         // Assert
-        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
-        exception.Code.Should().Be(IdentityErrorCodes.EmailAlreadyExists);
+        response.AccessToken.Should().BeNull();
+        response.UserId.Should().BeNull();
+        response.Success.Should().BeTrue();
+        response.RequiresTenantSetup.Should().BeFalse();
+        response.EmailConfirmationRequired.Should().BeTrue();
 
         _userRepository.Verify(r => r.Add(It.IsAny<User>()), Times.Never);
+        _userRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         _emailOutbox.Verify(o => o.EnqueueAsync(It.IsAny<EmailRequest>(), It.IsAny<CancellationToken>()), Times.Never);
-        _passwordHasher.Verify(h => h.Hash(It.IsAny<string>()), Times.Never);
+        _passwordHasher.Verify(h => h.Hash("Secret123!"), Times.Once);
     }
 
     [Fact]
@@ -177,12 +176,13 @@ public class RegisterCommandHandlerTests
         // Assert
         response.AccessToken.Should().BeNull();
         response.UserId.Should().BeNull();
+        response.RequiresTenantSetup.Should().BeFalse();
         response.EmailConfirmationRequired.Should().BeTrue();
         response.Success.Should().BeTrue();
 
         // The submitted password must not replace the one already stored for the account.
         existing.PasswordHash.Should().Be("original-hash");
-        _passwordHasher.Verify(h => h.Hash(It.IsAny<string>()), Times.Never);
+        _passwordHasher.Verify(h => h.Hash("NewPassword123!"), Times.Once);
 
         previous.ConsumedAt.Should().Be(Now);
         _tokenRepository.Verify(r => r.Add(It.Is<UserToken>(t =>
@@ -234,8 +234,13 @@ public class RegisterCommandHandlerTests
 
         // Assert
         response.AccessToken.Should().BeNull();
+        response.UserId.Should().BeNull();
+        response.Success.Should().BeTrue();
+        response.RequiresTenantSetup.Should().BeFalse();
+        response.EmailConfirmationRequired.Should().BeTrue();
         _tokenRepository.Verify(r => r.Add(It.IsAny<UserToken>()), Times.Never);
         _emailOutbox.Verify(o => o.EnqueueAsync(It.IsAny<EmailRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+        _passwordHasher.Verify(h => h.Hash("Secret123!"), Times.Once);
     }
 
     [Fact]
@@ -250,9 +255,6 @@ public class RegisterCommandHandlerTests
         _passwordHasher
             .Setup(h => h.Hash(It.IsAny<string>()))
             .Returns("bcrypt-hash");
-        _sessionIssuer
-            .Setup(s => s.IssueAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new LoginResponse { AccessToken = "setup-token", RequiresTenantSetup = true });
         _emailOutbox
             .Setup(o => o.EnqueueAsync(It.IsAny<EmailRequest>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("outbox unavailable"));
@@ -263,8 +265,11 @@ public class RegisterCommandHandlerTests
             CancellationToken.None);
 
         // Assert
-        response.AccessToken.Should().Be("setup-token");
+        response.AccessToken.Should().BeNull();
+        response.UserId.Should().BeNull();
         response.Success.Should().BeTrue();
+        response.EmailConfirmationRequired.Should().BeTrue();
         _userRepository.Verify(r => r.Add(It.IsAny<User>()), Times.Once);
+        _userRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 }

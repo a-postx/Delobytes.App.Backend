@@ -17,6 +17,11 @@ public class AcceptInvitationCommand : IRequest<AcceptInvitationResponse>
     /// Gets or sets the user identifier who is accepting the invitation.
     /// </summary>
     public Guid UserId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the session receiving the new tenant context, when available.
+    /// </summary>
+    public Guid? SessionId { get; set; }
 }
 
 /// <summary>
@@ -41,23 +46,29 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
     private readonly IInvitationRepository _invitationRepository;
     private readonly ITenantMembershipRepository _membershipRepository;
     private readonly IUserRepository _userRepository;
+    private readonly ISessionService _sessionService;
     private readonly IJwtTokenService _jwtTokenService;
     private readonly IUserAuthorizationCache _authorizationCache;
+    private readonly IIdentityTransactionFactory _transactionFactory;
     private readonly TimeProvider _timeProvider;
 
     public AcceptInvitationCommandHandler(
         IInvitationRepository invitationRepository,
         ITenantMembershipRepository membershipRepository,
         IUserRepository userRepository,
+        ISessionService sessionService,
         IJwtTokenService jwtTokenService,
         IUserAuthorizationCache authorizationCache,
+        IIdentityTransactionFactory transactionFactory,
         TimeProvider timeProvider)
     {
         _invitationRepository = invitationRepository;
         _membershipRepository = membershipRepository;
         _userRepository = userRepository;
+        _sessionService = sessionService;
         _jwtTokenService = jwtTokenService;
         _authorizationCache = authorizationCache;
+        _transactionFactory = transactionFactory;
         _timeProvider = timeProvider;
     }
 
@@ -76,6 +87,11 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
         if (invitation.ExpiresAt < now)
         {
             throw new AppException(IdentityErrorCodes.InvitationExpired);
+        }
+
+        if (invitation.Tenant is null || !invitation.Tenant.IsActive)
+        {
+            throw new AppException(IdentityErrorCodes.TenantNotFound);
         }
 
         User? user = await _userRepository.FindByIdAsync(request.UserId, cancellationToken) ?? throw new AppException(IdentityErrorCodes.UserNotFound);
@@ -111,23 +127,50 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
             IsActive = true,
         };
 
-        _membershipRepository.Add(membership);
-
-        invitation.IsAccepted = true;
-        invitation.AcceptedAt = now;
-        invitation.AcceptedByUserId = request.UserId;
-
-        await _membershipRepository.SaveChangesAsync(cancellationToken);
-        _authorizationCache.Invalidate(request.UserId, invitation.TenantId);
-
-        string token = _jwtTokenService.GenerateToken(request.UserId, invitation.TenantId, invitation.Role);
-
-        return new AcceptInvitationResponse
+        await using IIdentityTransaction transaction = await _transactionFactory.BeginAsync(cancellationToken);
+        try
         {
-            TenantId = invitation.TenantId,
-            TenantName = invitation.Tenant.Name,
-            Role = invitation.Role.ToString(),
-            AccessToken = token,
-        };
+            _membershipRepository.Add(membership);
+
+            invitation.IsAccepted = true;
+            invitation.AcceptedAt = now;
+            invitation.AcceptedByUserId = request.UserId;
+
+            await _membershipRepository.SaveChangesAsync(cancellationToken);
+
+            if (request.SessionId.HasValue)
+            {
+                bool changed = await _sessionService.ChangeTenantAsync(
+                    request.SessionId.Value,
+                    request.UserId,
+                    invitation.TenantId,
+                    cancellationToken);
+
+                if (!changed)
+                {
+                    throw new AppException(IdentityErrorCodes.SessionInvalid);
+                }
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            _authorizationCache.Invalidate(request.UserId, invitation.TenantId);
+
+            string token = request.SessionId.HasValue
+                ? _jwtTokenService.GenerateToken(request.UserId, invitation.TenantId, invitation.Role, request.SessionId)
+                : _jwtTokenService.GenerateToken(request.UserId, invitation.TenantId, invitation.Role);
+
+            return new AcceptInvitationResponse
+            {
+                TenantId = invitation.TenantId,
+                TenantName = invitation.Tenant.Name,
+                Role = invitation.Role.ToString(),
+                AccessToken = token,
+            };
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
     }
 }

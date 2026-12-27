@@ -1,6 +1,7 @@
 using System.Data.Common;
 using System.Reflection;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
+using Delobytes.App.Backend.Identity.Infrastructure.Persistence.Repositories;
 using Delobytes.App.Backend.Integrations.Infrastructure.Persistence.Repositories;
 using Delobytes.App.Backend.Notifications.Infrastructure.Persistence.Repositories;
 using FluentAssertions;
@@ -24,6 +25,9 @@ public class RawSqlAllowlistTests
 
         // Advisory lock takes no table data and the throttle table is not tenant-scoped.
         [MethodKey(typeof(WildberriesMethodThrottleRepository), nameof(WildberriesMethodThrottleRepository.MutateAsync))] = 1,
+
+        // Advisory lock takes no table data; the per-user session creation guard is not tenant-scoped.
+        [MethodKey(typeof(SessionRepository), nameof(SessionRepository.LockUserSessionCreationAsync))] = 1,
 
         // Locks sequences by identifiers already loaded through the tenant-filtered EF query.
         [MethodKey(typeof(NumberingSequenceStore), nameof(NumberingSequenceStore.LockSequencesAsync))] = 1,

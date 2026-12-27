@@ -216,8 +216,10 @@ public class InvitationTenantScopedFlowTests
                 new InvitationRepository(ctx, TimeProvider.System),
                 new TenantMembershipRepository(ctx),
                 new UserRepository(ctx),
+                Mock.Of<ISessionService>(),
                 FakeJwt().Object,
                 Mock.Of<IUserAuthorizationCache>(),
+                new IdentityTransactionFactory(ctx),
                 TimeProvider.System);
 
             Func<Task<AcceptInvitationResponse>> act = () => acceptHandler.Handle(
@@ -300,8 +302,10 @@ public class InvitationTenantScopedFlowTests
                 new InvitationRepository(ctx, TimeProvider.System),
                 new TenantMembershipRepository(ctx),
                 new UserRepository(ctx),
+                Mock.Of<ISessionService>(),
                 FakeJwt().Object,
                 Mock.Of<IUserAuthorizationCache>(),
+                new IdentityTransactionFactory(ctx),
                 TimeProvider.System);
 
             Func<Task<AcceptInvitationResponse>> act = () => acceptHandler.Handle(

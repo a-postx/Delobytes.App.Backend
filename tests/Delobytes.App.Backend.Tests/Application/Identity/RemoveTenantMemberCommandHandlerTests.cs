@@ -11,15 +11,18 @@ public class RemoveTenantMemberCommandHandlerTests
 {
     private readonly Mock<ITenantMembershipRepository> _membershipRepository;
     private readonly Mock<IUserAuthorizationCache> _authorizationCache;
+    private readonly Mock<ISessionService> _sessionService;
     private readonly RemoveTenantMemberCommandHandler _handler;
 
     public RemoveTenantMemberCommandHandlerTests()
     {
         _membershipRepository = new Mock<ITenantMembershipRepository>();
         _authorizationCache = new Mock<IUserAuthorizationCache>();
+        _sessionService = new Mock<ISessionService>();
         _handler = new RemoveTenantMemberCommandHandler(
             _membershipRepository.Object,
-            _authorizationCache.Object);
+            _authorizationCache.Object,
+            _sessionService.Object);
     }
 
     private static TenantMembership BuildMembership(Guid userId, Guid tenantId, Role role)
@@ -193,6 +196,13 @@ public class RemoveTenantMemberCommandHandlerTests
         _membershipRepository.Verify(r => r.Remove(targetMembership), Times.Once);
         _membershipRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         _authorizationCache.Verify(c => c.Invalidate(targetUserId, tenantId), Times.Once);
+        _sessionService.Verify(
+            s => s.RevokeAllForUserTenantAsync(
+                targetUserId,
+                tenantId,
+                "membership_removed",
+                It.IsAny<CancellationToken>()),
+            Times.Once);
     }
 
     [Fact]

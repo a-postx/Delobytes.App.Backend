@@ -130,7 +130,23 @@ public class JwtTokenServiceTests
 
         jwt.Issuer.Should().Be("Delobytes.App.Backend");
         jwt.Audiences.Should().ContainSingle().Which.Should().Be("Delobytes.App.Frontend");
-        jwt.ValidTo.Should().Be(FixedNow.UtcDateTime.AddMinutes(1440));
+        jwt.ValidTo.Should().Be(FixedNow.UtcDateTime.AddMinutes(15));
+    }
+
+    [Fact]
+    public void GenerateToken_WithSessionId_EmitsSidClaim()
+    {
+        // Arrange
+        Guid sessionId = Guid.NewGuid();
+        JwtTokenService service = BuildService(BuildConfiguration(SecretKey, Issuer, Audience, "15"));
+
+        // Act
+        string token = service.GenerateToken(Guid.NewGuid(), Guid.NewGuid(), Role.Manager, sessionId);
+
+        // Assert
+        JwtSecurityToken jwt = ReadToken(token);
+        jwt.Claims.Should().ContainSingle(claim => claim.Type == JwtClaimNames.SessionId)
+            .Which.Value.Should().Be(sessionId.ToString());
     }
 
     [Fact]

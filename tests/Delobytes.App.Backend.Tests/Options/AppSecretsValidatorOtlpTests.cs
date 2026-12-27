@@ -26,7 +26,7 @@ public class AppSecretsValidatorOtlpTests
         return new AppSecrets
         {
             ConnectionString = "Host=localhost;Database=delobytes",
-            JwtSecretKey = "jwt-secret",
+            JwtSecretKey = "tests-only-signing-key-0123456789abcdef",
             MessageBusConnectionString = "amqp://guest:guest@localhost",
             MailerApiKey = "mailer-key",
             ElasticSearchUrl = "http://localhost:9200",

@@ -117,6 +117,99 @@ public class UserAuthorizationCacheTests
     }
 
     [Fact]
+    public void Session_TryGetAfterSet_ReturnsCachedSnapshot()
+    {
+        Guid sessionId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        SessionValidationSnapshot snapshot = new SessionValidationSnapshot(
+            Now.AddDays(30),
+            Now.AddDays(180),
+            null);
+
+        _cache.SetSession(sessionId, userId, snapshot);
+
+        _cache.TryGetSession(sessionId, userId, out SessionValidationSnapshot? cached).Should().BeTrue();
+        cached.Should().Be(snapshot);
+        _cache.SessionEntryCount.Should().Be(1);
+    }
+
+    [Fact]
+    public void Session_TryGetAfterLifetime_ReturnsFalse()
+    {
+        Guid sessionId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        _cache.SetSession(
+            sessionId,
+            userId,
+            new SessionValidationSnapshot(Now.AddDays(30), Now.AddDays(180), null));
+
+        _timeProvider.UtcNow = Now.AddSeconds(61);
+
+        _cache.TryGetSession(sessionId, userId, out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void InvalidateSession_RemovesOnlyRequestedSession()
+    {
+        Guid firstSessionId = Guid.NewGuid();
+        Guid secondSessionId = Guid.NewGuid();
+        Guid userId = Guid.NewGuid();
+        SessionValidationSnapshot snapshot = new SessionValidationSnapshot(
+            Now.AddDays(30),
+            Now.AddDays(180),
+            null);
+
+        _cache.SetSession(firstSessionId, userId, snapshot);
+        _cache.SetSession(secondSessionId, userId, snapshot);
+
+        _cache.InvalidateSession(firstSessionId, userId);
+
+        _cache.TryGetSession(firstSessionId, userId, out _).Should().BeFalse();
+        _cache.TryGetSession(secondSessionId, userId, out _).Should().BeTrue();
+    }
+
+    [Fact]
+    public void InvalidateUserSessions_RemovesOnlyThatUsersSessions()
+    {
+        Guid userId = Guid.NewGuid();
+        Guid otherUserId = Guid.NewGuid();
+        Guid userSessionId = Guid.NewGuid();
+        Guid otherSessionId = Guid.NewGuid();
+        SessionValidationSnapshot snapshot = new SessionValidationSnapshot(
+            Now.AddDays(30),
+            Now.AddDays(180),
+            null);
+
+        _cache.SetSession(userSessionId, userId, snapshot);
+        _cache.SetSession(otherSessionId, otherUserId, snapshot);
+
+        _cache.InvalidateUserSessions(userId);
+
+        _cache.TryGetSession(userSessionId, userId, out _).Should().BeFalse();
+        _cache.TryGetSession(otherSessionId, otherUserId, out _).Should().BeTrue();
+    }
+
+    [Fact]
+    public void InvalidateUser_RemovesAuthorizationAndSessionEntries()
+    {
+        Guid userId = Guid.NewGuid();
+        Guid tenantId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
+        SessionValidationSnapshot snapshot = new SessionValidationSnapshot(
+            Now.AddDays(30),
+            Now.AddDays(180),
+            null);
+
+        _cache.Set(userId, tenantId, Snapshot(Role.Administrator));
+        _cache.SetSession(sessionId, userId, snapshot);
+
+        _cache.InvalidateUser(userId);
+
+        _cache.TryGet(userId, tenantId, out _).Should().BeFalse();
+        _cache.TryGetSession(sessionId, userId, out _).Should().BeFalse();
+    }
+
+    [Fact]
     public void Set_AfterLifetimeAndSweepInterval_EvictsExpiredEntries()
     {
         Guid expiredUserId = Guid.NewGuid();
@@ -136,6 +229,43 @@ public class UserAuthorizationCacheTests
             UserAuthorizationCache.SweepEveryWrites,
             "expired entries must be evicted without waiting for their keys to be read again");
         _cache.TryGet(expiredUserId, expiredTenantId, out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void InvalidateOnOneCacheInstance_DoesNotAffectAnotherInstanceUntilLifetimeExpires()
+    {
+        // Two cache instances model two application instances in a multi-instance deployment.
+        IOptions<IdentityOptions> options = Microsoft.Extensions.Options.Options.Create(new IdentityOptions
+        {
+            AuthorizationCacheSeconds = 60,
+        });
+        UserAuthorizationCache first = new UserAuthorizationCache(_timeProvider, options);
+        UserAuthorizationCache second = new UserAuthorizationCache(_timeProvider, options);
+        Guid userId = Guid.NewGuid();
+        Guid tenantId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
+        UserAuthorizationSnapshot authorization = Snapshot(Role.Administrator);
+        SessionValidationSnapshot session = new SessionValidationSnapshot(Now.AddDays(30), Now.AddDays(180), null);
+
+        first.Set(userId, tenantId, authorization);
+        first.SetSession(sessionId, userId, session);
+        second.Set(userId, tenantId, authorization);
+        second.SetSession(sessionId, userId, session);
+
+        // Invalidation is local: the other instance keeps its entry until the TTL expires.
+        first.InvalidateUser(userId);
+
+        first.TryGet(userId, tenantId, out _).Should().BeFalse();
+        first.TryGetSession(sessionId, userId, out _).Should().BeFalse();
+        second.TryGet(userId, tenantId, out UserAuthorizationSnapshot? cachedAuthorization).Should().BeTrue();
+        cachedAuthorization.Should().Be(authorization);
+        second.TryGetSession(sessionId, userId, out SessionValidationSnapshot? cachedSession).Should().BeTrue();
+        cachedSession.Should().Be(session);
+
+        _timeProvider.UtcNow = Now.AddSeconds(61);
+
+        second.TryGet(userId, tenantId, out _).Should().BeFalse();
+        second.TryGetSession(sessionId, userId, out _).Should().BeFalse();
     }
 
     private static UserAuthorizationSnapshot Snapshot(Role role)

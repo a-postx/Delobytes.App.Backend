@@ -76,6 +76,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITenantTaxProfileRepository, Persistence.Repositories.TenantTaxProfileRepository>();
         services.AddScoped<IUserTokenRepository, Persistence.Repositories.UserTokenRepository>();
         services.AddScoped<IOAuthLoginRepository, Persistence.Repositories.OAuthLoginRepository>();
+        services.AddScoped<ISessionRepository, Persistence.Repositories.SessionRepository>();
+        services.AddScoped<IIdentityTransactionFactory, Persistence.IdentityTransactionFactory>();
+        services.AddScoped<ISessionMetadataProvider, Services.HttpSessionMetadataProvider>();
+        services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<IUserTokenHasher, Services.UserTokenHasher>();
         services.AddScoped<ITenantSettingsProvider, Services.TenantSettingsProvider>();
         services.AddScoped<ITenantDirectory, Services.TenantDirectory>();
@@ -93,6 +97,9 @@ public static class ServiceCollectionExtensions
             .Bind(configuration.GetSection("OAuth"));
 
         services.Configure<OAuthLoginCleanupOptions>(configuration.GetSection("OAuthLoginCleanup"));
+
+        services.AddOptions<SessionOptions>()
+            .Bind(configuration.GetSection("Sessions"));
 
         services.AddSingleton<IUserAuthorizationCache, UserAuthorizationCache>();
 
@@ -189,6 +196,36 @@ public static class ServiceCollectionExtensions
                         tenantId = parsedTenantId;
                     }
 
+                    string? sessionClaim = principal?.FindFirst(JwtClaimNames.SessionId)?.Value;
+
+                    if (!Guid.TryParse(sessionClaim, out Guid sessionId))
+                    {
+                        context.Fail("Token is missing a valid session identifier.");
+                        return;
+                    }
+
+                    ISessionService sessions = context.HttpContext.RequestServices
+                        .GetRequiredService<ISessionService>();
+
+                    SessionValidationSnapshot? sessionSnapshot = await sessions.GetActiveSnapshotAsync(
+                        sessionId,
+                        userId,
+                        context.HttpContext.RequestAborted);
+
+                    if (sessionSnapshot is null)
+                    {
+                        context.Fail("Session is revoked or expired.");
+                        return;
+                    }
+
+                    // The session owns the active tenant; a token minted before a tenant switch
+                    // carries the previous tenant claim and must be rejected.
+                    if (sessionSnapshot.TenantId != tenantId)
+                    {
+                        context.Fail("Token tenant does not match the active session tenant.");
+                        return;
+                    }
+
                     IUserAuthorizationCache cache = context.HttpContext.RequestServices
                         .GetRequiredService<IUserAuthorizationCache>();
 
@@ -264,6 +301,7 @@ public static class ServiceCollectionExtensions
 
         // All module background jobs honour the host-wide Background:Enabled switch.
         services.AddModuleHostedService<OAuthLoginCleanupHostedService>(configuration);
+        services.AddModuleHostedService<SessionCleanupHostedService>(configuration);
 
         return services;
     }

@@ -25,4 +25,9 @@ public static class JwtClaimNames
     /// Token issue time, seconds since the Unix epoch.
     /// </summary>
     public const string IssuedAt = "iat";
+
+    /// <summary>
+    /// Refresh-token session identifier.
+    /// </summary>
+    public const string SessionId = "sid";
 }

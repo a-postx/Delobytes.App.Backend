@@ -15,16 +15,26 @@ public class AcceptInvitationCommandHandlerTests
     private readonly Mock<IInvitationRepository> _invitationRepo;
     private readonly Mock<ITenantMembershipRepository> _membershipRepo;
     private readonly Mock<IUserRepository> _userRepo;
+    private readonly Mock<ISessionService> _sessionService;
     private readonly Mock<IJwtTokenService> _jwtService;
     private readonly Mock<IUserAuthorizationCache> _authorizationCache;
+    private readonly Mock<IIdentityTransactionFactory> _transactionFactory;
+    private readonly Mock<IIdentityTransaction> _transaction;
 
     public AcceptInvitationCommandHandlerTests()
     {
         _invitationRepo = new Mock<IInvitationRepository>();
         _membershipRepo = new Mock<ITenantMembershipRepository>();
         _userRepo = new Mock<IUserRepository>();
+        _sessionService = new Mock<ISessionService>();
         _jwtService = new Mock<IJwtTokenService>();
         _authorizationCache = new Mock<IUserAuthorizationCache>();
+        _transactionFactory = new Mock<IIdentityTransactionFactory>();
+        _transaction = new Mock<IIdentityTransaction>();
+
+        _transactionFactory
+            .Setup(factory => factory.BeginAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(_transaction.Object);
     }
 
     private AcceptInvitationCommandHandler BuildHandler()
@@ -32,15 +42,18 @@ public class AcceptInvitationCommandHandlerTests
             _invitationRepo.Object,
             _membershipRepo.Object,
             _userRepo.Object,
+            _sessionService.Object,
             _jwtService.Object,
             _authorizationCache.Object,
+            _transactionFactory.Object,
             TimeProvider.System);
 
-    private static AcceptInvitationCommand BuildCommand(string token, Guid userId)
+    private static AcceptInvitationCommand BuildCommand(string token, Guid userId, Guid? sessionId = null)
         => new AcceptInvitationCommand
         {
             Token = token,
             UserId = userId,
+            SessionId = sessionId,
         };
 
     private static Invitation BuildInvitation(Guid tenantId, string email, string token = "valid-token", Role role = Role.Manager)
@@ -48,6 +61,7 @@ public class AcceptInvitationCommandHandlerTests
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
+            Tenant = BuildTenant(tenantId),
             Email = email,
             Role = role,
             Token = token,
@@ -144,6 +158,37 @@ public class AcceptInvitationCommandHandlerTests
 
         AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
         exception.Code.Should().Be(IdentityErrorCodes.InvitationExpired);
+    }
+
+    [Fact]
+    public async Task Handle_InactiveTenant_ThrowsTenantNotFoundWithoutCreatingMembership()
+    {
+        // Arrange
+        Guid userId = Guid.NewGuid();
+        Guid tenantId = Guid.NewGuid();
+        string email = "user@example.com";
+
+        AcceptInvitationCommand command = BuildCommand("valid-token", userId);
+
+        Invitation invitation = BuildInvitation(tenantId, email);
+        invitation.Tenant.IsActive = false;
+
+        _invitationRepo
+            .Setup(r => r.FindByTokenAsync("valid-token", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(invitation);
+
+        // Act & Assert
+        Func<Task> act = async () => await BuildHandler().Handle(command, CancellationToken.None);
+
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(IdentityErrorCodes.TenantNotFound);
+
+        _userRepo.Verify(
+            r => r.FindByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _membershipRepo.Verify(r => r.Add(It.IsAny<TenantMembership>()), Times.Never);
+        _membershipRepo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        invitation.IsAccepted.Should().BeFalse();
     }
 
     // ── User validation ───────────────────────────────────────────────────────────────
@@ -518,5 +563,109 @@ public class AcceptInvitationCommandHandlerTests
         await act.Should().NotThrowAsync();
 
         _membershipRepo.Verify(r => r.Add(It.IsAny<TenantMembership>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_WithSessionId_ChangesSessionTenantInsideTransaction()
+    {
+        // Arrange
+        Guid userId = Guid.NewGuid();
+        Guid tenantId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
+        string email = "user@example.com";
+        Role role = Role.Manager;
+
+        AcceptInvitationCommand command = BuildCommand("valid-token", userId, sessionId);
+
+        Invitation invitation = BuildInvitation(tenantId, email, "valid-token", role);
+        invitation.Tenant = BuildTenant(tenantId);
+        User user = BuildUser(userId, email);
+
+        _invitationRepo
+            .Setup(r => r.FindByTokenAsync("valid-token", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(invitation);
+        _userRepo
+            .Setup(r => r.FindByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _membershipRepo
+            .Setup(r => r.FindActiveByUserAndTenantAsync(userId, tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TenantMembership?)null);
+        _membershipRepo
+            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+        _sessionService
+            .Setup(s => s.ChangeTenantAsync(
+                sessionId,
+                userId,
+                tenantId,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _jwtService
+            .Setup(s => s.GenerateToken(userId, tenantId, role, sessionId))
+            .Returns("session-jwt");
+
+        // Act
+        AcceptInvitationResponse response = await BuildHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        response.AccessToken.Should().Be("session-jwt");
+        _sessionService.Verify(
+            s => s.ChangeTenantAsync(
+                sessionId,
+                userId,
+                tenantId,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        _transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_WhenSessionTenantChangeFails_RollsBackAndSkipsCacheAndToken()
+    {
+        // Arrange
+        Guid userId = Guid.NewGuid();
+        Guid tenantId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
+        string email = "user@example.com";
+
+        AcceptInvitationCommand command = BuildCommand("valid-token", userId, sessionId);
+
+        Invitation invitation = BuildInvitation(tenantId, email, "valid-token");
+        invitation.Tenant = BuildTenant(tenantId);
+        User user = BuildUser(userId, email);
+
+        _invitationRepo
+            .Setup(r => r.FindByTokenAsync("valid-token", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(invitation);
+        _userRepo
+            .Setup(r => r.FindByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _membershipRepo
+            .Setup(r => r.FindActiveByUserAndTenantAsync(userId, tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TenantMembership?)null);
+        _membershipRepo
+            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+        _sessionService
+            .Setup(s => s.ChangeTenantAsync(
+                sessionId,
+                userId,
+                tenantId,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        // Act
+        Func<Task> act = async () => await BuildHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(IdentityErrorCodes.SessionInvalid);
+
+        _transaction.Verify(t => t.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _authorizationCache.Verify(c => c.Invalidate(It.IsAny<Guid>(), It.IsAny<Guid?>()), Times.Never);
+        _jwtService.Verify(
+            s => s.GenerateToken(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Role>(), It.IsAny<Guid?>()),
+            Times.Never);
     }
 }

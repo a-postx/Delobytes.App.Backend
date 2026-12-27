@@ -33,13 +33,16 @@ public class RemoveTenantMemberCommandHandler : IRequestHandler<RemoveTenantMemb
 {
     private readonly ITenantMembershipRepository _membershipRepository;
     private readonly IUserAuthorizationCache _authorizationCache;
+    private readonly ISessionService _sessionService;
 
     public RemoveTenantMemberCommandHandler(
         ITenantMembershipRepository membershipRepository,
-        IUserAuthorizationCache authorizationCache)
+        IUserAuthorizationCache authorizationCache,
+        ISessionService sessionService)
     {
         _membershipRepository = membershipRepository;
         _authorizationCache = authorizationCache;
+        _sessionService = sessionService;
     }
 
     /// <inheritdoc/>
@@ -69,6 +72,11 @@ public class RemoveTenantMemberCommandHandler : IRequestHandler<RemoveTenantMemb
         _membershipRepository.Remove(targetMembership);
         await _membershipRepository.SaveChangesAsync(cancellationToken);
         _authorizationCache.Invalidate(targetMembership.UserId, targetMembership.TenantId);
+        await _sessionService.RevokeAllForUserTenantAsync(
+            targetMembership.UserId,
+            targetMembership.TenantId,
+            "membership_removed",
+            cancellationToken);
 
         return new RemoveTenantMemberResponse
         {

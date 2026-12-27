@@ -15,12 +15,12 @@ public interface ITenantMembershipRepository
     public Task<int> CountActiveByUserAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Returns all active memberships for a user, including the related Tenant.
+    /// Returns all active memberships for a user in active tenants, including the related Tenant.
     /// </summary>
     public Task<IReadOnlyList<TenantMembership>> GetActiveByUserAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Finds an active membership by user and tenant identifiers.
+    /// Finds an active membership in an active tenant by user and tenant identifiers.
     /// </summary>
     public Task<TenantMembership?> FindActiveByUserAndTenantAsync(Guid userId, Guid tenantId, CancellationToken cancellationToken);
 

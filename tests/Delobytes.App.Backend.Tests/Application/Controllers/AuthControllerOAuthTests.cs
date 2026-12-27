@@ -5,6 +5,7 @@ using Delobytes.App.Backend.Identity.Application.Commands;
 using Delobytes.App.Backend.Identity.Application.Errors;
 using Delobytes.App.Backend.Identity.Application.Models;
 using Delobytes.App.Backend.Identity.Application.Options;
+using Delobytes.App.Backend.Identity.Application.Interfaces;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Http;
@@ -51,7 +52,8 @@ public class AuthControllerOAuthTests
             _logger.Object,
             _userContext.Object,
             _tenantContext.Object,
-            Microsoft.Extensions.Options.Options.Create(_options));
+            Microsoft.Extensions.Options.Options.Create(_options),
+            Microsoft.Extensions.Options.Options.Create(new SessionOptions()));
 
         controller.ControllerContext = new ControllerContext
         {

@@ -22,6 +22,10 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
 {
     private const string LocalProvider = "Local";
 
+    // Valid BCrypt hash with the default work factor: unknown and passwordless accounts still
+    // pay the same verification cost as a wrong password.
+    private const string DummyPasswordHash = "$2a$11$rDT2aq7JVW31KojAixHQiu9us8qM40NM4VIRRk4PhfzzvQ2V8n6x6";
+
     private readonly IUserRepository _userRepository;
     private readonly IUserSessionIssuer _sessionIssuer;
     private readonly IPasswordHasher _passwordHasher;
@@ -49,9 +53,11 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
 
         // Verify the password before reporting the account state, so an unknown email
         // and a disabled account answer differently only to someone holding the password.
-        if (user == null
-            || string.IsNullOrEmpty(user.PasswordHash)
-            || !_passwordHasher.Verify(request.Password, user.PasswordHash))
+        string? storedHash = user?.PasswordHash;
+        string hashToVerify = string.IsNullOrEmpty(storedHash) ? DummyPasswordHash : storedHash;
+        bool passwordValid = _passwordHasher.Verify(request.Password, hashToVerify);
+
+        if (user == null || string.IsNullOrEmpty(storedHash) || !passwordValid)
         {
             throw new UnauthorizedAccessException("Неверный адрес или пароль.");
         }

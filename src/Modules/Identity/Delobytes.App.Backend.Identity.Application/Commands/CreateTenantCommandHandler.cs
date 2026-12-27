@@ -21,6 +21,12 @@ public class CreateTenantCommand : IRequest<CreateTenantResponse>
     /// Null for first-time tenant creation.
     /// </summary>
     public Guid? CurrentTenantId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the session switched to the new tenant during first-time tenant creation.
+    /// Additional tenant creation keeps the current session tenant unchanged.
+    /// </summary>
+    public Guid? SessionId { get; set; }
 }
 
 public class CreateTenantResponse
@@ -38,8 +44,10 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
     private readonly IUserRepository _userRepository;
     private readonly ITenantRepository _tenantRepository;
     private readonly ITenantMembershipRepository _membershipRepository;
+    private readonly ISessionService _sessionService;
     private readonly IJwtTokenService _jwtTokenService;
     private readonly IUserAuthorizationCache _authorizationCache;
+    private readonly IIdentityTransactionFactory _transactionFactory;
     private readonly MultitenancyOptions _options;
     private readonly TimeProvider _timeProvider;
 
@@ -47,16 +55,20 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
         IUserRepository userRepository,
         ITenantRepository tenantRepository,
         ITenantMembershipRepository membershipRepository,
+        ISessionService sessionService,
         IJwtTokenService jwtTokenService,
         IUserAuthorizationCache authorizationCache,
+        IIdentityTransactionFactory transactionFactory,
         IOptions<MultitenancyOptions> options,
         TimeProvider timeProvider)
     {
         _userRepository = userRepository;
         _tenantRepository = tenantRepository;
         _membershipRepository = membershipRepository;
+        _sessionService = sessionService;
         _jwtTokenService = jwtTokenService;
         _authorizationCache = authorizationCache;
+        _transactionFactory = transactionFactory;
         _options = options.Value;
         _timeProvider = timeProvider;
     }
@@ -92,40 +104,71 @@ public class CreateTenantCommandHandler : IRequestHandler<CreateTenantCommand, C
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
 
-        Tenant tenant = new Tenant
+        // Only first-time tenant creation moves the session; creating another tenant from
+        // inside the app keeps the user in the current tenant until an explicit switch.
+        bool switchSession = currentMembershipsCount == 0 && request.SessionId.HasValue;
+
+        await using IIdentityTransaction transaction = await _transactionFactory.BeginAsync(cancellationToken);
+        try
         {
-            Id = EntityId.New(),
-            Name = request.TenantName,
-            CreatedAt = now,
-            IsActive = true,
-            MaxBackgroundJobsParallelism = _options.DefaultMaxBackgroundJobsParallelism,
-        };
+            Tenant tenant = new Tenant
+            {
+                Id = EntityId.New(),
+                Name = request.TenantName,
+                CreatedAt = now,
+                IsActive = true,
+                MaxBackgroundJobsParallelism = _options.DefaultMaxBackgroundJobsParallelism,
+            };
 
-        _tenantRepository.Add(tenant);
+            _tenantRepository.Add(tenant);
 
-        TenantMembership membership = new TenantMembership
+            TenantMembership membership = new TenantMembership
+            {
+                Id = EntityId.New(),
+                UserId = request.UserId,
+                TenantId = tenant.Id,
+                Role = Role.Administrator,
+                CreatedAt = now,
+                IsActive = true,
+            };
+
+            _membershipRepository.Add(membership);
+
+            // Both repositories share the same DbContext unit of work,
+            // so one SaveChanges call persists both the tenant and the membership.
+            await _tenantRepository.SaveChangesAsync(cancellationToken);
+
+            if (switchSession)
+            {
+                bool changed = await _sessionService.ChangeTenantAsync(
+                    request.SessionId!.Value,
+                    request.UserId,
+                    tenant.Id,
+                    cancellationToken);
+
+                if (!changed)
+                {
+                    throw new AppException(IdentityErrorCodes.SessionInvalid);
+                }
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            _authorizationCache.Invalidate(request.UserId, tenant.Id);
+
+            string token = switchSession
+                ? _jwtTokenService.GenerateToken(request.UserId, tenant.Id, Role.Administrator, request.SessionId)
+                : _jwtTokenService.GenerateToken(request.UserId, tenant.Id, Role.Administrator);
+
+            return new CreateTenantResponse
+            {
+                TenantId = tenant.Id,
+                AccessToken = token,
+            };
+        }
+        catch
         {
-            Id = EntityId.New(),
-            UserId = request.UserId,
-            TenantId = tenant.Id,
-            Role = Role.Administrator,
-            CreatedAt = now,
-            IsActive = true,
-        };
-
-        _membershipRepository.Add(membership);
-
-        // Both repositories share the same DbContext unit of work,
-        // so one SaveChanges call persists both the tenant and the membership.
-        await _tenantRepository.SaveChangesAsync(cancellationToken);
-        _authorizationCache.Invalidate(request.UserId, tenant.Id);
-
-        string token = _jwtTokenService.GenerateToken(request.UserId, tenant.Id, Role.Administrator);
-
-        return new CreateTenantResponse
-        {
-            TenantId = tenant.Id,
-            AccessToken = token,
-        };
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
     }
 }

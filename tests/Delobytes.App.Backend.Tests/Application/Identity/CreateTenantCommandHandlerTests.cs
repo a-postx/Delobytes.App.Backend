@@ -17,8 +17,11 @@ public class CreateTenantCommandHandlerTests
     private readonly Mock<IUserRepository> _userRepo;
     private readonly Mock<ITenantRepository> _tenantRepo;
     private readonly Mock<ITenantMembershipRepository> _membershipRepo;
+    private readonly Mock<ISessionService> _sessionService;
     private readonly Mock<IJwtTokenService> _jwtService;
     private readonly Mock<IUserAuthorizationCache> _authorizationCache;
+    private readonly Mock<IIdentityTransactionFactory> _transactionFactory;
+    private readonly Mock<IIdentityTransaction> _transaction;
     private readonly Mock<IOptions<MultitenancyOptions>> _options;
 
     public CreateTenantCommandHandlerTests()
@@ -26,10 +29,16 @@ public class CreateTenantCommandHandlerTests
         _userRepo = new Mock<IUserRepository>();
         _tenantRepo = new Mock<ITenantRepository>();
         _membershipRepo = new Mock<ITenantMembershipRepository>();
+        _sessionService = new Mock<ISessionService>();
         _jwtService = new Mock<IJwtTokenService>();
         _authorizationCache = new Mock<IUserAuthorizationCache>();
+        _transactionFactory = new Mock<IIdentityTransactionFactory>();
+        _transaction = new Mock<IIdentityTransaction>();
         _options = new Mock<IOptions<MultitenancyOptions>>();
 
+        _transactionFactory
+            .Setup(factory => factory.BeginAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(_transaction.Object);
         _options.Setup(o => o.Value).Returns(new MultitenancyOptions { MaxTenantsPerUser = 2 });
     }
 
@@ -38,8 +47,10 @@ public class CreateTenantCommandHandlerTests
             _userRepo.Object,
             _tenantRepo.Object,
             _membershipRepo.Object,
+            _sessionService.Object,
             _jwtService.Object,
             _authorizationCache.Object,
+            _transactionFactory.Object,
             _options.Object,
             TimeProvider.System);
 
@@ -502,5 +513,154 @@ public class CreateTenantCommandHandlerTests
 
         _tenantRepo.Verify(r => r.Add(It.Is<Tenant>(t => t.Name == newTenantName)), Times.Once);
         _membershipRepo.Verify(r => r.Add(It.Is<TenantMembership>(m => m.UserId == userId && m.TenantId != currentTenantId)), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_AdditionalTenant_WithSessionId_DoesNotSwitchCurrentSessionTenant()
+    {
+        // Arrange
+        Guid userId = Guid.NewGuid();
+        Guid currentTenantId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
+        CreateTenantCommand command = BuildCommand(userId, "Second Workspace", currentTenantId);
+        command.SessionId = sessionId;
+
+        User user = BuildUser(userId);
+
+        _userRepo
+            .Setup(r => r.FindByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        _membershipRepo
+            .Setup(r => r.CountActiveByUserAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+
+        _membershipRepo
+            .Setup(r => r.FindActiveByUserAndTenantAsync(userId, currentTenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildMembership(userId, currentTenantId, Role.Administrator));
+
+        _tenantRepo.Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+        _jwtService
+            .Setup(s => s.GenerateToken(userId, It.IsAny<Guid>(), Role.Administrator))
+            .Returns("non-session-jwt");
+
+        // Act
+        CreateTenantResponse response = await BuildHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        response.TenantId.Should().NotBeEmpty();
+        response.AccessToken.Should().Be("non-session-jwt");
+
+        _sessionService.Verify(
+            s => s.ChangeTenantAsync(
+                It.IsAny<Guid>(),
+                It.IsAny<Guid>(),
+                It.IsAny<Guid?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+        _jwtService.Verify(
+            s => s.GenerateToken(
+                It.IsAny<Guid>(),
+                It.IsAny<Guid>(),
+                It.IsAny<Role>(),
+                It.IsAny<Guid?>()),
+            Times.Never);
+        _transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_WithSessionId_ChangesSessionTenantAndGeneratesSessionBoundToken()
+    {
+        // Arrange
+        Guid userId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
+        CreateTenantCommand command = BuildCommand(userId);
+        command.SessionId = sessionId;
+
+        User user = BuildUser(userId);
+
+        _userRepo
+            .Setup(r => r.FindByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _membershipRepo
+            .Setup(r => r.CountActiveByUserAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(0);
+
+        Guid? capturedTenantId = null;
+        _tenantRepo
+            .Setup(r => r.Add(It.IsAny<Tenant>()))
+            .Callback<Tenant>(tenant => capturedTenantId = tenant.Id);
+        _tenantRepo.Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+
+        _sessionService
+            .Setup(s => s.ChangeTenantAsync(
+                sessionId,
+                userId,
+                It.IsAny<Guid>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _jwtService
+            .Setup(s => s.GenerateToken(userId, It.IsAny<Guid>(), Role.Administrator, sessionId))
+            .Returns("session-jwt");
+
+        // Act
+        CreateTenantResponse response = await BuildHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        response.AccessToken.Should().Be("session-jwt");
+        capturedTenantId.Should().NotBeNull();
+        _sessionService.Verify(
+            s => s.ChangeTenantAsync(
+                sessionId,
+                userId,
+                capturedTenantId!.Value,
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        _transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _jwtService.Verify(
+            s => s.GenerateToken(userId, capturedTenantId.Value, Role.Administrator, sessionId),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_WhenSessionTenantChangeFails_RollsBackAndSkipsCacheAndToken()
+    {
+        // Arrange
+        Guid userId = Guid.NewGuid();
+        Guid sessionId = Guid.NewGuid();
+        CreateTenantCommand command = BuildCommand(userId);
+        command.SessionId = sessionId;
+
+        User user = BuildUser(userId);
+
+        _userRepo
+            .Setup(r => r.FindByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _membershipRepo
+            .Setup(r => r.CountActiveByUserAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(0);
+        _tenantRepo.Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        _sessionService
+            .Setup(s => s.ChangeTenantAsync(
+                sessionId,
+                userId,
+                It.IsAny<Guid>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        // Act
+        Func<Task> act = async () => await BuildHandler().Handle(command, CancellationToken.None);
+
+        // Assert
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(IdentityErrorCodes.SessionInvalid);
+
+        _transaction.Verify(t => t.RollbackAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _authorizationCache.Verify(c => c.Invalidate(It.IsAny<Guid>(), It.IsAny<Guid?>()), Times.Never);
+        _jwtService.Verify(
+            s => s.GenerateToken(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Role>(), It.IsAny<Guid?>()),
+            Times.Never);
     }
 }

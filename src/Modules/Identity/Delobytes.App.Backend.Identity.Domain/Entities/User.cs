@@ -123,6 +123,28 @@ public class User
     }
 
     /// <summary>
+    /// Selects the membership to open by default: the last active tenant when the user is still
+    /// an active member of it, otherwise the first active membership.
+    /// </summary>
+    /// <param name="activeMemberships">Active memberships in active tenants.</param>
+    /// <returns>The selected membership, or <see langword="null"/> when there are none.</returns>
+    public TenantMembership? FindDefaultMembership(IReadOnlyList<TenantMembership> activeMemberships)
+    {
+        if (activeMemberships.Count == 0)
+        {
+            return null;
+        }
+
+        if (LastActiveTenantId.HasValue)
+        {
+            return activeMemberships.FirstOrDefault(membership => membership.TenantId == LastActiveTenantId.Value)
+                ?? activeMemberships[0];
+        }
+
+        return activeMemberships[0];
+    }
+
+    /// <summary>
     /// Replaces the password hash and revokes every session issued before the change.
     /// The two assignments are kept together so a new caller cannot set one without the other.
     /// </summary>

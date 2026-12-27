@@ -25,17 +25,23 @@ public class ChangePasswordCommandHandler : IRequestHandler<ChangePasswordComman
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IUserAuthorizationCache _authorizationCache;
+    private readonly ISessionService _sessionService;
+    private readonly IIdentityTransactionFactory _transactionFactory;
     private readonly TimeProvider _timeProvider;
 
     public ChangePasswordCommandHandler(
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,
         IUserAuthorizationCache authorizationCache,
+        ISessionService sessionService,
+        IIdentityTransactionFactory transactionFactory,
         TimeProvider timeProvider)
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
         _authorizationCache = authorizationCache;
+        _sessionService = sessionService;
+        _transactionFactory = transactionFactory;
         _timeProvider = timeProvider;
     }
 
@@ -56,9 +62,19 @@ public class ChangePasswordCommandHandler : IRequestHandler<ChangePasswordComman
             throw new AppException(ErrorCodes.Common.ValidationFailed, "Текущий пароль неверен.");
         }
 
-        user.SetPassword(_passwordHasher.Hash(request.NewPassword), _timeProvider.GetUtcNow());
-
-        await _userRepository.SaveChangesAsync(cancellationToken);
+        await using IIdentityTransaction transaction = await _transactionFactory.BeginAsync(cancellationToken);
+        try
+        {
+            user.SetPassword(_passwordHasher.Hash(request.NewPassword), _timeProvider.GetUtcNow());
+            await _userRepository.SaveChangesAsync(cancellationToken);
+            await _sessionService.RevokeAllForUserAsync(user.Id, "password_changed", cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
 
         _authorizationCache.InvalidateUser(user.Id);
 

@@ -1,3 +1,4 @@
+using System.Text;
 using Delobytes.App.Backend.Contracts.Secrets;
 using Microsoft.Extensions.Options;
 
@@ -8,6 +9,11 @@ namespace Delobytes.App.Backend.Options.Validators;
 /// </summary>
 public class AppSecretsValidator : IValidateOptions<AppSecrets>
 {
+    /// <summary>
+    /// Minimum length in UTF-8 bytes of the HS256 signing key; a shorter key weakens token security.
+    /// </summary>
+    public const int MinimumJwtSecretKeyBytes = 32;
+
     private readonly IConfiguration _configuration;
 
     public AppSecretsValidator(IConfiguration configuration)
@@ -28,6 +34,10 @@ public class AppSecretsValidator : IValidateOptions<AppSecrets>
         if (string.IsNullOrWhiteSpace(options.JwtSecretKey))
         {
             failures.Add($"{nameof(options.JwtSecretKey)} secret is not found.");
+        }
+        else if (Encoding.UTF8.GetByteCount(options.JwtSecretKey) < MinimumJwtSecretKeyBytes)
+        {
+            failures.Add($"{nameof(options.JwtSecretKey)} secret must be at least {MinimumJwtSecretKeyBytes} bytes.");
         }
 
         // The in-memory transport is a deliberate choice for tests and local runs. Anywhere else a

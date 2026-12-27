@@ -31,6 +31,8 @@ internal static class Observability
                 "/health/ready",
                 "/api/auth/login",
                 "/api/auth/register",
+                "/api/auth/refresh",
+                "/api/auth/logout",
                 "/api/auth/change-password",
                 "/api/auth/yandex/callback",
                 "/api/auth/google/callback",
@@ -41,7 +43,8 @@ internal static class Observability
                 "/api/tenant/invitations/accept",
                 "/api/integrations/connections",
             };
-            options.SkipRequestHeaders = new List<string> { "Authorization" };
+            options.SkipRequestHeaders = new List<string> { "Authorization", "Cookie" };
+            options.SkipResponseHeaders = new List<string> { "Set-Cookie" };
         });
 
         builder.Services.AddCustomHealthChecks(secrets);

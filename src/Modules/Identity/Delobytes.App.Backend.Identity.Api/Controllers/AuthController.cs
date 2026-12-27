@@ -3,6 +3,7 @@ using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Security;
 using Delobytes.App.Backend.Identity.Application.Commands;
 using Delobytes.App.Backend.Identity.Application.Errors;
+using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Models;
 using Delobytes.App.Backend.Identity.Application.Options;
 using MediatR;
@@ -27,48 +28,49 @@ public class AuthController : TenantApiControllerBase
     private readonly IMediator _mediator;
     private readonly ILogger<AuthController> _logger;
     private readonly IOptions<OAuthOptions> _oauthOptions;
+    private readonly IOptions<SessionOptions> _sessionOptions;
 
     /// <param name="mediator">Mediator instance.</param>
     /// <param name="logger">Logger.</param>
     /// <param name="userContext">Current user context.</param>
     /// <param name="tenantContext">Current tenant context.</param>
     /// <param name="oauthOptions">OAuth flow settings.</param>
+    /// <param name="sessionOptions">Refresh-session settings.</param>
     public AuthController(
         IMediator mediator,
         ILogger<AuthController> logger,
         IUserContext userContext,
         ITenantContext tenantContext,
-        IOptions<OAuthOptions> oauthOptions)
+        IOptions<OAuthOptions> oauthOptions,
+        IOptions<SessionOptions> sessionOptions)
         : base(userContext, tenantContext)
     {
         _mediator = mediator;
         _logger = logger;
         _oauthOptions = oauthOptions;
+        _sessionOptions = sessionOptions;
     }
 
     /// <summary>
-    /// Register a new user with email/password.
-    /// Returns 201 with a session for a new account and 202 without a token for an existing
-    /// unconfirmed account, which only receives a fresh confirmation email.
+    /// Register a new user with email/password. Always answers 202 with the same body, so the
+    /// response does not reveal whether the address already has an account. No session is issued;
+    /// the user signs in after confirming the address.
     /// </summary>
     /// <param name="command">Registration details.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Registration result.</returns>
+    /// <returns>Accepted registration result.</returns>
     [HttpPost("register")]
     [AllowAnonymous]
     [EnableRateLimiting("register")]
+    [EnableCors(CorsPolicies.OAuthFrontend)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<RegisterResponse>> Register(
         [FromBody] RegisterCommand command,
         CancellationToken cancellationToken)
     {
         RegisterResponse response = await _mediator.Send(command, cancellationToken);
 
-        if (response.AccessToken is null)
-        {
-            return Accepted(response);
-        }
-
-        return StatusCode(StatusCodes.Status201Created, response);
+        return Accepted(response);
     }
 
     /// <summary>
@@ -80,6 +82,7 @@ public class AuthController : TenantApiControllerBase
     [HttpPost("confirm-email")]
     [AllowAnonymous]
     [EnableRateLimiting("confirm-email")]
+    [EnableCors(CorsPolicies.OAuthFrontend)]
     public async Task<IActionResult> ConfirmEmail(
         [FromBody] ConfirmEmailRequest request,
         CancellationToken cancellationToken)
@@ -101,6 +104,7 @@ public class AuthController : TenantApiControllerBase
     [HttpPost("confirm-email/resend")]
     [AllowAnonymous]
     [EnableRateLimiting("resend-confirmation")]
+    [EnableCors(CorsPolicies.OAuthFrontend)]
     public async Task<IActionResult> ResendEmailConfirmation(
         [FromBody] ResendEmailConfirmationRequest request,
         CancellationToken cancellationToken)
@@ -121,6 +125,7 @@ public class AuthController : TenantApiControllerBase
     [HttpPost("forgot-password")]
     [AllowAnonymous]
     [EnableRateLimiting("forgot-password")]
+    [EnableCors(CorsPolicies.OAuthFrontend)]
     public async Task<IActionResult> ForgotPassword(
         [FromBody] ForgotPasswordRequest request,
         CancellationToken cancellationToken)
@@ -141,6 +146,7 @@ public class AuthController : TenantApiControllerBase
     [HttpPost("reset-password")]
     [AllowAnonymous]
     [EnableRateLimiting("reset-password")]
+    [EnableCors(CorsPolicies.OAuthFrontend)]
     public async Task<IActionResult> ResetPassword(
         [FromBody] ResetPasswordRequest request,
         CancellationToken cancellationToken)
@@ -165,6 +171,8 @@ public class AuthController : TenantApiControllerBase
     [HttpPost("login")]
     [AllowAnonymous]
     [EnableRateLimiting("login")]
+    [EnableCors(CorsPolicies.OAuthFrontend)]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<LoginResponse>> Login(
         [FromBody] LoginRequest request,
         CancellationToken cancellationToken)
@@ -177,7 +185,75 @@ public class AuthController : TenantApiControllerBase
             },
             cancellationToken);
 
+        SetRefreshCookieIfPresent(response.RefreshToken, response.RefreshTokenExpiresAt);
+
         return Ok(response);
+    }
+
+    /// <summary>
+    /// Rotates the refresh token held in the HttpOnly cookie and returns a new short-lived access token.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>New login response; the rotated refresh token is set as a cookie.</returns>
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    [EnableCors(CorsPolicies.OAuthFrontend)]
+    [EnableRateLimiting("refresh")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<LoginResponse>> Refresh(CancellationToken cancellationToken)
+    {
+        string refreshToken = Request.Cookies[_sessionOptions.Value.RefreshCookieName] ?? string.Empty;
+
+        try
+        {
+            LoginResponse response = await _mediator.Send(
+                new RefreshSessionCommand { RefreshToken = refreshToken },
+                cancellationToken);
+
+            SetRefreshCookieIfPresent(response.RefreshToken, response.RefreshTokenExpiresAt);
+
+            return Ok(response);
+        }
+        catch (AppException exception)
+        {
+            if (exception.Code != IdentityErrorCodes.SessionRefreshConflict)
+            {
+                DeleteRefreshCookie();
+            }
+
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Revokes the session of the access token and the session identified by the refresh cookie,
+    /// when present, and clears the cookie.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>No content.</returns>
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    [EnableCors(CorsPolicies.OAuthFrontend)]
+    [EnableRateLimiting("logout")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+    {
+        string? refreshToken = Request.Cookies[_sessionOptions.Value.RefreshCookieName];
+        Guid? userId = UserContext.UserId;
+        Guid? sessionId = CurrentSessionId;
+
+        await _mediator.Send(
+            new LogoutCommand
+            {
+                RefreshToken = refreshToken,
+                UserId = userId,
+                SessionId = sessionId,
+            },
+            cancellationToken);
+
+        DeleteRefreshCookie();
+
+        return NoContent();
     }
 
     /// <summary>
@@ -188,6 +264,8 @@ public class AuthController : TenantApiControllerBase
     /// <returns>No content on success.</returns>
     [HttpPost("change-password")]
     [Authorize]
+    [EnableRateLimiting("change-password")]
+    [EnableCors(CorsPolicies.OAuthFrontend)]
     public async Task<IActionResult> ChangePassword(
         [FromBody] ChangePasswordRequest request,
         CancellationToken cancellationToken)
@@ -202,6 +280,8 @@ public class AuthController : TenantApiControllerBase
                 NewPassword = request.NewPassword,
             },
             cancellationToken);
+
+        DeleteRefreshCookie();
 
         return NoContent();
     }
@@ -222,12 +302,15 @@ public class AuthController : TenantApiControllerBase
 
         Guid? currentTenantId = CurrentTenantIdOrNull;
 
+        Guid? sessionId = CurrentSessionId;
+
         CreateTenantResponse response = await _mediator.Send(
             new CreateTenantCommand
             {
                 UserId = userId,
                 TenantName = request.TenantName,
                 CurrentTenantId = currentTenantId,
+                SessionId = sessionId,
             },
             cancellationToken);
 
@@ -388,6 +471,8 @@ public class AuthController : TenantApiControllerBase
                 },
                 cancellationToken);
 
+            SetRefreshCookieIfPresent(response.RefreshToken, response.RefreshTokenExpiresAt);
+
             return Ok(response);
         }
         finally
@@ -396,6 +481,36 @@ public class AuthController : TenantApiControllerBase
                 options.BindingCookieName,
                 new CookieOptions { Path = "/api/auth" });
         }
+    }
+
+    private void SetRefreshCookieIfPresent(string? refreshToken, DateTimeOffset? expiresAt)
+    {
+        if (string.IsNullOrWhiteSpace(refreshToken) || !expiresAt.HasValue)
+        {
+            return;
+        }
+
+        SessionOptions options = _sessionOptions.Value;
+
+        Response.Cookies.Append(
+            options.RefreshCookieName,
+            refreshToken,
+            new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = options.SecureCookies,
+                SameSite = SameSiteMode.Lax,
+                Path = "/api/auth",
+                IsEssential = true,
+                Expires = expiresAt.Value,
+            });
+    }
+
+    private void DeleteRefreshCookie()
+    {
+        Response.Cookies.Delete(
+            _sessionOptions.Value.RefreshCookieName,
+            new CookieOptions { Path = "/api/auth" });
     }
 
     private static OAuthProviderKind ParseProvider(string provider)

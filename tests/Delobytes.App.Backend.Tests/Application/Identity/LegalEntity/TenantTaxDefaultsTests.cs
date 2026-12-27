@@ -37,12 +37,19 @@ public class TenantTaxDefaultsTests
             MaxTenantsPerUser = 5,
         });
 
+        Mock<IIdentityTransactionFactory> transactionFactoryMock = new Mock<IIdentityTransactionFactory>();
+        transactionFactoryMock
+            .Setup(factory => factory.BeginAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Mock.Of<IIdentityTransaction>());
+
         _handler = new CreateTenantCommandHandler(
             _userRepositoryMock.Object,
             _tenantRepositoryMock.Object,
             _membershipRepositoryMock.Object,
+            Mock.Of<ISessionService>(),
             _jwtTokenServiceMock.Object,
             Mock.Of<IUserAuthorizationCache>(),
+            transactionFactoryMock.Object,
             optionsMock.Object,
             TimeProvider.System);
     }

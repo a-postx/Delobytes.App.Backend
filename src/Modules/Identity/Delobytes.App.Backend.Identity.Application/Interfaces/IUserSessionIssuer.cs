@@ -17,4 +17,13 @@ public interface IUserSessionIssuer
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Session with a JWT, or a temporary token when the user has no tenant yet.</returns>
     public Task<LoginResponse> IssueAsync(User user, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Rotates the refresh token and returns a fresh access token for the same session.
+    /// </summary>
+    /// <param name="refreshToken">Raw refresh token from the HttpOnly cookie.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The rotated session response.</returns>
+    /// <exception cref="Delobytes.App.Backend.Contracts.Errors.AppException">The refresh token is invalid or revoked.</exception>
+    public Task<LoginResponse> RefreshAsync(string refreshToken, CancellationToken cancellationToken);
 }

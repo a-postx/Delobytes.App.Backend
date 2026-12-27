@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Microsoft.AspNetCore.Mvc;
 
@@ -46,4 +47,16 @@ public abstract class TenantApiControllerBase : ControllerBase
     /// Gets the tenant of the current token, or null for pre-tenant flows such as tenant switch or creation.
     /// </summary>
     protected Guid? CurrentTenantIdOrNull => TenantContext.TenantId;
+
+    /// <summary>
+    /// Gets the refresh-session identifier from the current access token, when present.
+    /// </summary>
+    protected Guid? CurrentSessionId
+    {
+        get
+        {
+            string? value = User.FindFirst(JwtClaimNames.SessionId)?.Value;
+            return Guid.TryParse(value, out Guid sessionId) ? sessionId : null;
+        }
+    }
 }

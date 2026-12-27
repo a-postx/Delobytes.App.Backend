@@ -1,4 +1,3 @@
-using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Identity;
 using Delobytes.App.Backend.Contracts.Notifications;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
@@ -25,33 +24,31 @@ public class RegisterCommand : IRequest<RegisterResponse>
 }
 
 /// <summary>
-/// Response from register command. A session is returned for a new account; the confirmation
-/// path returns no token at all, which is how the client tells the outcomes apart.
+/// Response from register command. The result is identical for every outcome, so it cannot be
+/// used to discover whether an address already has an account. Registration never issues a
+/// session; the user signs in after confirming the address.
 /// </summary>
 public class RegisterResponse
 {
     /// <summary>
-    /// Gets or sets the JWT access token, or <see langword="null"/> when the address already
-    /// belongs to an unconfirmed account.
+    /// Gets or sets the JWT access token; always <see langword="null"/> for registration.
     /// </summary>
     public string? AccessToken { get; set; }
 
     /// <summary>
-    /// Gets or sets the created user identifier, or <see langword="null"/> when no account was
-    /// created by this call.
+    /// Gets or sets the created user identifier; always <see langword="null"/> for registration.
     /// </summary>
     public Guid? UserId { get; set; }
 
     public bool Success { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the user needs to set up a tenant.
+    /// Gets or sets a value indicating whether the user needs to set up a tenant; always false.
     /// </summary>
     public bool RequiresTenantSetup { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether the client should expect a confirmation email.
-    /// True both for a freshly created account and for a repeated registration of an unconfirmed one.
     /// </summary>
     public bool EmailConfirmationRequired { get; set; }
 }
@@ -62,7 +59,6 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, RegisterR
 
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
-    private readonly IUserSessionIssuer _sessionIssuer;
     private readonly IUserTokenRepository _tokenRepository;
     private readonly IUserTokenHasher _tokenHasher;
     private readonly IEmailOutbox _emailOutbox;
@@ -73,7 +69,6 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, RegisterR
     public RegisterCommandHandler(
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,
-        IUserSessionIssuer sessionIssuer,
         IUserTokenRepository tokenRepository,
         IUserTokenHasher tokenHasher,
         IEmailOutbox emailOutbox,
@@ -83,7 +78,6 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, RegisterR
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
-        _sessionIssuer = sessionIssuer;
         _tokenRepository = tokenRepository;
         _tokenHasher = tokenHasher;
         _emailOutbox = emailOutbox;
@@ -97,27 +91,22 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, RegisterR
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
 
+        // Hash before the account lookup and discard the result for existing addresses, so
+        // registration timing does not reveal whether an account exists.
+        string passwordHash = _passwordHasher.Hash(request.Password);
+
         User? existing = await _userRepository.FindByEmailAsync(request.Email, LocalProvider, cancellationToken);
 
         if (existing != null)
         {
-            if (existing.EmailConfirmed)
+            if (!existing.EmailConfirmed)
             {
-                throw new AppException(IdentityErrorCodes.EmailAlreadyExists);
+                // The address is typed, not proven, so a repeated registration must not take the
+                // account over by replacing the password. Only a new confirmation link is issued.
+                await SendConfirmationAsync(existing, now, cancellationToken);
             }
 
-            // The address is typed, not proven, so a repeated registration must not take the
-            // account over by replacing the password. Only a new confirmation link is issued.
-            await SendConfirmationAsync(existing, now, cancellationToken);
-
-            return new RegisterResponse
-            {
-                UserId = null,
-                AccessToken = null,
-                Success = true,
-                RequiresTenantSetup = false,
-                EmailConfirmationRequired = true,
-            };
+            return CreateResponse();
         }
 
         User user = new User
@@ -128,25 +117,28 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, RegisterR
             Email = request.Email,
             NormalizedEmail = EmailNormalizer.Normalize(request.Email),
             DisplayName = request.DisplayName ?? request.Email,
-            PasswordHash = _passwordHasher.Hash(request.Password),
+            PasswordHash = passwordHash,
             CreatedAt = now,
             IsActive = true,
             EmailConfirmed = false,
         };
 
         _userRepository.Add(user);
-
-        // The issuer saves the user, so the token below already has a persisted parent row.
-        LoginResponse session = await _sessionIssuer.IssueAsync(user, cancellationToken);
+        await _userRepository.SaveChangesAsync(cancellationToken);
 
         await SendConfirmationAsync(user, now, cancellationToken);
 
+        return CreateResponse();
+    }
+
+    private static RegisterResponse CreateResponse()
+    {
         return new RegisterResponse
         {
-            UserId = session.UserId,
+            UserId = null,
+            AccessToken = null,
             Success = true,
-            AccessToken = session.AccessToken,
-            RequiresTenantSetup = session.RequiresTenantSetup,
+            RequiresTenantSetup = false,
             EmailConfirmationRequired = true,
         };
     }

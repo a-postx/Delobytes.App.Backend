@@ -4,6 +4,7 @@ using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Commands;
 using Delobytes.App.Backend.Identity.Application.Commands.TaxProfiles;
+using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Queries;
 using Delobytes.App.Backend.Identity.Application.Queries.TaxProfiles;
 using MediatR;
@@ -139,12 +140,14 @@ public class TenantController : TenantApiControllerBase
         CancellationToken cancellationToken)
     {
         Guid userId = CurrentUserId;
+        Guid? sessionId = CurrentSessionId;
 
         SwitchTenantResponse response = await _mediator.Send(
             new SwitchTenantCommand
             {
                 UserId = userId,
                 TargetTenantId = request.TargetTenantId,
+                SessionId = sessionId,
             },
             cancellationToken);
 
@@ -152,7 +155,7 @@ public class TenantController : TenantApiControllerBase
     }
 
     /// <summary>
-    /// Create a new tenant for the authenticated user.
+    /// Create a new tenant for the authenticated user without switching the current session to it.
     /// </summary>
     /// <param name="request">Create tenant request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -221,12 +224,14 @@ public class TenantController : TenantApiControllerBase
         CancellationToken cancellationToken)
     {
         Guid userId = CurrentUserId;
+        Guid? sessionId = CurrentSessionId;
 
         AcceptInvitationResponse response = await _mediator.Send(
             new AcceptInvitationCommand
             {
                 Token = request.Token,
                 UserId = userId,
+                SessionId = sessionId,
             },
             cancellationToken);
 

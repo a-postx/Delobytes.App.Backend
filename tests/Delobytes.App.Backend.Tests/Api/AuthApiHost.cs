@@ -43,6 +43,7 @@ public class AuthApiHost : IAsyncLifetime
 
         // OAuth flow settings: test server is plain HTTP, so the binding cookie is not Secure.
         ["OAuth:SecureCookies"] = "false",
+        ["Sessions:SecureCookies"] = "false",
         ["OAuth:Yandex:RedirectUri"] = "https://api.example.test/api/auth/yandex/callback",
         ["OAuth:Yandex:FrontendCallbackUrl"] = "https://app.example.test/auth/yandex/callback",
         ["OAuth:Google:RedirectUri"] = "https://api.example.test/api/auth/google/callback",
@@ -63,6 +64,9 @@ public class AuthApiHost : IAsyncLifetime
         ["RateLimiting:OAuthCallbackPerMinute"] = "1000",
         ["RateLimiting:OAuthAuthorizePerMinute"] = "1000",
         ["RateLimiting:OAuthExchangePerMinute"] = "1000",
+        ["RateLimiting:RefreshPerMinute"] = "1000",
+        ["RateLimiting:LogoutPerMinute"] = "1000",
+        ["RateLimiting:ChangePasswordPerMinute"] = "1000",
     };
 
     public async ValueTask InitializeAsync()

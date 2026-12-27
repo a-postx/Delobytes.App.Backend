@@ -34,4 +34,8 @@ public static class IdentityErrorCodes
     public static readonly ErrorCode OAuthStateInvalid = new ErrorCode("identity.oauth.state_invalid", 422, "Сессия входа истекла или недействительна. Попробуйте войти ещё раз.");
     public static readonly ErrorCode OAuthLoginFailed = new ErrorCode("identity.oauth.login_failed", 502, "Не удалось войти через внешний сервис. Попробуйте ещё раз.");
     public static readonly ErrorCode OAuthTicketInvalid = new ErrorCode("identity.oauth.ticket_invalid", 422, "Сессия входа истекла. Войдите ещё раз.");
+    public static readonly ErrorCode SessionInvalid = new ErrorCode("identity.session.invalid", 401, "Сессия истекла. Войдите заново.");
+    public static readonly ErrorCode SessionRefreshConflict = new ErrorCode("identity.session.refresh_conflict", 409, "Обновление сессии уже выполняется. Повторите запрос.");
+    public static readonly ErrorCode SessionRateLimited = new ErrorCode("identity.session.rate_limited", 429, "Слишком много новых сессий. Попробуйте позже.");
+    public static readonly ErrorCode SessionNotFound = new ErrorCode("identity.session.not_found", 404, "Сессия не найдена.");
 }

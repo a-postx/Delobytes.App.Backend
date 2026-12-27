@@ -2,6 +2,7 @@ using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Identity.Api.Controllers;
 using Delobytes.App.Backend.Identity.Application.Commands;
 using Delobytes.App.Backend.Identity.Application.Options;
+using Delobytes.App.Backend.Identity.Application.Interfaces;
 using FluentAssertions;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -22,18 +23,21 @@ public class AuthEmailFlowTests
     private readonly Mock<ITenantContext> _tenantContext = new();
 
     private AuthController BuildController()
-        => new AuthController(_mediator.Object, _logger.Object, _userContext.Object, _tenantContext.Object, Microsoft.Extensions.Options.Options.Create(new OAuthOptions()));
+        => new AuthController(
+            _mediator.Object,
+            _logger.Object,
+            _userContext.Object,
+            _tenantContext.Object,
+            Microsoft.Extensions.Options.Options.Create(new OAuthOptions()),
+            Microsoft.Extensions.Options.Options.Create(new SessionOptions()));
 
     [Fact]
-    public async Task Register_NewAccountWithToken_Returns201WithBody()
+    public async Task Register_NewAccount_Returns202WithoutToken()
     {
         // Arrange
         RegisterResponse expected = new RegisterResponse
         {
-            UserId = Guid.NewGuid(),
-            AccessToken = "jwt",
             Success = true,
-            RequiresTenantSetup = true,
             EmailConfirmationRequired = true,
         };
 
@@ -47,9 +51,9 @@ public class AuthEmailFlowTests
             CancellationToken.None);
 
         // Assert
-        ObjectResult objectResult = result.Result.Should().BeOfType<ObjectResult>().Subject;
-        objectResult.StatusCode.Should().Be(201);
-        objectResult.Value.Should().BeSameAs(expected);
+        AcceptedResult accepted = result.Result.Should().BeOfType<AcceptedResult>().Subject;
+        accepted.StatusCode.Should().Be(202);
+        accepted.Value.Should().BeSameAs(expected);
     }
 
     [Fact]

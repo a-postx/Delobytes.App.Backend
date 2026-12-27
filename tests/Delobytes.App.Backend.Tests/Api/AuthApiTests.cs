@@ -23,6 +23,7 @@ namespace Delobytes.App.Backend.Tests.Api;
 public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 {
     private const string Password = "Secret123!Ab";
+    private const string RefreshCookieName = "delobytes_refresh";
     private const string BindingCookieName = "delobytes_oauth_binding";
 
     private readonly AuthApiHost _host;
@@ -33,65 +34,65 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
     }
 
     [Fact]
-    public async Task Post_Register_ReturnsSetupSessionForNewLocalAccount()
+    public async Task Post_Register_NewAccount_Returns202WithoutSession()
     {
         using HttpResponseMessage response = await PostJsonAsync(
             "/api/auth/register",
             new { email = UniqueEmail("register"), password = Password, displayName = "Ivan" });
 
-        // 201 rather than 200: a new account is created and a session is issued in one call.
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        response.Headers.TryGetValues("Set-Cookie", out _).Should().BeFalse();
+        response.Headers.CacheControl.Should().NotBeNull();
+        response.Headers.CacheControl!.NoStore.Should().BeTrue();
 
         JsonElement body = await ReadJsonAsync(response);
-        body.GetProperty("accessToken").GetString().Should().NotBeNullOrWhiteSpace();
-        body.GetProperty("userId").GetGuid().Should().NotBeEmpty();
-        body.GetProperty("requiresTenantSetup").GetBoolean().Should().BeTrue();
+        body.GetProperty("accessToken").ValueKind.Should().Be(JsonValueKind.Null);
+        body.GetProperty("userId").ValueKind.Should().Be(JsonValueKind.Null);
+        body.GetProperty("requiresTenantSetup").GetBoolean().Should().BeFalse();
         body.GetProperty("success").GetBoolean().Should().BeTrue();
         body.GetProperty("emailConfirmationRequired").GetBoolean().Should().BeTrue();
     }
 
     [Fact]
-    public async Task Post_Register_SecondTimeBeforeConfirmation_Returns202WithoutToken()
+    public async Task Post_Register_SecondTimeBeforeConfirmation_ReturnsSameResponse()
     {
         string email = UniqueEmail("duplicate");
 
         using HttpResponseMessage first = await PostJsonAsync(
             "/api/auth/register",
             new { email, password = Password });
-        first.StatusCode.Should().Be(HttpStatusCode.Created);
+        first.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
         using HttpResponseMessage second = await PostJsonAsync(
             "/api/auth/register",
             new { email, password = Password });
-
         second.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
-        JsonElement body = await ReadJsonAsync(second);
-        body.GetProperty("accessToken").ValueKind.Should().Be(JsonValueKind.Null);
-        body.GetProperty("userId").ValueKind.Should().Be(JsonValueKind.Null);
-        body.GetProperty("emailConfirmationRequired").GetBoolean().Should().BeTrue();
+        string firstBody = await first.Content.ReadAsStringAsync();
+        string secondBody = await second.Content.ReadAsStringAsync();
+        secondBody.Should().Be(firstBody);
     }
 
     [Fact]
-    public async Task Post_Register_SecondTimeAfterConfirmation_Returns409WithIdentityCode()
+    public async Task Post_Register_AfterConfirmation_ReturnsSameResponse()
     {
         string email = UniqueEmail("confirmed-duplicate");
 
         using HttpResponseMessage first = await PostJsonAsync(
             "/api/auth/register",
             new { email, password = Password });
-        first.StatusCode.Should().Be(HttpStatusCode.Created);
+        first.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
         await MarkEmailConfirmedAsync(email);
 
         using HttpResponseMessage second = await PostJsonAsync(
             "/api/auth/register",
             new { email, password = Password });
+        second.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
-        second.StatusCode.Should().Be(HttpStatusCode.Conflict);
-
-        JsonElement body = await ReadJsonAsync(second);
-        body.GetProperty("code").GetString().Should().Be("identity.user.email_conflict");
+        string firstBody = await first.Content.ReadAsStringAsync();
+        string secondBody = await second.Content.ReadAsStringAsync();
+        secondBody.Should().Be(firstBody);
     }
 
     [Fact]
@@ -131,10 +132,119 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
             new { email, password = Password });
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Headers.CacheControl.Should().NotBeNull();
+        response.Headers.CacheControl!.NoStore.Should().BeTrue();
 
         JsonElement body = await ReadJsonAsync(response);
         body.GetProperty("accessToken").GetString().Should().NotBeNullOrWhiteSpace();
         body.GetProperty("requiresTenantSetup").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Post_TenantCreate_KeepsCurrentTenantUntilExplicitSwitch()
+    {
+        string email = UniqueEmail("tenant-create-stay");
+        string setupToken = await RegisterAsync(email);
+        string firstTenantToken = await CreateTenantAsync(setupToken, "Current tenant");
+        JsonElement initialMe = await GetMeAsync(firstTenantToken);
+        Guid currentTenantId = initialMe.GetProperty("tenantId").GetGuid();
+
+        using HttpResponseMessage create = await PostJsonAsync(
+            "/api/tenant/create",
+            new { tenantName = "Additional tenant" },
+            firstTenantToken);
+        create.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        JsonElement createdBody = await ReadJsonAsync(create);
+        Guid newTenantId = createdBody.GetProperty("tenantId").GetGuid();
+        newTenantId.Should().NotBe(currentTenantId);
+
+        // The current access token still points at the current tenant.
+        JsonElement meAfterCreate = await GetMeAsync(firstTenantToken);
+        meAfterCreate.GetProperty("tenantId").GetGuid().Should().Be(currentTenantId);
+        meAfterCreate.GetProperty("tenantName").GetString().Should().Be("Current tenant");
+
+        // The new tenant is selected only by an explicit switch.
+        using HttpResponseMessage switchResponse = await PostJsonAsync(
+            "/api/tenant/switch",
+            new { targetTenantId = newTenantId },
+            firstTenantToken);
+        switchResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        JsonElement switchBody = await ReadJsonAsync(switchResponse);
+        string switchedToken = switchBody.GetProperty("accessToken").GetString()!;
+        JsonElement meAfterSwitch = await GetMeAsync(switchedToken);
+        meAfterSwitch.GetProperty("tenantId").GetGuid().Should().Be(newTenantId);
+        meAfterSwitch.GetProperty("tenantName").GetString().Should().Be("Additional tenant");
+    }
+
+    [Fact]
+    public async Task Post_TenantSwitch_RejectsAccessTokenMintedForPreviousTenant()
+    {
+        // Arrange: two tenants in one session, then switch to the second.
+        string email = UniqueEmail("switch-old-token");
+        string setupToken = await RegisterAsync(email);
+        string firstTenantToken = await CreateTenantAsync(setupToken, "First tenant");
+
+        using HttpResponseMessage create = await PostJsonAsync(
+            "/api/tenant/create",
+            new { tenantName = "Second tenant" },
+            firstTenantToken);
+        create.StatusCode.Should().Be(HttpStatusCode.OK);
+        Guid secondTenantId = (await ReadJsonAsync(create)).GetProperty("tenantId").GetGuid();
+
+        using HttpResponseMessage switchResponse = await PostJsonAsync(
+            "/api/tenant/switch",
+            new { targetTenantId = secondTenantId },
+            firstTenantToken);
+        switchResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        string switchedToken = (await ReadJsonAsync(switchResponse)).GetProperty("accessToken").GetString()!;
+
+        // Act: the new token works, the previous tenant token of the same session does not.
+        JsonElement me = await GetMeAsync(switchedToken);
+        me.GetProperty("tenantId").GetGuid().Should().Be(secondTenantId);
+
+        using HttpRequestMessage oldRequest = new HttpRequestMessage(HttpMethod.Get, "/api/me");
+        oldRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", firstTenantToken);
+        using HttpResponseMessage oldResponse = await _host.Client.SendAsync(oldRequest);
+
+        // Assert
+        oldResponse.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Post_Refresh_SetupSessionOnAnotherDevice_PicksUpDefaultTenant()
+    {
+        // Arrange: two sessions of a user without a tenant; a tenant is created from the first one.
+        string email = UniqueEmail("refresh-promote");
+        await RegisterAsync(email);
+
+        using HttpResponseMessage loginA = await PostJsonAsync(
+            "/api/auth/login",
+            new { email, password = Password });
+        loginA.StatusCode.Should().Be(HttpStatusCode.OK);
+        string deviceAToken = (await ReadJsonAsync(loginA)).GetProperty("accessToken").GetString()!;
+
+        using HttpResponseMessage loginB = await PostJsonAsync(
+            "/api/auth/login",
+            new { email, password = Password });
+        loginB.StatusCode.Should().Be(HttpStatusCode.OK);
+        string deviceBCookie = GetRefreshCookie(loginB);
+
+        await CreateTenantAsync(deviceAToken, "Shared tenant");
+
+        // Act: the second device refreshes its setup session.
+        using HttpResponseMessage refresh = await PostWithoutBodyAsync("/api/auth/refresh", deviceBCookie);
+
+        // Assert
+        refresh.StatusCode.Should().Be(HttpStatusCode.OK);
+        JsonElement body = await ReadJsonAsync(refresh);
+        body.GetProperty("requiresTenantSetup").GetBoolean().Should().BeFalse();
+        body.GetProperty("tenantId").ValueKind.Should().NotBe(JsonValueKind.Null);
+
+        string deviceBToken = body.GetProperty("accessToken").GetString()!;
+        JsonElement me = await GetMeAsync(deviceBToken);
+        me.GetProperty("tenantName").GetString().Should().Be("Shared tenant");
     }
 
     [Fact]
@@ -559,13 +669,17 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 
     private async Task<string> RegisterAsync(string email)
     {
-        using HttpResponseMessage response = await PostJsonAsync(
+        using HttpResponseMessage register = await PostJsonAsync(
             "/api/auth/register",
             new { email, password = Password });
+        register.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        using HttpResponseMessage login = await PostJsonAsync(
+            "/api/auth/login",
+            new { email, password = Password });
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        JsonElement body = await ReadJsonAsync(response);
+        JsonElement body = await ReadJsonAsync(login);
         return body.GetProperty("accessToken").GetString()!;
     }
 
@@ -665,6 +779,27 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
         return await ReadJsonAsync(response);
+    }
+
+    private static string GetRefreshCookie(HttpResponseMessage response)
+    {
+        string setCookie = response.Headers
+            .GetValues("Set-Cookie")
+            .Single(header => header.StartsWith(RefreshCookieName + "=", StringComparison.Ordinal));
+
+        return setCookie.Split(';', 2)[0];
+    }
+
+    private Task<HttpResponseMessage> PostWithoutBodyAsync(string path, string? cookie = null)
+    {
+        HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, path);
+
+        if (cookie is not null)
+        {
+            request.Headers.Add("Cookie", cookie);
+        }
+
+        return _host.Client.SendAsync(request);
     }
 
     private Task<HttpResponseMessage> PostJsonAsync(

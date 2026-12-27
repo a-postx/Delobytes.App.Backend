@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -27,12 +28,18 @@ public class JwtTokenService : IJwtTokenService
     /// <inheritdoc/>
     public string GenerateToken(Guid userId, Guid? tenantId, Role? role)
     {
+        return GenerateToken(userId, tenantId, role, null);
+    }
+
+    /// <inheritdoc/>
+    public string GenerateToken(Guid userId, Guid? tenantId, Role? role, Guid? sessionId)
+    {
         IConfigurationSection secrets = _configuration.GetSection("AppSecrets");
         string secretKey = secrets["JwtSecretKey"] ?? throw new InvalidOperationException("JwtSettings:SecretKey is not configured.");
         IConfigurationSection jwtSettings = _configuration.GetSection("JwtSettings");
         string issuer = jwtSettings["Issuer"] ?? "Delobytes.App.Backend";
         string audience = jwtSettings["Audience"] ?? "Delobytes.App.Frontend";
-        int expirationMinutes = int.Parse(jwtSettings["ExpirationMinutes"] ?? "1440"); // Default: 24 hours
+        int expirationMinutes = int.Parse(jwtSettings["ExpirationMinutes"] ?? "15", CultureInfo.InvariantCulture);
 
         SymmetricSecurityKey securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
         SigningCredentials credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
@@ -53,6 +60,11 @@ public class JwtTokenService : IJwtTokenService
         if (role.HasValue)
         {
             claims.Add(new Claim(JwtClaimNames.Role, role.Value.ToString()));
+        }
+
+        if (sessionId.HasValue)
+        {
+            claims.Add(new Claim(JwtClaimNames.SessionId, sessionId.Value.ToString()));
         }
 
         JwtSecurityToken token = new JwtSecurityToken(
