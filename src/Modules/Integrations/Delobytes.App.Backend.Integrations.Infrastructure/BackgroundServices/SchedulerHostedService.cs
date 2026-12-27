@@ -160,6 +160,17 @@ public class SchedulerHostedService : BackgroundService
             // until WorkerHostedService's own check lets it through, masking why the schedule
             // "did not fire" from an operator's point of view.
             TenantEntitlements entitlements = await entitlementsProvider.GetAsync(cancellationToken);
+
+            if (!entitlements.HasServiceAccess)
+            {
+                _logger.LogDebug(
+                    "SchedulerHostedService: schedule {ScheduleId} skipped, tenant {TenantId} subscription status {Status} has no service access.",
+                    schedule.Id,
+                    schedule.TenantId,
+                    entitlements.Status);
+                return;
+            }
+
             int parallelism = entitlements.MaxBackgroundJobsParallelism;
             int runningCount = await jobRunRepository.CountRunningJobsAsync(schedule.TenantId, cancellationToken);
 

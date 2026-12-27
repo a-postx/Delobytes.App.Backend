@@ -20,6 +20,9 @@ public sealed class PlanConfiguration : IEntityTypeConfiguration<Plan>
         builder.Property(p => p.Name).IsRequired().HasMaxLength(200);
         builder.Property(p => p.Description).HasMaxLength(1000);
         builder.Property(p => p.IsPublic).IsRequired();
+        builder.Property(p => p.Price).HasPrecision(18, 2).IsRequired().HasDefaultValue(0m);
+        builder.Property(p => p.Currency).IsRequired().HasMaxLength(3).HasDefaultValue("RUB");
+        builder.Property(p => p.BillingPeriodMonths).IsRequired().HasDefaultValue(1);
         builder.Property(p => p.MaxBackgroundJobsParallelism).IsRequired();
         builder.Property(p => p.CreatedAt).IsRequired();
         builder.Property(p => p.UpdatedAt).IsRequired();

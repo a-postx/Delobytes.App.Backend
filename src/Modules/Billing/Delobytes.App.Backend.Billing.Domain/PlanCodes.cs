@@ -5,6 +5,6 @@ namespace Delobytes.App.Backend.Billing.Domain;
 /// </summary>
 public static class PlanCodes
 {
-    public const string Default = "trial";
+    public const string Free = "free";
     public const string Legacy = "legacy";
 }

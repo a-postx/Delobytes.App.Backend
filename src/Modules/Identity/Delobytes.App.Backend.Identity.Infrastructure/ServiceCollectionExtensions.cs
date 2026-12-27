@@ -87,6 +87,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITenantUsageProvider, Services.TenantUsersUsageProvider>();
         services.AddScoped<ITenantTimeService, Services.TenantTimeService>();
         services.AddScoped<ITenantAlertRecipientProvider, Services.TenantAlertRecipientProvider>();
+        services.AddScoped<ITenantBillingProfileProvider, Services.TenantBillingProfileProvider>();
 
         services.AddModuleDbContext<IdentityDbContext>((_, options) =>
             options.UseNpgsql(connectionString, npgsqlOptions =>

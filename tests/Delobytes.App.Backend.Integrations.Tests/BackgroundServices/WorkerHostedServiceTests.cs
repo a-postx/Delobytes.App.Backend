@@ -421,7 +421,11 @@ public partial class WorkerHostedServiceTests
 
     private static TenantEntitlements BuildEntitlements(int parallelism)
     {
-        return new TenantEntitlements { MaxBackgroundJobsParallelism = parallelism };
+        return new TenantEntitlements
+        {
+            Status = TenantSubscriptionStatus.Active,
+            MaxBackgroundJobsParallelism = parallelism,
+        };
     }
 
     private void SetupPending(params JobRun[] jobs)

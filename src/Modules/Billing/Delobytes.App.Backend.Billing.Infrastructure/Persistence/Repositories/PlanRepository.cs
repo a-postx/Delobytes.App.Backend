@@ -24,9 +24,31 @@ public sealed class PlanRepository : IPlanRepository
     }
 
     /// <inheritdoc/>
+    public Task<Plan?> FindByIdAsync(Guid planId, CancellationToken cancellationToken)
+    {
+        return _context.Plans.FirstOrDefaultAsync(plan => plan.Id == planId, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<Plan>> GetPublicPaidPlansAsync(CancellationToken cancellationToken)
+    {
+        return await _context.Plans
+            .Where(plan => plan.IsPublic && plan.Price > 0)
+            .OrderBy(plan => plan.Price)
+            .ThenBy(plan => plan.Name)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public void Add(Plan plan)
     {
         _context.Plans.Add(plan);
+    }
+
+    /// <inheritdoc/>
+    public void Remove(Plan plan)
+    {
+        _context.Plans.Remove(plan);
     }
 
     /// <inheritdoc/>

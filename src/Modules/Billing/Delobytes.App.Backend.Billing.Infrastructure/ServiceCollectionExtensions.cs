@@ -23,11 +23,13 @@ public static class ServiceCollectionExtensions
     /// <param name="services">Service collection.</param>
     /// <param name="connectionString">PostgreSQL connection string.</param>
     /// <param name="configuration">Application configuration.</param>
+    /// <param name="backOfficeApiKey">Secret key for back-office billing endpoints.</param>
     /// <returns>The same <see cref="IServiceCollection"/> for chaining.</returns>
     public static IServiceCollection AddBillingInfrastructure(
         this IServiceCollection services,
         string? connectionString,
-        IConfiguration? configuration = null)
+        IConfiguration? configuration = null,
+        string? backOfficeApiKey = null)
     {
         if (connectionString == null)
         {
@@ -36,7 +38,14 @@ public static class ServiceCollectionExtensions
 
         IConfigurationSection billingSection =
             configuration?.GetSection("Billing") ?? new ConfigurationBuilder().Build().GetSection("Billing");
-        services.AddOptions<BillingOptions>().Configure(options => billingSection.Bind(options));
+        services.AddOptions<BillingOptions>().Configure(options =>
+        {
+            billingSection.Bind(options);
+            if (!string.IsNullOrWhiteSpace(backOfficeApiKey))
+            {
+                options.BackOfficeApiKey = backOfficeApiKey;
+            }
+        });
 
         services.AddModuleDbContext<BillingDbContext>((_, options) =>
             options.UseNpgsql(connectionString, npgsqlOptions =>
@@ -44,6 +53,10 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<IPlanRepository, PlanRepository>();
         services.AddScoped<ITenantPlanStore, TenantPlanStore>();
+        services.AddScoped<IInvoiceRepository, InvoiceRepository>();
+        services.AddScoped<IBillingAuditRepository, BillingAuditRepository>();
+        services.AddScoped<IBillingSequenceStore, BillingSequenceStore>();
+        services.AddScoped<IBillingDocumentRenderer, BillingDocumentRenderer>();
         services.AddScoped<ITenantEntitlementsProvider, TenantEntitlementsProvider>();
         services.AddScoped<ITenantPlanProvisioner, TenantPlanProvisioner>();
         services.AddScoped<PlanCatalogSeeder>();

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Options;
 namespace Delobytes.App.Backend.Billing.Infrastructure.Services;
 
 /// <summary>
-/// Assigns the seeded default plan to a newly created tenant.
+/// Assigns the free plan to a newly created tenant. The free plan has no time limit.
 /// </summary>
 public sealed class TenantPlanProvisioner : ITenantPlanProvisioner
 {
@@ -45,17 +45,20 @@ public sealed class TenantPlanProvisioner : ITenantPlanProvisioner
             return;
         }
 
-        Plan plan = await _planRepository.FindByCodeAsync(_options.DefaultPlanCode, cancellationToken)
-            ?? throw new InvalidOperationException(
-                $"Default billing plan '{_options.DefaultPlanCode}' is not seeded.");
+        string planCode = _options.FreePlan.Code;
+        Plan plan = await _planRepository.FindByCodeAsync(planCode, cancellationToken)
+            ?? throw new InvalidOperationException($"Free billing plan '{planCode}' is not seeded.");
 
+        DateTimeOffset now = _timeProvider.GetUtcNow();
         TenantPlanAssignment assignment = new TenantPlanAssignment
         {
             Id = EntityId.New(),
             TenantId = tenantId,
             PlanId = plan.Id,
             Source = PlanAssignmentSources.Default,
-            AssignedAt = _timeProvider.GetUtcNow(),
+            AssignedAt = now,
+            UpdatedAt = now,
+            Status = TenantSubscriptionStatus.Active.ToString(),
         };
 
         _planStore.AddAssignment(assignment);

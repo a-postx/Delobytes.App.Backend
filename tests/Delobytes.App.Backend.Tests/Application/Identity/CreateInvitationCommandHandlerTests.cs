@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Billing.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Identity.Application.Commands;
@@ -34,7 +35,7 @@ public class CreateInvitationCommandHandlerTests
             .ReturnsAsync(_transaction.Object);
         _entitlementsProvider
             .Setup(provider => provider.GetForTenantAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TenantEntitlements());
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Active });
     }
 
     private static CreateInvitationCommand BuildCommand(Guid tenantId, Guid invitedByUserId, string email = "invitee@example.com", Role role = Role.Manager)
@@ -430,7 +431,7 @@ public class CreateInvitationCommandHandlerTests
             .ReturnsAsync((Invitation?)null);
         _entitlementsProvider
             .Setup(provider => provider.GetForTenantAsync(tenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TenantEntitlements { MaxUsers = 2 });
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Active, MaxUsers = 2 });
         _membershipRepo
             .Setup(r => r.CountActiveByTenantAsync(tenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
@@ -473,7 +474,7 @@ public class CreateInvitationCommandHandlerTests
             .ReturnsAsync((Invitation?)null);
         _entitlementsProvider
             .Setup(provider => provider.GetForTenantAsync(tenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TenantEntitlements { MaxUsers = 2 });
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Active, MaxUsers = 2 });
         _membershipRepo
             .Setup(r => r.CountActiveByTenantAsync(tenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
@@ -494,5 +495,35 @@ public class CreateInvitationCommandHandlerTests
             Times.Once);
         _invitationRepo.Verify(r => r.Add(It.IsAny<Invitation>()), Times.Once);
         _transaction.Verify(t => t.CommitAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_InactiveSubscription_ThrowsSubscriptionInactive()
+    {
+        Guid tenantId = Guid.NewGuid();
+        Guid inviterId = Guid.NewGuid();
+        string email = "inactive@example.com";
+        CreateInvitationCommand command = BuildCommand(tenantId, inviterId, email);
+
+        _membershipRepo
+            .Setup(r => r.FindActiveByUserAndTenantAsync(inviterId, tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildMembership(inviterId, tenantId, Role.Administrator));
+        _userRepo
+            .Setup(r => r.FindByEmailAsync(email, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((User?)null);
+        _invitationRepo
+            .Setup(r => r.FindPendingByTenantAndEmailAsync(tenantId, email, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Invitation?)null);
+        _entitlementsProvider
+            .Setup(provider => provider.GetForTenantAsync(tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Expired });
+
+        Func<Task> act = async () => await BuildHandler().Handle(command, CancellationToken.None);
+
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(BillingErrorCodes.SubscriptionInactive);
+        _transactionFactory.Verify(
+            factory => factory.BeginAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 }

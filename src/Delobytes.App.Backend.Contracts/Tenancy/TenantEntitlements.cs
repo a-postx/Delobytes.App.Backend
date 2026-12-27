@@ -1,7 +1,7 @@
 namespace Delobytes.App.Backend.Contracts.Tenancy;
 
 /// <summary>
-/// Effective plan limits of a tenant. A <c>null</c> volume limit means unlimited.
+/// Effective plan limits and subscription state of a tenant. A <c>null</c> volume limit means unlimited.
 /// </summary>
 public sealed class TenantEntitlements
 {
@@ -13,9 +13,21 @@ public sealed class TenantEntitlements
 
     public bool PlanIsPublic { get; init; }
 
+    public decimal PlanPrice { get; init; }
+
+    public string PlanCurrency { get; init; } = "RUB";
+
+    public int PlanBillingPeriodMonths { get; init; } = 1;
+
     public string AssignmentSource { get; init; } = default!;
 
     public DateTimeOffset AssignedAt { get; init; }
+
+    public TenantSubscriptionStatus Status { get; init; }
+
+    public DateTimeOffset? PeriodStart { get; init; }
+
+    public DateTimeOffset? PeriodEnd { get; init; }
 
     public int? MaxConnections { get; init; }
 
@@ -26,4 +38,9 @@ public sealed class TenantEntitlements
     public int? MaxOrdersPerPeriod { get; init; }
 
     public int MaxBackgroundJobsParallelism { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the tenant may run imports and invite users.
+    /// </summary>
+    public bool HasServiceAccess => Status == TenantSubscriptionStatus.Active;
 }

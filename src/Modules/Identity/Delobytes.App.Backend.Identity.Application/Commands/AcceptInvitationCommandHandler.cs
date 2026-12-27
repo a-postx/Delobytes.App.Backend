@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Billing.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Identity;
 using Delobytes.App.Backend.Contracts.Tenancy;
@@ -123,6 +124,11 @@ public class AcceptInvitationCommandHandler : IRequestHandler<AcceptInvitationCo
 
         TenantEntitlements entitlements =
             await _entitlementsProvider.GetForTenantAsync(invitation.TenantId, cancellationToken);
+
+        if (!entitlements.HasServiceAccess)
+        {
+            throw new AppException(BillingErrorCodes.SubscriptionInactive);
+        }
 
         TenantMembership membership = new TenantMembership
         {

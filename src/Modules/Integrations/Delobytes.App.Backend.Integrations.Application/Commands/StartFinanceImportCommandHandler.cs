@@ -1,4 +1,7 @@
+using Delobytes.App.Backend.Billing.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Authorization;
+using Delobytes.App.Backend.Contracts.Errors;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Integrations.Application.Finance;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
@@ -36,21 +39,31 @@ public class StartFinanceImportCommandHandler : IRequestHandler<StartFinanceImpo
 {
     private readonly JobRunStarter _jobRunStarter;
     private readonly FinanceImportCheckpointStore _checkpoints;
+    private readonly ITenantEntitlementsProvider _entitlementsProvider;
     private readonly ILogger<StartFinanceImportCommandHandler> _logger;
 
     public StartFinanceImportCommandHandler(
         JobRunStarter jobRunStarter,
         FinanceImportCheckpointStore checkpoints,
+        ITenantEntitlementsProvider entitlementsProvider,
         ILogger<StartFinanceImportCommandHandler> logger)
     {
         _jobRunStarter = jobRunStarter;
         _checkpoints = checkpoints;
+        _entitlementsProvider = entitlementsProvider;
         _logger = logger;
     }
 
     /// <inheritdoc/>
     public async Task<Guid> Handle(StartFinanceImportCommand request, CancellationToken cancellationToken)
     {
+        TenantEntitlements entitlements = await _entitlementsProvider.GetAsync(cancellationToken);
+
+        if (!entitlements.HasServiceAccess)
+        {
+            throw new AppException(BillingErrorCodes.SubscriptionInactive);
+        }
+
         if (request.JobType is not (JobType.WbFinanceReportImport or JobType.OzonFinanceAccrualsImport))
         {
             throw new ArgumentOutOfRangeException(

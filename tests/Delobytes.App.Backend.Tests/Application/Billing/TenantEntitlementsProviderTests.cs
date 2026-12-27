@@ -14,25 +14,11 @@ using Moq;
 namespace Delobytes.App.Backend.Tests.Application.Billing;
 
 /// <summary>
-/// Tests for TenantEntitlementsProvider: plan lookup, tenant-scoped assignment and override merge.
+/// Tests for TenantEntitlementsProvider: free-plan fallback, assignment status and override merge.
 /// </summary>
 public sealed class TenantEntitlementsProviderTests
 {
     private static readonly DateTimeOffset Now = new DateTimeOffset(2026, 12, 27, 10, 0, 0, TimeSpan.Zero);
-
-    private static BillingOptions CreateOptions()
-    {
-        return new BillingOptions
-        {
-            DefaultPlanCode = PlanCodes.Default,
-            DefaultPlanName = "Пробный",
-            DefaultPlanMaxConnections = 12,
-            DefaultPlanMaxUsers = 34,
-            DefaultPlanMaxSkus = 5600,
-            DefaultPlanMaxOrdersPerPeriod = 78000,
-            DefaultPlanMaxBackgroundJobsParallelism = 2,
-        };
-    }
 
     private static BillingDbContext CreateContext(Guid? ambientTenantId, out string databaseName)
     {
@@ -68,50 +54,55 @@ public sealed class TenantEntitlementsProviderTests
             TenantContext(ambientTenantId),
             new TenantPlanStore(context),
             new PlanRepository(context),
-            Microsoft.Extensions.Options.Options.Create(options));
+            Microsoft.Extensions.Options.Options.Create(options),
+            new FixedTimeProvider(Now));
     }
 
-    [Fact]
-    public async Task GetAsync_WhenNoAssignmentExists_ReturnsSeededDefaultPlan()
+    private static async Task SeedAsync(BillingDbContext context, BillingOptions options)
     {
-        Guid tenantId = Guid.NewGuid();
-        BillingOptions options = CreateOptions();
-        using BillingDbContext context = CreateContext(tenantId, out _);
         PlanCatalogSeeder seeder = new PlanCatalogSeeder(
             context,
             Microsoft.Extensions.Options.Options.Create(options),
             new FixedTimeProvider(Now));
         await seeder.SeedPlansAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task GetAsync_WhenNoAssignmentExists_ReturnsSeededFreePlan()
+    {
+        Guid tenantId = Guid.NewGuid();
+        BillingOptions options = new BillingOptions();
+        using BillingDbContext context = CreateContext(tenantId, out _);
+        await SeedAsync(context, options);
 
         TenantEntitlementsProvider provider = BuildProvider(context, tenantId, options);
 
         TenantEntitlements entitlements = await provider.GetAsync(CancellationToken.None);
 
         entitlements.TenantId.Should().Be(tenantId);
-        entitlements.PlanCode.Should().Be(options.DefaultPlanCode);
-        entitlements.PlanName.Should().Be(options.DefaultPlanName);
+        entitlements.PlanCode.Should().Be(options.FreePlan.Code);
+        entitlements.PlanName.Should().Be(options.FreePlan.Name);
         entitlements.PlanIsPublic.Should().BeTrue();
+        entitlements.PlanPrice.Should().Be(0m);
+        entitlements.Status.Should().Be(TenantSubscriptionStatus.Active);
+        entitlements.HasServiceAccess.Should().BeTrue();
         entitlements.AssignmentSource.Should().Be(PlanAssignmentSources.Default);
-        entitlements.MaxConnections.Should().Be(options.DefaultPlanMaxConnections);
-        entitlements.MaxUsers.Should().Be(options.DefaultPlanMaxUsers);
-        entitlements.MaxSkus.Should().Be(options.DefaultPlanMaxSkus);
-        entitlements.MaxOrdersPerPeriod.Should().Be(options.DefaultPlanMaxOrdersPerPeriod);
-        entitlements.MaxBackgroundJobsParallelism.Should().Be(options.DefaultPlanMaxBackgroundJobsParallelism);
+        entitlements.MaxConnections.Should().Be(options.FreePlan.MaxConnections);
+        entitlements.MaxUsers.Should().Be(options.FreePlan.MaxUsers);
+        entitlements.MaxSkus.Should().Be(options.FreePlan.MaxSkus);
+        entitlements.MaxOrdersPerPeriod.Should().Be(options.FreePlan.MaxOrdersPerPeriod);
+        entitlements.MaxBackgroundJobsParallelism.Should().Be(options.FreePlan.MaxBackgroundJobsParallelism);
     }
 
     [Fact]
     public async Task GetAsync_WhenLegacyAssignmentHasOverride_MergesOverrideOverPlan()
     {
         Guid tenantId = Guid.NewGuid();
-        BillingOptions options = CreateOptions();
+        BillingOptions options = new BillingOptions();
         using BillingDbContext context = CreateContext(tenantId, out _);
-        PlanCatalogSeeder seeder = new PlanCatalogSeeder(
-            context,
-            Microsoft.Extensions.Options.Options.Create(options),
-            new FixedTimeProvider(Now));
-        await seeder.SeedPlansAsync(CancellationToken.None);
+        await SeedAsync(context, options);
 
-        Plan legacyPlan = await context.Plans.SingleAsync(plan => plan.Code == options.LegacyPlanCode);
+        Plan legacyPlan = await context.Plans.SingleAsync(plan => plan.Code == options.LegacyPlan.Code);
         DateTimeOffset assignedAt = Now.AddDays(-1);
 
         context.TenantPlanAssignments.Add(new TenantPlanAssignment
@@ -121,6 +112,8 @@ public sealed class TenantEntitlementsProviderTests
             PlanId = legacyPlan.Id,
             Source = PlanAssignmentSources.Legacy,
             AssignedAt = assignedAt,
+            UpdatedAt = assignedAt,
+            Status = TenantSubscriptionStatus.Active.ToString(),
         });
         context.TenantEntitlementOverrides.Add(new TenantEntitlementOverride
         {
@@ -139,8 +132,10 @@ public sealed class TenantEntitlementsProviderTests
 
         TenantEntitlements entitlements = await provider.GetAsync(CancellationToken.None);
 
-        entitlements.PlanCode.Should().Be(options.LegacyPlanCode);
+        entitlements.PlanCode.Should().Be(options.LegacyPlan.Code);
         entitlements.PlanIsPublic.Should().BeFalse();
+        entitlements.Status.Should().Be(TenantSubscriptionStatus.Active);
+        entitlements.HasServiceAccess.Should().BeTrue();
         entitlements.AssignmentSource.Should().Be(PlanAssignmentSources.Legacy);
         entitlements.AssignedAt.Should().Be(assignedAt);
         entitlements.MaxConnections.Should().BeNull();
@@ -151,29 +146,59 @@ public sealed class TenantEntitlementsProviderTests
     }
 
     [Fact]
+    public async Task GetAsync_PaidAssignmentWithEndedPeriod_ReturnsExpiredAndNoAccess()
+    {
+        Guid tenantId = Guid.NewGuid();
+        BillingOptions options = new BillingOptions();
+        using BillingDbContext context = CreateContext(tenantId, out _);
+        await SeedAsync(context, options);
+
+        Plan paidPlan = await context.Plans.SingleAsync(plan => plan.Code == "standard");
+        context.TenantPlanAssignments.Add(new TenantPlanAssignment
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            PlanId = paidPlan.Id,
+            Source = PlanAssignmentSources.Paid,
+            AssignedAt = Now.AddMonths(-2),
+            UpdatedAt = Now.AddMonths(-2),
+            Status = TenantSubscriptionStatus.Active.ToString(),
+            PeriodStart = Now.AddMonths(-2),
+            PeriodEnd = Now.AddDays(-1),
+        });
+        await context.SaveChangesAsync(CancellationToken.None);
+
+        TenantEntitlements entitlements = await BuildProvider(context, tenantId, options)
+            .GetAsync(CancellationToken.None);
+
+        entitlements.PlanCode.Should().Be("standard");
+        entitlements.Status.Should().Be(TenantSubscriptionStatus.Expired);
+        entitlements.HasServiceAccess.Should().BeFalse();
+        entitlements.PeriodEnd.Should().Be(Now.AddDays(-1));
+    }
+
+    [Fact]
     public async Task GetForTenantAsync_WithExplicitTenant_IgnoresAmbientTenant()
     {
         Guid ambientTenantId = Guid.NewGuid();
         Guid requestedTenantId = Guid.NewGuid();
-        BillingOptions options = CreateOptions();
+        BillingOptions options = new BillingOptions();
         using BillingDbContext context = CreateContext(ambientTenantId, out _);
-        PlanCatalogSeeder seeder = new PlanCatalogSeeder(
-            context,
-            Microsoft.Extensions.Options.Options.Create(options),
-            new FixedTimeProvider(Now));
-        await seeder.SeedPlansAsync(CancellationToken.None);
+        await SeedAsync(context, options);
 
-        Plan defaultPlan = await context.Plans.SingleAsync(plan => plan.Code == options.DefaultPlanCode);
-        Plan legacyPlan = await context.Plans.SingleAsync(plan => plan.Code == options.LegacyPlanCode);
+        Plan freePlan = await context.Plans.SingleAsync(plan => plan.Code == options.FreePlan.Code);
+        Plan legacyPlan = await context.Plans.SingleAsync(plan => plan.Code == options.LegacyPlan.Code);
 
         context.TenantPlanAssignments.AddRange(
             new TenantPlanAssignment
             {
                 Id = Guid.NewGuid(),
                 TenantId = ambientTenantId,
-                PlanId = defaultPlan.Id,
+                PlanId = freePlan.Id,
                 Source = PlanAssignmentSources.Default,
                 AssignedAt = Now,
+                UpdatedAt = Now,
+                Status = TenantSubscriptionStatus.Active.ToString(),
             },
             new TenantPlanAssignment
             {
@@ -182,6 +207,8 @@ public sealed class TenantEntitlementsProviderTests
                 PlanId = legacyPlan.Id,
                 Source = PlanAssignmentSources.Legacy,
                 AssignedAt = Now,
+                UpdatedAt = Now,
+                Status = TenantSubscriptionStatus.Active.ToString(),
             });
         await context.SaveChangesAsync(CancellationToken.None);
 
@@ -191,28 +218,28 @@ public sealed class TenantEntitlementsProviderTests
             await provider.GetForTenantAsync(requestedTenantId, CancellationToken.None);
 
         entitlements.TenantId.Should().Be(requestedTenantId);
-        entitlements.PlanCode.Should().Be(options.LegacyPlanCode);
+        entitlements.PlanCode.Should().Be(options.LegacyPlan.Code);
         entitlements.AssignmentSource.Should().Be(PlanAssignmentSources.Legacy);
     }
 
     [Fact]
-    public async Task GetAsync_WithoutSeededDefaultPlan_ThrowsInvalidOperationException()
+    public async Task GetAsync_WithoutSeededFreePlan_ThrowsInvalidOperationException()
     {
         Guid tenantId = Guid.NewGuid();
-        BillingOptions options = CreateOptions();
+        BillingOptions options = new BillingOptions();
         using BillingDbContext context = CreateContext(tenantId, out _);
         TenantEntitlementsProvider provider = BuildProvider(context, tenantId, options);
 
         Func<Task> act = () => provider.GetAsync(CancellationToken.None);
 
         await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage($"*'{options.DefaultPlanCode}'*");
+            .WithMessage($"*'{options.FreePlan.Code}'*");
     }
 
     [Fact]
     public async Task GetAsync_WithoutAmbientTenant_ThrowsUnauthorizedAccessException()
     {
-        BillingOptions options = CreateOptions();
+        BillingOptions options = new BillingOptions();
         using BillingDbContext context = CreateContext(null, out _);
         TenantEntitlementsProvider provider = BuildProvider(context, null, options);
 

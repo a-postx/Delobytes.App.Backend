@@ -64,6 +64,9 @@ public class AppSecrets
     /// <summary>Api key used for email sending.</summary>
     public string? MailerApiKey { get; set; }
 
+    /// <summary>Secret key for back-office billing endpoints.</summary>
+    public string? BackOfficeApiKey { get; set; }
+
     /// <summary>Optional headers for the OpenTelemetry OTLP exporter.</summary>
     public string? OtlpHeaders { get; set; }
 }

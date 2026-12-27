@@ -20,22 +20,6 @@ public class GetTenantPlanQueryHandler : IRequestHandler<GetTenantPlanQuery, Get
     public async Task<GetTenantPlanResponse> Handle(GetTenantPlanQuery request, CancellationToken cancellationToken)
     {
         TenantEntitlements entitlements = await _entitlementsProvider.GetAsync(cancellationToken);
-
-        return new GetTenantPlanResponse
-        {
-            PlanCode = entitlements.PlanCode,
-            PlanName = entitlements.PlanName,
-            PlanIsPublic = entitlements.PlanIsPublic,
-            AssignmentSource = entitlements.AssignmentSource,
-            AssignedAt = entitlements.AssignedAt,
-            Limits = new TenantPlanLimitsResponse
-            {
-                MaxConnections = entitlements.MaxConnections,
-                MaxUsers = entitlements.MaxUsers,
-                MaxSkus = entitlements.MaxSkus,
-                MaxOrdersPerPeriod = entitlements.MaxOrdersPerPeriod,
-                MaxBackgroundJobsParallelism = entitlements.MaxBackgroundJobsParallelism,
-            },
-        };
+        return BillingResponseMapper.ToPlanResponse(entitlements);
     }
 }

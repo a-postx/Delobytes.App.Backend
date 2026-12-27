@@ -50,9 +50,10 @@ public class InvitationTenantScopedFlowTests
     private static ITenantEntitlementsProvider UnlimitedEntitlements()
     {
         Mock<ITenantEntitlementsProvider> mock = new Mock<ITenantEntitlementsProvider>();
-        mock.Setup(p => p.GetAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new TenantEntitlements());
+        mock.Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Active });
         mock.Setup(p => p.GetForTenantAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TenantEntitlements());
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Active });
         return mock.Object;
     }
 

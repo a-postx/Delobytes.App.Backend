@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Delobytes.App.Backend.Billing.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Identity;
@@ -157,6 +158,11 @@ public class ConnectChannelCommandHandler : IRequestHandler<ConnectChannelComman
 
             bool wasCounted = existing is not null && existing.Status != ConnectionStatus.Failed;
             TenantEntitlements entitlements = await _entitlementsProvider.GetAsync(cancellationToken);
+
+            if (!entitlements.HasServiceAccess)
+            {
+                throw new AppException(BillingErrorCodes.SubscriptionInactive);
+            }
 
             if (entitlements.MaxConnections.HasValue && !wasCounted)
             {

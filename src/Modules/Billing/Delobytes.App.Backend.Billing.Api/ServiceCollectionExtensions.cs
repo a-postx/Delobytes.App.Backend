@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Billing.Api.Filters;
 using Delobytes.App.Backend.Billing.Application.Queries;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,6 +19,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddBillingApi(this IServiceCollection services)
     {
         services.AddValidatorsFromAssembly(typeof(GetTenantPlanQuery).Assembly);
+        services.AddScoped<BackOfficeApiKeyFilter>();
 
         services.Configure<SwaggerGenOptions>(options =>
         {

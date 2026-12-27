@@ -121,6 +121,16 @@ public class WorkerHostedService : BackgroundService
             ICorrelationScope correlationScope = scope.ServiceProvider.GetRequiredService<ICorrelationScope>();
 
             TenantEntitlements entitlements = await entitlementsProvider.GetAsync(cancellationToken);
+
+            if (!entitlements.HasServiceAccess)
+            {
+                _logger.LogDebug(
+                    "WorkerHostedService: tenant {TenantId} subscription status {Status} has no service access, skipping.",
+                    tenantId,
+                    entitlements.Status);
+                return;
+            }
+
             int parallelism = entitlements.MaxBackgroundJobsParallelism;
 
             if (parallelism <= 0)

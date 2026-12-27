@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Billing.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Identity;
@@ -112,6 +113,11 @@ public class CreateInvitationCommandHandler : IRequestHandler<CreateInvitationCo
 
         TenantEntitlements entitlements =
             await _entitlementsProvider.GetForTenantAsync(request.TenantId, cancellationToken);
+
+        if (!entitlements.HasServiceAccess)
+        {
+            throw new AppException(BillingErrorCodes.SubscriptionInactive);
+        }
 
         await using IIdentityTransaction transaction = await _transactionFactory.BeginAsync(cancellationToken);
 

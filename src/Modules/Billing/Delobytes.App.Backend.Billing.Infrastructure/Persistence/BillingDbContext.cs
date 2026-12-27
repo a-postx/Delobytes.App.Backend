@@ -21,6 +21,12 @@ public class BillingDbContext : TenantScopedDbContext
 
     public DbSet<TenantEntitlementOverride> TenantEntitlementOverrides => Set<TenantEntitlementOverride>();
 
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+
+    public DbSet<BillingAuditLog> BillingAuditLogs => Set<BillingAuditLog>();
+
+    public DbSet<BillingSequence> BillingSequences => Set<BillingSequence>();
+
     /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

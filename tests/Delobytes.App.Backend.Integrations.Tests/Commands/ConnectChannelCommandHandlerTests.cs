@@ -42,7 +42,7 @@ public class ConnectChannelCommandHandlerTests
             .ReturnsAsync(_transaction.Object);
         _entitlementsProvider
             .Setup(provider => provider.GetAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TenantEntitlements { MaxConnections = null });
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Active, MaxConnections = null });
     }
     private ConnectionProvisioningStartedEvent? _publishedEvent;
 
@@ -560,7 +560,7 @@ public class ConnectChannelCommandHandlerTests
         SetupAccountInfo(null);
         _entitlementsProvider
             .Setup(provider => provider.GetAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TenantEntitlements { MaxConnections = 1 });
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Active, MaxConnections = 1 });
         _connectionRepo
             .Setup(repository => repository.CountConnectedAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
@@ -601,7 +601,7 @@ public class ConnectChannelCommandHandlerTests
         CapturePublishedEvent();
         _entitlementsProvider
             .Setup(provider => provider.GetAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TenantEntitlements { MaxConnections = 1 });
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Active, MaxConnections = 1 });
         _connectionRepo
             .Setup(repository => repository.CountConnectedAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("existing counted connection must not consume a new slot"));

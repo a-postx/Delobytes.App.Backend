@@ -1,0 +1,297 @@
+using System.Text.Json;
+using Delobytes.App.Backend.Billing.Application.Commands;
+using Delobytes.App.Backend.Billing.Application.Interfaces;
+using Delobytes.App.Backend.Billing.Application.Models;
+using Delobytes.App.Backend.Billing.Application.Options;
+using Delobytes.App.Backend.Billing.Contracts.Errors;
+using Delobytes.App.Backend.Billing.Domain.Entities;
+using Delobytes.App.Backend.Contracts.Errors;
+using Delobytes.App.Backend.Contracts.Identity;
+using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Contracts.Tenancy;
+using Delobytes.Testing;
+using FluentAssertions;
+using Microsoft.Extensions.Options;
+using Moq;
+
+namespace Delobytes.App.Backend.Tests.Application.Billing;
+
+/// <summary>
+/// Tests for invoice creation: purchasability, buyer requisites, single open invoice, VAT and snapshots.
+/// </summary>
+public sealed class CreateInvoiceCommandHandlerTests
+{
+    private static readonly DateTimeOffset Now = new DateTimeOffset(2026, 12, 27, 10, 0, 0, TimeSpan.Zero);
+    private static readonly Guid TenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid UserId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+    private readonly Mock<ITenantContext> _tenantContext = new();
+    private readonly Mock<IUserContext> _userContext = new();
+    private readonly Mock<IPlanRepository> _planRepository = new();
+    private readonly Mock<IInvoiceRepository> _invoiceRepository = new();
+    private readonly Mock<IBillingAuditRepository> _auditRepository = new();
+    private readonly Mock<IBillingSequenceStore> _sequenceStore = new();
+    private readonly Mock<ITenantBillingProfileProvider> _profileProvider = new();
+    private readonly BillingOptions _options;
+    private Invoice? _savedInvoice;
+    private BillingAuditLog? _savedAudit;
+
+    public CreateInvoiceCommandHandlerTests()
+    {
+        _options = new BillingOptions
+        {
+            InvoicePaymentTermDays = 7,
+            InvoiceNumberPrefix = "СЧ",
+            Seller = new BillingSellerOptions
+            {
+                LegalName = "ООО «Поставщик»",
+                Inn = "7700000000",
+                Kpp = "770001001",
+                VatRatePercent = 20,
+            },
+        };
+
+        _tenantContext.SetupGet(context => context.TenantId).Returns(TenantId);
+        _userContext.SetupGet(context => context.UserId).Returns(UserId);
+        _sequenceStore
+            .Setup(store => store.NextAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(42);
+        _profileProvider
+            .Setup(provider => provider.GetAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantBillingProfile
+            {
+                LegalName = "ООО «Покупатель»",
+                Inn = "7701234567",
+                Kpp = "770101001",
+                LegalAddress = "Москва",
+                BankAccount = "40702810000000000001",
+                BankName = "Банк",
+                Bik = "044525225",
+                CorrespondentAccount = "30101810400000000225",
+            });
+        _invoiceRepository
+            .Setup(repository => repository.FindOpenByTenantAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Invoice?)null);
+        _invoiceRepository
+            .Setup(repository => repository.Add(It.IsAny<Invoice>()))
+            .Callback<Invoice>(invoice => _savedInvoice = invoice);
+        _invoiceRepository
+            .Setup(repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+        _auditRepository
+            .Setup(repository => repository.Add(It.IsAny<BillingAuditLog>()))
+            .Callback<BillingAuditLog>(log => _savedAudit = log);
+    }
+
+    private static Plan BuildPlan(
+        string code = "standard",
+        bool isPublic = true,
+        int periodMonths = 1,
+        decimal price = 9900m)
+    {
+        return new Plan
+        {
+            Id = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+            Code = code,
+            Name = "Бизнес",
+            Description = "Тариф",
+            IsPublic = isPublic,
+            Price = price,
+            Currency = "RUB",
+            BillingPeriodMonths = periodMonths,
+            MaxConnections = 10,
+            MaxUsers = 10,
+            MaxSkus = 50000,
+            MaxOrdersPerPeriod = 200000,
+            MaxBackgroundJobsParallelism = 2,
+            CreatedAt = Now,
+            UpdatedAt = Now,
+        };
+    }
+
+    private CreateInvoiceCommandHandler BuildHandler()
+    {
+        return new CreateInvoiceCommandHandler(
+            _tenantContext.Object,
+            _userContext.Object,
+            _planRepository.Object,
+            _invoiceRepository.Object,
+            _auditRepository.Object,
+            _sequenceStore.Object,
+            _profileProvider.Object,
+            Microsoft.Extensions.Options.Options.Create(_options),
+            new FixedTimeProvider(Now));
+    }
+
+    [Fact]
+    public async Task Handle_ValidPlanAndProfile_CreatesIssuedInvoiceWithSnapshotsVatAndAudit()
+    {
+        Plan plan = BuildPlan();
+        _planRepository
+            .Setup(repository => repository.FindByCodeAsync("standard", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(plan);
+
+        InvoiceResponse response = await BuildHandler().Handle(
+            new CreateInvoiceCommand { PlanCode = "standard" },
+            CancellationToken.None);
+
+        Invoice invoice = _savedInvoice!;
+        invoice.Id.Should().NotBeEmpty();
+        invoice.TenantId.Should().Be(TenantId);
+        invoice.PlanId.Should().Be(plan.Id);
+        invoice.Number.Should().Be("СЧ-2026-00042");
+        invoice.Status.Should().Be(InvoiceStatuses.Issued);
+        invoice.PlanCode.Should().Be("standard");
+        invoice.PlanName.Should().Be("Бизнес");
+        invoice.PeriodMonths.Should().Be(1);
+        invoice.Amount.Should().Be(9900m);
+        invoice.VatRatePercent.Should().Be(20);
+        invoice.VatAmount.Should().Be(1650m);
+        invoice.IssuedAt.Should().Be(Now);
+        invoice.DueAt.Should().Be(Now.AddDays(7));
+
+        BillingPartySnapshot? buyer =
+            JsonSerializer.Deserialize<BillingPartySnapshot>(invoice.BuyerSnapshotJson);
+        buyer!.LegalName.Should().Be("ООО «Покупатель»");
+        buyer.Inn.Should().Be("7701234567");
+        buyer.Bik.Should().Be("044525225");
+
+        BillingPartySnapshot? seller =
+            JsonSerializer.Deserialize<BillingPartySnapshot>(invoice.SellerSnapshotJson);
+        seller!.LegalName.Should().Be("ООО «Поставщик»");
+        seller.Inn.Should().Be("7700000000");
+
+        _savedAudit!.Action.Should().Be("invoice.created");
+        _savedAudit.ActorType.Should().Be("TenantUser");
+        _savedAudit.Actor.Should().Be(UserId.ToString());
+        _savedAudit.EntityId.Should().Be(invoice.Id);
+
+        response.Number.Should().Be("СЧ-2026-00042");
+        response.Status.Should().Be(InvoiceStatuses.Issued);
+        _invoiceRepository.Verify(
+            repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_PlanNotFound_ThrowsPlanNotFound()
+    {
+        _planRepository
+            .Setup(repository => repository.FindByCodeAsync("missing", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Plan?)null);
+
+        Func<Task> act = () => BuildHandler().Handle(
+            new CreateInvoiceCommand { PlanCode = "missing" },
+            CancellationToken.None);
+
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(BillingErrorCodes.PlanNotFound);
+    }
+
+    [Theory]
+    [InlineData(false, 9900)]
+    [InlineData(true, 0)]
+    public async Task Handle_PlanIsNotPurchasable_ThrowsPlanNotPurchasable(bool isPublic, decimal price)
+    {
+        Plan plan = BuildPlan(code: "standard", isPublic: isPublic, price: price);
+        _planRepository
+            .Setup(repository => repository.FindByCodeAsync("standard", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(plan);
+
+        Func<Task> act = () => BuildHandler().Handle(
+            new CreateInvoiceCommand { PlanCode = "standard" },
+            CancellationToken.None);
+
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(BillingErrorCodes.PlanNotPurchasable);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Handle_BuyerLegalNameMissing_ThrowsBuyerRequisitesIncomplete(string? legalName)
+    {
+        Plan plan = BuildPlan();
+        _planRepository
+            .Setup(repository => repository.FindByCodeAsync("standard", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(plan);
+        _profileProvider
+            .Setup(provider => provider.GetAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantBillingProfile { LegalName = legalName, Inn = "7701234567" });
+
+        Func<Task> act = () => BuildHandler().Handle(
+            new CreateInvoiceCommand { PlanCode = "standard" },
+            CancellationToken.None);
+
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(BillingErrorCodes.BuyerRequisitesIncomplete);
+    }
+
+    [Fact]
+    public async Task Handle_ProfileMissing_ThrowsBuyerRequisitesIncomplete()
+    {
+        Plan plan = BuildPlan();
+        _planRepository
+            .Setup(repository => repository.FindByCodeAsync("standard", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(plan);
+        _profileProvider
+            .Setup(provider => provider.GetAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((TenantBillingProfile?)null);
+
+        Func<Task> act = () => BuildHandler().Handle(
+            new CreateInvoiceCommand { PlanCode = "standard" },
+            CancellationToken.None);
+
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(BillingErrorCodes.BuyerRequisitesIncomplete);
+    }
+
+    [Fact]
+    public async Task Handle_OpenInvoiceAlreadyExists_ThrowsInvoiceOpenExists()
+    {
+        Plan plan = BuildPlan();
+        _planRepository
+            .Setup(repository => repository.FindByCodeAsync("standard", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(plan);
+        _invoiceRepository
+            .Setup(repository => repository.FindOpenByTenantAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Invoice { Id = Guid.NewGuid(), TenantId = TenantId, Status = InvoiceStatuses.Issued });
+
+        Func<Task> act = () => BuildHandler().Handle(
+            new CreateInvoiceCommand { PlanCode = "standard" },
+            CancellationToken.None);
+
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(BillingErrorCodes.InvoiceOpenExists);
+    }
+
+    [Fact]
+    public async Task Handle_WithoutTenant_ThrowsUnauthorizedAccessException()
+    {
+        _tenantContext.SetupGet(context => context.TenantId).Returns((Guid?)null);
+
+        Func<Task> act = () => BuildHandler().Handle(
+            new CreateInvoiceCommand { PlanCode = "standard" },
+            CancellationToken.None);
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
+    [Fact]
+    public async Task Handle_ZeroVatRate_StoresZeroVat()
+    {
+        Plan plan = BuildPlan(price: 1000m);
+        _options.Seller.VatRatePercent = 0;
+        _planRepository
+            .Setup(repository => repository.FindByCodeAsync("standard", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(plan);
+
+        InvoiceResponse response = await BuildHandler().Handle(
+            new CreateInvoiceCommand { PlanCode = "standard" },
+            CancellationToken.None);
+
+        response.VatAmount.Should().Be(0m);
+        response.VatRatePercent.Should().Be(0);
+    }
+}

@@ -7,4 +7,5 @@ public static class PlanAssignmentSources
 {
     public const string Default = "Default";
     public const string Legacy = "Legacy";
+    public const string Paid = "Paid";
 }

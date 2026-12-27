@@ -1,5 +1,4 @@
 using Delobytes.App.Backend.Billing.Application.Options;
-using Delobytes.App.Backend.Billing.Domain;
 using Delobytes.App.Backend.Billing.Domain.Entities;
 using Delobytes.App.Backend.Billing.Infrastructure.Persistence;
 using Delobytes.App.Backend.Contracts.Identity;
@@ -9,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace Delobytes.App.Backend.Billing.Infrastructure.Services;
 
 /// <summary>
-/// Ensures the default and legacy plans exist in the plan catalog.
+/// Ensures the free, legacy and configured paid plans exist in the plan catalog.
 /// </summary>
 public sealed class PlanCatalogSeeder
 {
@@ -28,8 +27,8 @@ public sealed class PlanCatalogSeeder
     }
 
     /// <summary>
-    /// Inserts the seeded plans when they are missing. Existing rows are left unchanged so an
-    /// operator's later tuning of a plan is not overwritten on every startup.
+    /// Inserts missing plans and fixes identifying attributes of the seeded plans. Existing paid
+    /// plan prices and limits are left unchanged so an operator's tuning is not overwritten.
     /// </summary>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task representing the operation.</returns>
@@ -38,56 +37,68 @@ public sealed class PlanCatalogSeeder
         DateTimeOffset now = _timeProvider.GetUtcNow();
         bool changed = false;
 
-        if (string.Equals(_options.DefaultPlanCode, _options.LegacyPlanCode, StringComparison.Ordinal))
+        ValidateCodes();
+
+        Plan? freePlan = await _context.Plans
+            .FirstOrDefaultAsync(plan => plan.Code == _options.FreePlan.Code, cancellationToken);
+
+        if (freePlan is null)
         {
-            throw new InvalidOperationException("Default and legacy plan codes must differ.");
+            _context.Plans.Add(BuildPlan(_options.FreePlan, now));
+            changed = true;
         }
-
-        Plan? defaultPlan = await _context.Plans
-            .FirstOrDefaultAsync(plan => plan.Code == _options.DefaultPlanCode, cancellationToken);
-
-        if (defaultPlan is null)
+        else if (!freePlan.IsPublic || freePlan.Price != 0 || freePlan.BillingPeriodMonths <= 0)
         {
-            _context.Plans.Add(new Plan
+            freePlan.IsPublic = true;
+            freePlan.Price = 0;
+            if (freePlan.BillingPeriodMonths <= 0)
             {
-                Id = EntityId.New(),
-                Code = _options.DefaultPlanCode,
-                Name = _options.DefaultPlanName,
-                Description = _options.DefaultPlanDescription,
-                IsPublic = true,
-                MaxConnections = _options.DefaultPlanMaxConnections,
-                MaxUsers = _options.DefaultPlanMaxUsers,
-                MaxSkus = _options.DefaultPlanMaxSkus,
-                MaxOrdersPerPeriod = _options.DefaultPlanMaxOrdersPerPeriod,
-                MaxBackgroundJobsParallelism = _options.DefaultPlanMaxBackgroundJobsParallelism,
-                CreatedAt = now,
-                UpdatedAt = now,
-            });
+                freePlan.BillingPeriodMonths = 1;
+            }
 
+            freePlan.UpdatedAt = now;
             changed = true;
         }
 
         Plan? legacyPlan = await _context.Plans
-            .FirstOrDefaultAsync(plan => plan.Code == _options.LegacyPlanCode, cancellationToken);
+            .FirstOrDefaultAsync(plan => plan.Code == _options.LegacyPlan.Code, cancellationToken);
 
         if (legacyPlan is null)
         {
-            _context.Plans.Add(new Plan
-            {
-                Id = EntityId.New(),
-                Code = _options.LegacyPlanCode,
-                Name = _options.LegacyPlanName,
-                Description = _options.LegacyPlanDescription,
-                IsPublic = false,
-                MaxConnections = null,
-                MaxUsers = null,
-                MaxSkus = null,
-                MaxOrdersPerPeriod = null,
-                MaxBackgroundJobsParallelism = _options.LegacyPlanMaxBackgroundJobsParallelism,
-                CreatedAt = now,
-                UpdatedAt = now,
-            });
+            _context.Plans.Add(BuildPlan(_options.LegacyPlan, now));
+            changed = true;
+        }
+        else if (legacyPlan.IsPublic || legacyPlan.Price != 0)
+        {
+            legacyPlan.IsPublic = false;
+            legacyPlan.Price = 0;
+            legacyPlan.UpdatedAt = now;
+            changed = true;
+        }
 
+        HashSet<string> paidCodes = new HashSet<string>(StringComparer.Ordinal);
+        foreach (BillingPlanSeedOptions seed in _options.PaidPlans)
+        {
+            if (string.IsNullOrWhiteSpace(seed.Code) || !paidCodes.Add(seed.Code))
+            {
+                continue;
+            }
+
+            if (string.Equals(seed.Code, _options.FreePlan.Code, StringComparison.Ordinal)
+                || string.Equals(seed.Code, _options.LegacyPlan.Code, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            Plan? existing = await _context.Plans
+                .FirstOrDefaultAsync(plan => plan.Code == seed.Code, cancellationToken);
+
+            if (existing is not null)
+            {
+                continue;
+            }
+
+            _context.Plans.Add(BuildPlan(seed, now));
             changed = true;
         }
 
@@ -95,5 +106,37 @@ public sealed class PlanCatalogSeeder
         {
             await _context.SaveChangesAsync(cancellationToken);
         }
+    }
+
+    private void ValidateCodes()
+    {
+        if (string.IsNullOrWhiteSpace(_options.FreePlan.Code)
+            || string.IsNullOrWhiteSpace(_options.LegacyPlan.Code)
+            || string.Equals(_options.FreePlan.Code, _options.LegacyPlan.Code, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException("Free and legacy plan codes must be non-empty and different.");
+        }
+    }
+
+    private static Plan BuildPlan(BillingPlanSeedOptions seed, DateTimeOffset now)
+    {
+        return new Plan
+        {
+            Id = EntityId.New(),
+            Code = seed.Code,
+            Name = seed.Name,
+            Description = seed.Description,
+            IsPublic = seed.IsPublic,
+            Price = seed.Price,
+            Currency = string.IsNullOrWhiteSpace(seed.Currency) ? "RUB" : seed.Currency,
+            BillingPeriodMonths = seed.BillingPeriodMonths > 0 ? seed.BillingPeriodMonths : 1,
+            MaxConnections = seed.MaxConnections,
+            MaxUsers = seed.MaxUsers,
+            MaxSkus = seed.MaxSkus,
+            MaxOrdersPerPeriod = seed.MaxOrdersPerPeriod,
+            MaxBackgroundJobsParallelism = seed.MaxBackgroundJobsParallelism,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
     }
 }

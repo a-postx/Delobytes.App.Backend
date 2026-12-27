@@ -1,4 +1,6 @@
+using Delobytes.App.Backend.Billing.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Integrations.Application.Commands;
 using Delobytes.App.Backend.Integrations.Application.Events;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
@@ -20,12 +22,16 @@ public class StartProductsImportCommandHandlerTests
     private readonly Mock<ISyncCheckpointRepository> _syncCheckpointRepo = new();
     private readonly Mock<IEventPublisher> _eventPublisher = new();
     private readonly Mock<IChannelJobTypeRegistry> _jobTypeRegistry = new();
+    private readonly Mock<ITenantEntitlementsProvider> _entitlementsProvider = new();
     private readonly Mock<IUserContext> _userContext = new();
     private readonly Mock<ILogger<StartProductsImportCommandHandler>> _logger = new();
 
     private StartProductsImportCommandHandler CreateHandler()
     {
         SetupKnownChannels();
+        _entitlementsProvider
+            .Setup(provider => provider.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Active });
 
         JobRunStarter jobRunStarter = new JobRunStarter(
             _jobRunRepo.Object,
@@ -39,6 +45,7 @@ public class StartProductsImportCommandHandlerTests
             _eventPublisher.Object,
             jobRunStarter,
             _jobTypeRegistry.Object,
+            _entitlementsProvider.Object,
             _userContext.Object,
             _logger.Object,
             TimeProvider.System);
@@ -432,5 +439,28 @@ public class StartProductsImportCommandHandlerTests
             CancellationToken.None);
 
         await act.Should().NotThrowAsync();
+    }
+
+    [Fact]
+    public async Task Handle_InactiveSubscription_ThrowsSubscriptionInactiveBeforeLoadingConnection()
+    {
+        _entitlementsProvider
+            .Setup(provider => provider.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Suspended });
+        Guid connectionId = Guid.NewGuid();
+        StartProductsImportCommandHandler handler = CreateHandler();
+        _entitlementsProvider
+            .Setup(provider => provider.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Suspended });
+
+        Func<Task> act = () => handler.Handle(
+            new StartProductsImportCommand { ConnectionId = connectionId },
+            CancellationToken.None);
+
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(BillingErrorCodes.SubscriptionInactive);
+        _connectionRepo.Verify(
+            repository => repository.FindByIdWithTemplateAsync(connectionId, It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 }

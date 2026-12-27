@@ -576,7 +576,11 @@ public partial class SchedulerHostedServiceTests
 
     private static TenantEntitlements BuildEntitlements(int parallelism)
     {
-        return new TenantEntitlements { MaxBackgroundJobsParallelism = parallelism };
+        return new TenantEntitlements
+        {
+            Status = TenantSubscriptionStatus.Active,
+            MaxBackgroundJobsParallelism = parallelism,
+        };
     }
 
     private SchedulerHostedService BuildScheduler(

@@ -40,7 +40,7 @@ public class AcceptInvitationCommandHandlerTests
             .ReturnsAsync(_transaction.Object);
         _entitlementsProvider
             .Setup(provider => provider.GetForTenantAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TenantEntitlements());
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Active });
     }
 
     private AcceptInvitationCommandHandler BuildHandler()
@@ -700,7 +700,7 @@ public class AcceptInvitationCommandHandlerTests
             .ReturnsAsync((TenantMembership?)null);
         _entitlementsProvider
             .Setup(provider => provider.GetForTenantAsync(tenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TenantEntitlements { MaxUsers = 1 });
+            .ReturnsAsync(new TenantEntitlements { Status = TenantSubscriptionStatus.Active, MaxUsers = 1 });
         _membershipRepo
             .Setup(r => r.CountActiveByTenantAsync(tenantId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);

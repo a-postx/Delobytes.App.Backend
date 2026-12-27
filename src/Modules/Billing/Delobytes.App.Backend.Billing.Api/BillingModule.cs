@@ -22,5 +22,8 @@ public sealed class BillingModule : ModuleBase
 
     /// <inheritdoc/>
     public override void AddInfrastructure(IServiceCollection services, ModuleContext context) =>
-        services.AddBillingInfrastructure(context.Secrets.ConnectionString, context.Configuration);
+        services.AddBillingInfrastructure(
+            context.Secrets.ConnectionString,
+            context.Configuration,
+            context.Secrets.BackOfficeApiKey);
 }

@@ -1,6 +1,8 @@
+using Delobytes.App.Backend.Billing.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Integrations.Application.Events;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
@@ -32,6 +34,7 @@ public class StartProductsImportCommandHandler : IRequestHandler<StartProductsIm
     private readonly IEventPublisher _eventPublisher;
     private readonly JobRunStarter _jobRunStarter;
     private readonly IChannelJobTypeRegistry _jobTypeRegistry;
+    private readonly ITenantEntitlementsProvider _entitlementsProvider;
     private readonly IUserContext _userContext;
     private readonly ILogger<StartProductsImportCommandHandler> _logger;
     private readonly TimeProvider _timeProvider;
@@ -43,6 +46,7 @@ public class StartProductsImportCommandHandler : IRequestHandler<StartProductsIm
         IEventPublisher eventPublisher,
         JobRunStarter jobRunStarter,
         IChannelJobTypeRegistry jobTypeRegistry,
+        ITenantEntitlementsProvider entitlementsProvider,
         IUserContext userContext,
         ILogger<StartProductsImportCommandHandler> logger,
         TimeProvider timeProvider)
@@ -53,6 +57,7 @@ public class StartProductsImportCommandHandler : IRequestHandler<StartProductsIm
         _eventPublisher = eventPublisher;
         _jobRunStarter = jobRunStarter;
         _jobTypeRegistry = jobTypeRegistry;
+        _entitlementsProvider = entitlementsProvider;
         _userContext = userContext;
         _logger = logger;
         _timeProvider = timeProvider;
@@ -62,6 +67,13 @@ public class StartProductsImportCommandHandler : IRequestHandler<StartProductsIm
         StartProductsImportCommand request,
         CancellationToken cancellationToken)
     {
+        TenantEntitlements entitlements = await _entitlementsProvider.GetAsync(cancellationToken);
+
+        if (!entitlements.HasServiceAccess)
+        {
+            throw new AppException(BillingErrorCodes.SubscriptionInactive);
+        }
+
         Connection? connection = await _connectionRepository
             .FindByIdWithTemplateAsync(request.ConnectionId, cancellationToken) ?? throw new AppException(IntegrationsErrorCodes.ConnectionNotFound);
 

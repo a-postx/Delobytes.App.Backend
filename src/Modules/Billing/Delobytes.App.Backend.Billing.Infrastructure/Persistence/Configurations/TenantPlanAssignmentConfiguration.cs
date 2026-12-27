@@ -19,6 +19,10 @@ public sealed class TenantPlanAssignmentConfiguration : IEntityTypeConfiguration
         builder.Property(a => a.TenantId).IsRequired();
         builder.Property(a => a.Source).IsRequired().HasMaxLength(32);
         builder.Property(a => a.AssignedAt).IsRequired();
+        builder.Property(a => a.UpdatedAt).IsRequired().HasDefaultValueSql("now()");
+        builder.Property(a => a.Status).IsRequired().HasMaxLength(32).HasDefaultValue("Active");
+        builder.Property(a => a.PeriodStart);
+        builder.Property(a => a.PeriodEnd);
 
         builder.HasOne(a => a.Plan)
             .WithMany()

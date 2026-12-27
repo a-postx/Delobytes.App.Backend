@@ -1,5 +1,6 @@
 using System.Data.Common;
 using System.Reflection;
+using Delobytes.App.Backend.Billing.Infrastructure.Persistence.Repositories;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence.Repositories;
 using Delobytes.App.Backend.Integrations.Infrastructure.Persistence.Repositories;
@@ -35,6 +36,10 @@ public class RawSqlAllowlistTests
 
         // Locks sequences by identifiers already loaded through the tenant-filtered EF query.
         [MethodKey(typeof(NumberingSequenceStore), nameof(NumberingSequenceStore.LockSequencesAsync))] = 1,
+
+        // Atomic invoice number upsert (INSERT ... ON CONFLICT DO UPDATE ... RETURNING); the
+        // billing sequence table is not tenant-scoped.
+        [MethodKey(typeof(BillingSequenceStore), nameof(BillingSequenceStore.NextAsync))] = 1,
     };
 
     private static readonly string EfRelationalAssemblyName =
