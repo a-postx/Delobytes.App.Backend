@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Contracts.Errors;
+using Delobytes.App.Backend.Identity.Application.Errors;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using MediatR;
 
@@ -16,15 +17,17 @@ public class GetTenantLegalEntityResponse
 {
     public Guid TenantId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the full legal name.
-    /// </summary>
     public string? LegalName { get; set; }
 
-    /// <summary>
-    /// Gets or sets the taxpayer identification number (ИНН).
-    /// </summary>
     public string? Inn { get; set; }
+
+    public string? Kpp { get; set; }
+
+    public string? Ogrn { get; set; }
+
+    public string? Ogrnip { get; set; }
+
+    public string? LegalAddress { get; set; }
 }
 
 public class GetTenantLegalEntityQueryHandler : IRequestHandler<GetTenantLegalEntityQuery, GetTenantLegalEntityResponse>
@@ -46,6 +49,10 @@ public class GetTenantLegalEntityQueryHandler : IRequestHandler<GetTenantLegalEn
             TenantId = tenant.Id,
             LegalName = tenant.LegalName,
             Inn = tenant.Inn,
+            Kpp = tenant.Kpp,
+            Ogrn = tenant.Ogrn,
+            Ogrnip = tenant.Ogrnip,
+            LegalAddress = tenant.LegalAddress,
         };
     }
 }

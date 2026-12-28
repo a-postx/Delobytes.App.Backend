@@ -23,6 +23,8 @@ namespace Delobytes.App.Backend.Tests.Api;
 public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 {
     private const string Password = "Secret123!Ab";
+    private const string OfferVersion = "06.12.2026";
+    private const string PrivacyPolicyVersion = "06.12.2026";
     private const string RefreshCookieName = "delobytes_refresh";
     private const string BindingCookieName = "delobytes_oauth_binding";
 
@@ -38,7 +40,14 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
     {
         using HttpResponseMessage response = await PostJsonAsync(
             "/api/auth/register",
-            new { email = UniqueEmail("register"), password = Password, displayName = "Ivan" });
+            new
+            {
+                email = UniqueEmail("register"),
+                password = Password,
+                displayName = "Ivan",
+                offerVersion = OfferVersion,
+                privacyPolicyVersion = PrivacyPolicyVersion,
+            });
 
         response.StatusCode.Should().Be(HttpStatusCode.Accepted);
         response.Headers.TryGetValues("Set-Cookie", out _).Should().BeFalse();
@@ -60,12 +69,12 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 
         using HttpResponseMessage first = await PostJsonAsync(
             "/api/auth/register",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         first.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
         using HttpResponseMessage second = await PostJsonAsync(
             "/api/auth/register",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         second.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
         string firstBody = await first.Content.ReadAsStringAsync();
@@ -80,14 +89,14 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 
         using HttpResponseMessage first = await PostJsonAsync(
             "/api/auth/register",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         first.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
         await MarkEmailConfirmedAsync(email);
 
         using HttpResponseMessage second = await PostJsonAsync(
             "/api/auth/register",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         second.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
         string firstBody = await first.Content.ReadAsStringAsync();
@@ -129,7 +138,7 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 
         using HttpResponseMessage response = await PostJsonAsync(
             "/api/auth/login",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         response.Headers.CacheControl.Should().NotBeNull();
@@ -221,13 +230,13 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 
         using HttpResponseMessage loginA = await PostJsonAsync(
             "/api/auth/login",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         loginA.StatusCode.Should().Be(HttpStatusCode.OK);
         string deviceAToken = (await ReadJsonAsync(loginA)).GetProperty("accessToken").GetString()!;
 
         using HttpResponseMessage loginB = await PostJsonAsync(
             "/api/auth/login",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         loginB.StatusCode.Should().Be(HttpStatusCode.OK);
         string deviceBCookie = GetRefreshCookie(loginB);
 
@@ -374,7 +383,8 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
         string providerLabel)
     {
         // Act
-        using HttpResponseMessage response = await _host.Client.GetAsync($"/api/auth/{provider}/authorize");
+        using HttpResponseMessage response = await _host.Client.GetAsync(
+            $"/api/auth/{provider}/authorize?offerVersion={OfferVersion}&privacyPolicyVersion={PrivacyPolicyVersion}");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);
@@ -671,12 +681,12 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
     {
         using HttpResponseMessage register = await PostJsonAsync(
             "/api/auth/register",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         register.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
         using HttpResponseMessage login = await PostJsonAsync(
             "/api/auth/login",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
 
         JsonElement body = await ReadJsonAsync(login);
@@ -702,7 +712,8 @@ public sealed class AuthApiTests : IClassFixture<AuthApiHost>
 
     private async Task<(string State, string BindingCookie)> StartOAuthAsync(string provider)
     {
-        using HttpResponseMessage response = await _host.Client.GetAsync($"/api/auth/{provider}/authorize");
+        using HttpResponseMessage response = await _host.Client.GetAsync(
+            $"/api/auth/{provider}/authorize?offerVersion={OfferVersion}&privacyPolicyVersion={PrivacyPolicyVersion}");
         response.StatusCode.Should().Be(HttpStatusCode.Redirect);
 
         string state = QueryHelpers.ParseQuery(response.Headers.Location!.Query)["state"].ToString();

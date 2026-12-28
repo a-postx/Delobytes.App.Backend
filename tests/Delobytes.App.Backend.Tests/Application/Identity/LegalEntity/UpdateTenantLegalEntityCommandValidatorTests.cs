@@ -4,71 +4,126 @@ using FluentValidation.Results;
 
 namespace Delobytes.App.Backend.Tests.Application.Identity.LegalEntity;
 
-/// <summary>
-/// Tests for UpdateTenantLegalEntityCommandValidator.
-///
-/// The validator used to be the last line of defence against a tenant being saved with a
-/// tax regime the user never chose. That responsibility moved to the tax profile, so the
-/// tax rules are gone from here and only the legal entity text fields remain.
-/// </summary>
 public class UpdateTenantLegalEntityCommandValidatorTests
 {
-    private readonly UpdateTenantLegalEntityCommandValidator _validator = new UpdateTenantLegalEntityCommandValidator();
+    private readonly UpdateTenantLegalEntityCommandValidator _validator = new();
 
-    private static UpdateTenantLegalEntityCommand BuildValidCommand() => new UpdateTenantLegalEntityCommand
+    private static UpdateTenantLegalEntityCommand BuildValidOrganizationCommand() => new()
     {
         TenantId = Guid.NewGuid(),
         LegalName = "ООО «Ромашка»",
         Inn = "7712345671",
+        Kpp = "770101001",
+        Ogrn = "1027700132195",
+        LegalAddress = "Москва",
+    };
+
+    private static UpdateTenantLegalEntityCommand BuildValidIndividualCommand() => new()
+    {
+        TenantId = Guid.NewGuid(),
+        LegalName = "ИП Иванов И.И.",
+        Inn = "771234567859",
+        Ogrnip = "304500116000157",
+        LegalAddress = "Самара",
     };
 
     private static bool HasErrorFor(ValidationResult result, string propertyName) =>
         result.Errors.Exists(failure => failure.PropertyName == propertyName);
 
     [Fact]
-    public void Validate_FullyPopulatedCommand_IsValid()
+    public void Validate_FullyPopulatedOrganization_IsValid()
     {
-        // Arrange
-        UpdateTenantLegalEntityCommand command = BuildValidCommand();
+        ValidationResult result = _validator.Validate(BuildValidOrganizationCommand());
 
-        // Act
-        ValidationResult result = _validator.Validate(command);
+        result.IsValid.Should().BeTrue();
+    }
 
-        // Assert
+    [Fact]
+    public void Validate_FullyPopulatedIndividual_IsValid()
+    {
+        ValidationResult result = _validator.Validate(BuildValidIndividualCommand());
+
         result.IsValid.Should().BeTrue();
     }
 
     [Fact]
     public void Validate_EmptyTenantId_IsInvalid()
     {
-        // Arrange
-        UpdateTenantLegalEntityCommand command = BuildValidCommand();
+        UpdateTenantLegalEntityCommand command = BuildValidOrganizationCommand();
         command.TenantId = Guid.Empty;
 
-        // Act
         ValidationResult result = _validator.Validate(command);
 
-        // Assert
         result.IsValid.Should().BeFalse();
         HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.TenantId)).Should().BeTrue();
     }
 
     [Fact]
-    public void Validate_CommandWithOnlyTenantId_IsValidBecauseTextFieldsAreOptional()
+    public void Validate_CommandWithOnlyTenantId_IsInvalidBecauseRequisitesAreIncomplete()
     {
-        // Arrange
-        // Without the tax fields there is nothing left that a client could omit and
-        // still produce an invalid command, so this shape must now pass.
-        UpdateTenantLegalEntityCommand command = new UpdateTenantLegalEntityCommand
+        UpdateTenantLegalEntityCommand command = new()
         {
             TenantId = Guid.NewGuid(),
         };
 
-        // Act
         ValidationResult result = _validator.Validate(command);
 
-        // Assert
-        result.IsValid.Should().BeTrue();
+        result.IsValid.Should().BeFalse();
+        HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.LegalName)).Should().BeTrue();
+        HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.Inn)).Should().BeTrue();
+        HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.LegalAddress)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Validate_OrganizationWithoutKppOrOgrn_IsInvalid()
+    {
+        UpdateTenantLegalEntityCommand command = BuildValidOrganizationCommand();
+        command.Kpp = null;
+        command.Ogrn = null;
+
+        ValidationResult result = _validator.Validate(command);
+
+        result.IsValid.Should().BeFalse();
+        HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.Kpp)).Should().BeTrue();
+        HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.Ogrn)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Validate_OrganizationWithOgrnip_IsInvalid()
+    {
+        UpdateTenantLegalEntityCommand command = BuildValidOrganizationCommand();
+        command.Ogrnip = "304500116000157";
+
+        ValidationResult result = _validator.Validate(command);
+
+        result.IsValid.Should().BeFalse();
+        HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.Ogrnip)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Validate_IndividualWithKppOrOgrn_IsInvalid()
+    {
+        UpdateTenantLegalEntityCommand command = BuildValidIndividualCommand();
+        command.Kpp = "770101001";
+        command.Ogrn = "1027700132195";
+
+        ValidationResult result = _validator.Validate(command);
+
+        result.IsValid.Should().BeFalse();
+        HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.Kpp)).Should().BeTrue();
+        HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.Ogrn)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Validate_IndividualWithoutOgrnip_IsInvalid()
+    {
+        UpdateTenantLegalEntityCommand command = BuildValidIndividualCommand();
+        command.Ogrnip = null;
+
+        ValidationResult result = _validator.Validate(command);
+
+        result.IsValid.Should().BeFalse();
+        HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.Ogrnip)).Should().BeTrue();
     }
 
     [Theory]
@@ -76,14 +131,13 @@ public class UpdateTenantLegalEntityCommandValidatorTests
     [InlineData("771234567859")]
     public void Validate_ValidTenOrTwelveDigitInn_IsValid(string inn)
     {
-        // Arrange
-        UpdateTenantLegalEntityCommand command = BuildValidCommand();
+        UpdateTenantLegalEntityCommand command = inn.Length == 10
+            ? BuildValidOrganizationCommand()
+            : BuildValidIndividualCommand();
         command.Inn = inn;
 
-        // Act
         ValidationResult result = _validator.Validate(command);
 
-        // Assert
         result.IsValid.Should().BeTrue();
     }
 
@@ -97,44 +151,39 @@ public class UpdateTenantLegalEntityCommandValidatorTests
     [InlineData("")]
     public void Validate_InvalidInn_IsInvalid(string inn)
     {
-        // Arrange
-        UpdateTenantLegalEntityCommand command = BuildValidCommand();
+        UpdateTenantLegalEntityCommand command = BuildValidOrganizationCommand();
         command.Inn = inn;
 
-        // Act
         ValidationResult result = _validator.Validate(command);
 
-        // Assert
         result.IsValid.Should().BeFalse();
         HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.Inn)).Should().BeTrue();
     }
 
     [Fact]
-    public void Validate_NullInnAndLegalName_IsValidBecauseTheyAreOptional()
+    public void Validate_NullLegalNameAndAddressAndInn_IsInvalid()
     {
-        // Arrange
-        UpdateTenantLegalEntityCommand command = BuildValidCommand();
+        UpdateTenantLegalEntityCommand command = BuildValidOrganizationCommand();
         command.Inn = null;
         command.LegalName = null;
+        command.LegalAddress = null;
 
-        // Act
         ValidationResult result = _validator.Validate(command);
 
-        // Assert
-        result.IsValid.Should().BeTrue();
+        result.IsValid.Should().BeFalse();
+        HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.LegalName)).Should().BeTrue();
+        HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.LegalAddress)).Should().BeTrue();
+        HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.Inn)).Should().BeTrue();
     }
 
     [Fact]
     public void Validate_LegalNameLongerThanFiveHundredCharacters_IsInvalid()
     {
-        // Arrange
-        UpdateTenantLegalEntityCommand command = BuildValidCommand();
+        UpdateTenantLegalEntityCommand command = BuildValidOrganizationCommand();
         command.LegalName = new string('а', 501);
 
-        // Act
         ValidationResult result = _validator.Validate(command);
 
-        // Assert
         result.IsValid.Should().BeFalse();
         HasErrorFor(result, nameof(UpdateTenantLegalEntityCommand.LegalName)).Should().BeTrue();
     }
@@ -142,14 +191,11 @@ public class UpdateTenantLegalEntityCommandValidatorTests
     [Fact]
     public void Validate_LegalNameOfExactlyFiveHundredCharacters_IsValid()
     {
-        // Arrange
-        UpdateTenantLegalEntityCommand command = BuildValidCommand();
+        UpdateTenantLegalEntityCommand command = BuildValidOrganizationCommand();
         command.LegalName = new string('а', 500);
 
-        // Act
         ValidationResult result = _validator.Validate(command);
 
-        // Assert
         result.IsValid.Should().BeTrue();
     }
 }

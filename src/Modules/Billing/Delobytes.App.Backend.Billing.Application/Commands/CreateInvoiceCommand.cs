@@ -11,6 +11,7 @@ using Delobytes.App.Backend.Contracts.Identity;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Tenancy;
 using MediatR;
+
 using Microsoft.Extensions.Options;
 
 namespace Delobytes.App.Backend.Billing.Application.Commands;
@@ -39,6 +40,7 @@ public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand,
     private readonly IBillingSequenceStore _sequenceStore;
     private readonly IBillingTransactionFactory _transactionFactory;
     private readonly ITenantBillingProfileProvider _billingProfileProvider;
+    private readonly IIssuerRequisitesProvider _issuerRequisitesProvider;
     private readonly BillingOptions _options;
     private readonly TimeProvider _timeProvider;
 
@@ -51,6 +53,7 @@ public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand,
         IBillingSequenceStore sequenceStore,
         IBillingTransactionFactory transactionFactory,
         ITenantBillingProfileProvider billingProfileProvider,
+        IIssuerRequisitesProvider issuerRequisitesProvider,
         IOptions<BillingOptions> options,
         TimeProvider timeProvider)
     {
@@ -62,6 +65,7 @@ public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand,
         _sequenceStore = sequenceStore;
         _transactionFactory = transactionFactory;
         _billingProfileProvider = billingProfileProvider;
+        _issuerRequisitesProvider = issuerRequisitesProvider;
         _options = options.Value;
         _timeProvider = timeProvider;
     }
@@ -86,11 +90,17 @@ public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand,
 
         TenantBillingProfile? profile = await _billingProfileProvider.GetAsync(tenantId, cancellationToken);
 
-        if (profile is null
-            || string.IsNullOrWhiteSpace(profile.LegalName)
-            || string.IsNullOrWhiteSpace(profile.Inn))
+        if (profile is null)
         {
             throw new AppException(BillingErrorCodes.BuyerRequisitesIncomplete);
+        }
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        IssuerRequisitesSnapshot? issuer = await _issuerRequisitesProvider.GetActiveAsync(now, cancellationToken);
+
+        if (issuer is null)
+        {
+            throw new AppException(BillingErrorCodes.SellerRequisitesIncomplete);
         }
 
         Invoice? openInvoice = await _invoiceRepository.FindOpenByTenantAsync(tenantId, cancellationToken);
@@ -100,46 +110,38 @@ public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand,
             throw new AppException(BillingErrorCodes.InvoiceOpenExists);
         }
 
-        DateTimeOffset now = _timeProvider.GetUtcNow();
         DateTimeOffset dueAt = now.AddDays(_options.InvoicePaymentTermDays);
         int periodMonths = plan.BillingPeriodMonths > 0 ? plan.BillingPeriodMonths : 1;
         decimal amount = plan.Price;
-        decimal vatAmount = CalculateVat(amount, _options.Seller.VatRatePercent);
+        decimal vatAmount = CalculateVat(amount, issuer!.VatRatePercent);
 
         BillingPartySnapshot buyerSnapshot = new BillingPartySnapshot
         {
-            LegalName = profile.LegalName,
-            LegalNameShort = profile.LegalNameShort,
-            Inn = profile.Inn,
+            LegalName = profile!.LegalName!,
+            Inn = profile.Inn!,
             Kpp = profile.Kpp,
             Ogrn = profile.Ogrn,
+            Ogrnip = profile.Ogrnip,
             LegalAddress = profile.LegalAddress,
-            ActualAddress = profile.ActualAddress,
-            DirectorName = profile.DirectorName,
-            Phone = profile.Phone,
-            Email = profile.Email,
-            BankName = profile.BankName,
-            Bik = profile.Bik,
-            BankAccount = profile.BankAccount,
-            CorrespondentAccount = profile.CorrespondentAccount,
         };
 
         BillingPartySnapshot sellerSnapshot = new BillingPartySnapshot
         {
-            LegalName = _options.Seller.LegalName,
-            LegalNameShort = _options.Seller.LegalNameShort,
-            Inn = _options.Seller.Inn,
-            Kpp = _options.Seller.Kpp,
-            Ogrn = _options.Seller.Ogrn,
-            LegalAddress = _options.Seller.LegalAddress,
-            ActualAddress = _options.Seller.ActualAddress,
-            DirectorName = _options.Seller.DirectorName,
-            Phone = _options.Seller.Phone,
-            Email = _options.Seller.Email,
-            BankName = _options.Seller.BankName,
-            Bik = _options.Seller.Bik,
-            BankAccount = _options.Seller.BankAccount,
-            CorrespondentAccount = _options.Seller.CorrespondentAccount,
+            LegalName = issuer.LegalName,
+            LegalNameShort = issuer.LegalNameShort,
+            Inn = issuer.Inn,
+            Kpp = issuer.Kpp,
+            Ogrn = issuer.Ogrn,
+            Ogrnip = issuer.Ogrnip,
+            LegalAddress = issuer.LegalAddress,
+            ActualAddress = issuer.ActualAddress,
+            DirectorName = issuer.DirectorName,
+            Phone = issuer.Phone,
+            Email = issuer.Email,
+            BankName = issuer.BankName,
+            Bik = issuer.Bik,
+            BankAccount = issuer.BankAccount,
+            CorrespondentAccount = issuer.CorrespondentAccount,
         };
 
         await using IBillingTransaction transaction = await _transactionFactory.BeginAsync(cancellationToken);
@@ -161,7 +163,7 @@ public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand,
                 PeriodMonths = periodMonths,
                 UnitPrice = plan.Price,
                 Amount = amount,
-                VatRatePercent = _options.Seller.VatRatePercent,
+                VatRatePercent = issuer.VatRatePercent,
                 VatAmount = vatAmount,
                 Currency = plan.Currency,
                 BuyerSnapshotJson = JsonSerializer.Serialize(buyerSnapshot),

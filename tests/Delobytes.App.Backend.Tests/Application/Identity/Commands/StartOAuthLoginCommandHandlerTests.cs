@@ -26,6 +26,14 @@ public class StartOAuthLoginCommandHandlerTests
     private readonly List<string> _capturedStates = new();
     private readonly List<string> _capturedChallenges = new();
 
+    private static StartOAuthLoginCommand BuildCommand(OAuthProviderKind provider)
+    {
+        return new StartOAuthLoginCommand
+        {
+            Provider = provider,
+        };
+    }
+
     public StartOAuthLoginCommandHandlerTests()
     {
         _loginRepository
@@ -73,7 +81,7 @@ public class StartOAuthLoginCommandHandlerTests
 
         // Act
         StartOAuthLoginResponse response = await handler.Handle(
-            new StartOAuthLoginCommand { Provider = OAuthProviderKind.Google },
+            BuildCommand(OAuthProviderKind.Google),
             CancellationToken.None);
 
         // Assert
@@ -114,10 +122,10 @@ public class StartOAuthLoginCommandHandlerTests
 
         // Act
         StartOAuthLoginResponse first = await handler.Handle(
-            new StartOAuthLoginCommand { Provider = OAuthProviderKind.Google },
+            BuildCommand(OAuthProviderKind.Google),
             CancellationToken.None);
         StartOAuthLoginResponse second = await handler.Handle(
-            new StartOAuthLoginCommand { Provider = OAuthProviderKind.Google },
+            BuildCommand(OAuthProviderKind.Google),
             CancellationToken.None);
 
         // Assert
@@ -137,7 +145,7 @@ public class StartOAuthLoginCommandHandlerTests
         // Act
         AppException exception = await Assert.ThrowsAsync<AppException>(
             () => handler.Handle(
-                new StartOAuthLoginCommand { Provider = OAuthProviderKind.Yandex },
+                BuildCommand(OAuthProviderKind.Yandex),
                 CancellationToken.None));
 
         // Assert
@@ -158,7 +166,7 @@ public class StartOAuthLoginCommandHandlerTests
         // Act
         AppException exception = await Assert.ThrowsAsync<AppException>(
             () => handler.Handle(
-                new StartOAuthLoginCommand { Provider = OAuthProviderKind.Google },
+                BuildCommand(OAuthProviderKind.Google),
                 CancellationToken.None));
 
         // Assert

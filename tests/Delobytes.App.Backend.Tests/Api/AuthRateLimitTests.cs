@@ -31,6 +31,8 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
                 {
                     email = $"limit-{attempt}-{Guid.NewGuid():N}@example.com",
                     password = "Secret123!Ab",
+                    offerVersion = "06.12.2026",
+                    privacyPolicyVersion = "06.12.2026",
                 });
 
             allowed.StatusCode.Should().Be(
@@ -41,7 +43,13 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
 
         using HttpResponseMessage rejected = await PostJsonAsync(
             "/api/auth/register",
-            new { email = $"limit-6-{Guid.NewGuid():N}@example.com", password = "Secret123!Ab" });
+            new
+            {
+                email = $"limit-6-{Guid.NewGuid():N}@example.com",
+                password = "Secret123!Ab",
+                offerVersion = "06.12.2026",
+                privacyPolicyVersion = "06.12.2026",
+            });
 
         rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
     }
@@ -76,7 +84,8 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
         // Starting a login is limited to 10 requests per minute.
         for (int attempt = 1; attempt <= 10; attempt++)
         {
-            using HttpResponseMessage allowed = await _host.Client.GetAsync("/api/auth/yandex/authorize");
+            using HttpResponseMessage allowed = await _host.Client.GetAsync(
+                "/api/auth/yandex/authorize?offerVersion=06.12.2026&privacyPolicyVersion=06.12.2026");
 
             allowed.StatusCode.Should().Be(
                 HttpStatusCode.Redirect,
@@ -84,7 +93,8 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
                 attempt);
         }
 
-        using HttpResponseMessage rejected = await _host.Client.GetAsync("/api/auth/yandex/authorize");
+        using HttpResponseMessage rejected = await _host.Client.GetAsync(
+            "/api/auth/yandex/authorize?offerVersion=06.12.2026&privacyPolicyVersion=06.12.2026");
 
         rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
     }
@@ -217,16 +227,19 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
         using HttpClient firstClient = CreateForwardedClient("10.0.0.13", "203.0.113.13");
         using HttpClient secondClient = CreateForwardedClient("10.0.0.13", "203.0.113.14");
 
+        const string authorizePath =
+            "/api/auth/yandex/authorize?offerVersion=06.12.2026&privacyPolicyVersion=06.12.2026";
+
         for (int attempt = 1; attempt <= 10; attempt++)
         {
-            using HttpResponseMessage allowed = await firstClient.GetAsync("/api/auth/yandex/authorize");
+            using HttpResponseMessage allowed = await firstClient.GetAsync(authorizePath);
             allowed.StatusCode.Should().Be(HttpStatusCode.Redirect);
         }
 
-        using HttpResponseMessage rejected = await firstClient.GetAsync("/api/auth/yandex/authorize");
+        using HttpResponseMessage rejected = await firstClient.GetAsync(authorizePath);
         rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
 
-        using HttpResponseMessage secondClientResponse = await secondClient.GetAsync("/api/auth/yandex/authorize");
+        using HttpResponseMessage secondClientResponse = await secondClient.GetAsync(authorizePath);
         secondClientResponse.StatusCode.Should().Be(
             HttpStatusCode.Redirect,
             "a different forwarded client behind the same trusted proxy has its own bucket");
@@ -243,9 +256,12 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
             context.Request.Headers["X-Forwarded-For"] = "203.0.113.15";
         });
 
+        const string authorizePath =
+            "/api/auth/yandex/authorize?offerVersion=06.12.2026&privacyPolicyVersion=06.12.2026";
+
         for (int attempt = 1; attempt <= 10; attempt++)
         {
-            using HttpResponseMessage allowed = await firstClient.GetAsync("/api/auth/yandex/authorize");
+            using HttpResponseMessage allowed = await firstClient.GetAsync(authorizePath);
             allowed.StatusCode.Should().Be(HttpStatusCode.Redirect);
         }
 
@@ -255,7 +271,7 @@ public sealed class AuthRateLimitTests : IClassFixture<RateLimitAuthApiHost>
             context.Request.Headers["X-Forwarded-For"] = "203.0.113.16";
         });
 
-        using HttpResponseMessage rejected = await secondClient.GetAsync("/api/auth/yandex/authorize");
+        using HttpResponseMessage rejected = await secondClient.GetAsync(authorizePath);
         rejected.StatusCode.Should().Be(
             HttpStatusCode.TooManyRequests,
             "forwarded headers from an untrusted address must not split the limiter bucket");

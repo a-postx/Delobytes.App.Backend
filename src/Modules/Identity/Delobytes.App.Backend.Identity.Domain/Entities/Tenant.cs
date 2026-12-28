@@ -25,40 +25,19 @@ public class Tenant
     /// <summary>Full legal name (e.g., ООО "Ромашка").</summary>
     public string? LegalName { get; set; }
 
-    /// <summary>Short legal name (e.g., ООО "Ромашка").</summary>
-    public string? LegalNameShort { get; set; }
-
     /// <summary>Taxpayer identification number (ИНН).</summary>
     public string? Inn { get; set; }
 
     /// <summary>Tax registration reason code (КПП).</summary>
     public string? Kpp { get; set; }
 
-    /// <summary>Primary state registration number (ОГРН).</summary>
+    /// <summary>Primary state registration number of an organization (ОГРН).</summary>
     public string? Ogrn { get; set; }
 
+    /// <summary>State registration number of an individual entrepreneur (ОГРНИП).</summary>
+    public string? Ogrnip { get; set; }
+
     public string? LegalAddress { get; set; }
-
-    /// <summary>Actual/postal address.</summary>
-    public string? ActualAddress { get; set; }
-
-    /// <summary>Director name (or CEO).</summary>
-    public string? DirectorName { get; set; }
-
-    public string? Phone { get; set; }
-
-    public string? Email { get; set; }
-
-    /// <summary>Bank account number (расчётный счёт).</summary>
-    public string? BankAccount { get; set; }
-
-    public string? BankName { get; set; }
-
-    /// <summary>Bank identification code (БИК).</summary>
-    public string? Bik { get; set; }
-
-    /// <summary>Correspondent account (корреспондентский счёт).</summary>
-    public string? CorrespondentAccount { get; set; }
 
     public int MaxBackgroundJobsParallelism { get; set; }
 

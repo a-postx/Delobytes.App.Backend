@@ -28,19 +28,11 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
             .HasDefaultValue(true);
 
         builder.Property(t => t.LegalName);
-        builder.Property(t => t.LegalNameShort);
         builder.Property(t => t.Inn);
         builder.Property(t => t.Kpp);
         builder.Property(t => t.Ogrn);
+        builder.Property(t => t.Ogrnip);
         builder.Property(t => t.LegalAddress);
-        builder.Property(t => t.ActualAddress);
-        builder.Property(t => t.DirectorName);
-        builder.Property(t => t.Phone);
-        builder.Property(t => t.Email);
-        builder.Property(t => t.BankAccount);
-        builder.Property(t => t.BankName);
-        builder.Property(t => t.Bik);
-        builder.Property(t => t.CorrespondentAccount);
 
         builder.Property(t => t.MaxBackgroundJobsParallelism)
             .IsRequired()

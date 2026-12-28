@@ -4,8 +4,10 @@ using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Identity.Application.Services;
 using Delobytes.App.Backend.Identity.Domain;
+using Delobytes.App.Backend.Identity.Domain.Constants;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using MediatR;
+using DomainEntities = Delobytes.App.Backend.Identity.Domain.Entities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -61,6 +63,7 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, RegisterR
     private readonly IPasswordHasher _passwordHasher;
     private readonly IUserTokenRepository _tokenRepository;
     private readonly IUserTokenHasher _tokenHasher;
+    private readonly IUserLegalAcceptanceRepository _userLegalAcceptanceRepository;
     private readonly IEmailOutbox _emailOutbox;
     private readonly IdentityOptions _options;
     private readonly TimeProvider _timeProvider;
@@ -71,6 +74,7 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, RegisterR
         IPasswordHasher passwordHasher,
         IUserTokenRepository tokenRepository,
         IUserTokenHasher tokenHasher,
+        IUserLegalAcceptanceRepository userLegalAcceptanceRepository,
         IEmailOutbox emailOutbox,
         IOptions<IdentityOptions> options,
         TimeProvider timeProvider,
@@ -80,6 +84,7 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, RegisterR
         _passwordHasher = passwordHasher;
         _tokenRepository = tokenRepository;
         _tokenHasher = tokenHasher;
+        _userLegalAcceptanceRepository = userLegalAcceptanceRepository;
         _emailOutbox = emailOutbox;
         _options = options.Value;
         _timeProvider = timeProvider;
@@ -124,6 +129,14 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, RegisterR
         };
 
         _userRepository.Add(user);
+        _userLegalAcceptanceRepository.Add(new DomainEntities.UserLegalAcceptance
+        {
+            Id = EntityId.New(),
+            UserId = user.Id,
+            OfferVersion = LegalDocumentVersions.Offer,
+            PrivacyPolicyVersion = LegalDocumentVersions.PrivacyPolicy,
+            AcceptedAt = now,
+        });
         await _userRepository.SaveChangesAsync(cancellationToken);
 
         await SendConfirmationAsync(user, now, cancellationToken);

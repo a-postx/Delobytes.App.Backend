@@ -2,6 +2,7 @@ using Delobytes.App.Backend.Contracts.Notifications;
 using Delobytes.App.Backend.Identity.Application.Commands;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Options;
+using Delobytes.App.Backend.Identity.Domain.Constants;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using Delobytes.Testing;
 using FluentAssertions;
@@ -20,8 +21,23 @@ public class RegisterCommandHandlerTests
     private readonly Mock<IPasswordHasher> _passwordHasher = new();
     private readonly Mock<IUserTokenRepository> _tokenRepository = new();
     private readonly Mock<IUserTokenHasher> _tokenHasher = new();
+    private readonly Mock<IUserLegalAcceptanceRepository> _acceptanceRepository = new();
+    private readonly List<UserLegalAcceptance> _addedAcceptances = new();
     private readonly Mock<IEmailOutbox> _emailOutbox = new();
     private readonly RegisterCommandHandler _handler;
+
+    private static RegisterCommand BuildCommand(
+        string email,
+        string password = "Secret123!",
+        string? displayName = null)
+    {
+        return new RegisterCommand
+        {
+            Email = email,
+            Password = password,
+            DisplayName = displayName,
+        };
+    }
 
     public RegisterCommandHandlerTests()
     {
@@ -33,12 +49,16 @@ public class RegisterCommandHandlerTests
         _userRepository
             .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(1);
+        _acceptanceRepository
+            .Setup(repository => repository.Add(It.IsAny<UserLegalAcceptance>()))
+            .Callback<UserLegalAcceptance>(acceptance => _addedAcceptances.Add(acceptance));
 
         _handler = new RegisterCommandHandler(
             _userRepository.Object,
             _passwordHasher.Object,
             _tokenRepository.Object,
             _tokenHasher.Object,
+            _acceptanceRepository.Object,
             _emailOutbox.Object,
             Microsoft.Extensions.Options.Options.Create(new IdentityOptions()),
             new FixedTimeProvider(Now),
@@ -64,7 +84,7 @@ public class RegisterCommandHandlerTests
 
         // Act
         RegisterResponse response = await _handler.Handle(
-            new RegisterCommand { Email = email, Password = "Secret123!", DisplayName = "Иван" },
+            BuildCommand(email, displayName: "Иван"),
             CancellationToken.None);
 
         // Assert
@@ -82,6 +102,12 @@ public class RegisterCommandHandlerTests
 
         _userRepository.Verify(r => r.Add(It.IsAny<User>()), Times.Once);
         _userRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        UserLegalAcceptance acceptance = Assert.Single(_addedAcceptances);
+        acceptance.Id.Should().NotBeEmpty();
+        acceptance.UserId.Should().Be(addedUser.Id);
+        acceptance.OfferVersion.Should().Be(LegalDocumentVersions.Offer);
+        acceptance.PrivacyPolicyVersion.Should().Be(LegalDocumentVersions.PrivacyPolicy);
+        acceptance.AcceptedAt.Should().Be(Now);
         _tokenRepository.Verify(r => r.Add(It.Is<UserToken>(t =>
             t.UserId == addedUser.Id
             && t.Purpose == UserTokenPurpose.EmailConfirmation
@@ -116,7 +142,7 @@ public class RegisterCommandHandlerTests
 
         // Act
         RegisterResponse response = await _handler.Handle(
-            new RegisterCommand { Email = email, Password = "Secret123!" },
+            BuildCommand(email),
             CancellationToken.None);
 
         // Assert
@@ -128,6 +154,7 @@ public class RegisterCommandHandlerTests
 
         _userRepository.Verify(r => r.Add(It.IsAny<User>()), Times.Never);
         _userRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _acceptanceRepository.Verify(repository => repository.Add(It.IsAny<UserLegalAcceptance>()), Times.Never);
         _emailOutbox.Verify(o => o.EnqueueAsync(It.IsAny<EmailRequest>(), It.IsAny<CancellationToken>()), Times.Never);
         _passwordHasher.Verify(h => h.Hash("Secret123!"), Times.Once);
     }
@@ -170,7 +197,7 @@ public class RegisterCommandHandlerTests
 
         // Act
         RegisterResponse response = await _handler.Handle(
-            new RegisterCommand { Email = email, Password = "NewPassword123!" },
+            BuildCommand(email, "NewPassword123!"),
             CancellationToken.None);
 
         // Assert
@@ -185,6 +212,7 @@ public class RegisterCommandHandlerTests
         _passwordHasher.Verify(h => h.Hash("NewPassword123!"), Times.Once);
 
         previous.ConsumedAt.Should().Be(Now);
+        _acceptanceRepository.Verify(repository => repository.Add(It.IsAny<UserLegalAcceptance>()), Times.Never);
         _tokenRepository.Verify(r => r.Add(It.Is<UserToken>(t =>
             t.UserId == existing.Id && t.TokenHash == "hashed-token")), Times.Once);
         _emailOutbox.Verify(o => o.EnqueueAsync(
@@ -229,7 +257,7 @@ public class RegisterCommandHandlerTests
 
         // Act
         RegisterResponse response = await _handler.Handle(
-            new RegisterCommand { Email = email, Password = "Secret123!" },
+            BuildCommand(email),
             CancellationToken.None);
 
         // Assert
@@ -261,7 +289,7 @@ public class RegisterCommandHandlerTests
 
         // Act
         RegisterResponse response = await _handler.Handle(
-            new RegisterCommand { Email = email, Password = "Secret123!" },
+            BuildCommand(email),
             CancellationToken.None);
 
         // Assert

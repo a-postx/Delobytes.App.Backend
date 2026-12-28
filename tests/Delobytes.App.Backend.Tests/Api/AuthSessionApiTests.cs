@@ -24,6 +24,8 @@ namespace Delobytes.App.Backend.Tests.Api;
 public sealed class AuthSessionApiTests : IClassFixture<AuthApiHost>
 {
     private const string Password = "Secret123!Ab";
+    private const string OfferVersion = "06.12.2026";
+    private const string PrivacyPolicyVersion = "06.12.2026";
     private const string RefreshCookieName = "delobytes_refresh";
 
     private readonly AuthApiHost _host;
@@ -39,7 +41,13 @@ public sealed class AuthSessionApiTests : IClassFixture<AuthApiHost>
         // Act
         using HttpResponseMessage response = await PostJsonAsync(
             "/api/auth/register",
-            new { email = UniqueEmail("cookie"), password = Password });
+            new
+            {
+                email = UniqueEmail("cookie"),
+                password = Password,
+                offerVersion = OfferVersion,
+                privacyPolicyVersion = PrivacyPolicyVersion,
+            });
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Accepted);
@@ -57,13 +65,13 @@ public sealed class AuthSessionApiTests : IClassFixture<AuthApiHost>
         string email = UniqueEmail("cookie-login");
         using HttpResponseMessage register = await PostJsonAsync(
             "/api/auth/register",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         register.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
         // Act
         using HttpResponseMessage response = await PostJsonAsync(
             "/api/auth/login",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -255,7 +263,7 @@ public sealed class AuthSessionApiTests : IClassFixture<AuthApiHost>
 
         using HttpResponseMessage login = await PostJsonAsync(
             "/api/auth/login",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         JsonElement loginBody = await ReadJsonAsync(login);
         string secondToken = loginBody.GetProperty("accessToken").GetString()!;
@@ -291,7 +299,7 @@ public sealed class AuthSessionApiTests : IClassFixture<AuthApiHost>
         (string firstToken, string firstCookie) = await RegisterWithSessionAsync("sessions", email);
         using HttpResponseMessage login = await PostJsonAsync(
             "/api/auth/login",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         JsonElement loginBody = await ReadJsonAsync(login);
         string secondToken = loginBody.GetProperty("accessToken").GetString()!;
@@ -339,7 +347,7 @@ public sealed class AuthSessionApiTests : IClassFixture<AuthApiHost>
 
         using HttpResponseMessage latestLogin = await PostJsonAsync(
             "/api/auth/login",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         latestLogin.StatusCode.Should().Be(HttpStatusCode.OK);
         string accessToken = (await ReadJsonAsync(latestLogin)).GetProperty("accessToken").GetString()!;
 
@@ -376,14 +384,14 @@ public sealed class AuthSessionApiTests : IClassFixture<AuthApiHost>
         {
             using HttpResponseMessage allowed = await PostJsonAsync(
                 "/api/auth/login",
-                new { email, password = Password });
+                new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
             allowed.StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
         // Act
         using HttpResponseMessage rejected = await PostJsonAsync(
             "/api/auth/login",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
 
         // Assert
         rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
@@ -399,7 +407,7 @@ public sealed class AuthSessionApiTests : IClassFixture<AuthApiHost>
         (string firstToken, string firstCookie) = await RegisterWithSessionAsync("password-revoke", email);
         using HttpResponseMessage secondLogin = await PostJsonAsync(
             "/api/auth/login",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         secondLogin.StatusCode.Should().Be(HttpStatusCode.OK);
         string secondToken = (await ReadJsonAsync(secondLogin)).GetProperty("accessToken").GetString()!;
         string secondCookie = GetRefreshCookie(secondLogin);
@@ -547,12 +555,12 @@ public sealed class AuthSessionApiTests : IClassFixture<AuthApiHost>
 
         using HttpResponseMessage register = await PostJsonAsync(
             "/api/auth/register",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         register.StatusCode.Should().Be(HttpStatusCode.Accepted);
 
         using HttpResponseMessage login = await PostJsonAsync(
             "/api/auth/login",
-            new { email, password = Password });
+            new { email, password = Password, offerVersion = OfferVersion, privacyPolicyVersion = PrivacyPolicyVersion });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
 
         JsonElement body = await ReadJsonAsync(login);

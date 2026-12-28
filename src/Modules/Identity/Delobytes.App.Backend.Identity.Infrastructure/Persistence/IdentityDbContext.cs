@@ -28,6 +28,10 @@ public class IdentityDbContext : TenantScopedDbContext
 
     public DbSet<TenantTaxProfile> TenantTaxProfiles => Set<TenantTaxProfile>();
 
+    public DbSet<IssuerRequisites> IssuerRequisites => Set<IssuerRequisites>();
+
+    public DbSet<UserLegalAcceptance> UserLegalAcceptances => Set<UserLegalAcceptance>();
+
     public DbSet<UserToken> UserTokens => Set<UserToken>();
 
     public DbSet<OAuthAuthorizationState> OAuthAuthorizationStates => Set<OAuthAuthorizationState>();

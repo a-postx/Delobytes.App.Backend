@@ -84,7 +84,15 @@ public sealed class BillingDocumentRenderer : IBillingDocumentRenderer
             html.AppendLine("<p>Срок оплаты: до " + Encode(invoice.DueAt.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)) + ".</p>");
         }
 
-        html.AppendLine("<div class=\"signatures\"><div>Руководитель: ____________________ / " + Encode(seller.DirectorName ?? string.Empty) + " /</div><div>Бухгалтер: ____________________</div></div>");
+        if (!string.IsNullOrWhiteSpace(seller.DirectorName) || !string.IsNullOrWhiteSpace(seller.Ogrn))
+        {
+            html.AppendLine("<div class=\"signatures\"><div>Руководитель: ____________________ / " + Encode(seller.DirectorName ?? string.Empty) + " /</div><div>Бухгалтер: ____________________</div></div>");
+        }
+        else
+        {
+            html.AppendLine("<div class=\"signatures\"><div>Исполнитель: ____________________ / " + Encode(seller.LegalName) + " /</div></div>");
+        }
+
         html.AppendLine("</body></html>");
 
         return html.ToString();
@@ -115,7 +123,8 @@ public sealed class BillingDocumentRenderer : IBillingDocumentRenderer
             AddLine(lines, $"ИНН {party.Inn}");
         }
 
-        AddLine(lines, party.Ogrn is null ? null : $"ОГРН {party.Ogrn}");
+        AddLine(lines, string.IsNullOrWhiteSpace(party.Ogrn) ? null : $"ОГРН {party.Ogrn}");
+        AddLine(lines, string.IsNullOrWhiteSpace(party.Ogrnip) ? null : $"ОГРНИП {party.Ogrnip}");
         AddLine(lines, party.LegalAddress);
         AddLine(lines, party.Phone is null ? null : $"Тел.: {party.Phone}");
         AddLine(lines, party.Email is null ? null : $"E-mail: {party.Email}");

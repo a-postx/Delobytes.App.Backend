@@ -23,8 +23,6 @@ public class BillingOptions
     /// </summary>
     public string? BackOfficeApiKey { get; set; }
 
-    public BillingSellerOptions Seller { get; set; } = new BillingSellerOptions();
-
     public List<BillingPlanSeedOptions> PaidPlans { get; set; } = CreateDefaultPaidPlans();
 
     private static BillingPlanSeedOptions CreateDefaultFreePlan()
@@ -86,42 +84,6 @@ public class BillingOptions
             },
         };
     }
-}
-
-/// <summary>
-/// Seller details printed on invoices and acts.
-/// </summary>
-public class BillingSellerOptions
-{
-    public string LegalName { get; set; } = string.Empty;
-
-    public string? LegalNameShort { get; set; }
-
-    public string Inn { get; set; } = string.Empty;
-
-    public string? Kpp { get; set; }
-
-    public string? Ogrn { get; set; }
-
-    public string? LegalAddress { get; set; }
-
-    public string? ActualAddress { get; set; }
-
-    public string? DirectorName { get; set; }
-
-    public string? Phone { get; set; }
-
-    public string? Email { get; set; }
-
-    public string? BankName { get; set; }
-
-    public string? Bik { get; set; }
-
-    public string? BankAccount { get; set; }
-
-    public string? CorrespondentAccount { get; set; }
-
-    public decimal VatRatePercent { get; set; }
 }
 
 /// <summary>

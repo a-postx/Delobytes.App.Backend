@@ -75,6 +75,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IInvitationRepository, Persistence.Repositories.InvitationRepository>();
         services.AddScoped<ITenantTaxProfileRepository, Persistence.Repositories.TenantTaxProfileRepository>();
         services.AddScoped<IUserTokenRepository, Persistence.Repositories.UserTokenRepository>();
+        services.AddScoped<IUserLegalAcceptanceRepository, Persistence.Repositories.UserLegalAcceptanceRepository>();
         services.AddScoped<IOAuthLoginRepository, Persistence.Repositories.OAuthLoginRepository>();
         services.AddScoped<ISessionRepository, Persistence.Repositories.SessionRepository>();
         services.AddScoped<IIdentityTransactionFactory, Persistence.IdentityTransactionFactory>();
@@ -88,6 +89,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ITenantTimeService, Services.TenantTimeService>();
         services.AddScoped<ITenantAlertRecipientProvider, Services.TenantAlertRecipientProvider>();
         services.AddScoped<ITenantBillingProfileProvider, Services.TenantBillingProfileProvider>();
+        services.AddScoped<IIssuerRequisitesProvider, Services.IssuerRequisitesProvider>();
 
         services.AddModuleDbContext<IdentityDbContext>((_, options) =>
             options.UseNpgsql(connectionString, npgsqlOptions =>

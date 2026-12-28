@@ -60,7 +60,12 @@ public static class BillingErrorCodes
     public static readonly ErrorCode BuyerRequisitesIncomplete = new ErrorCode(
         "billing.invoice.buyer_requisites_incomplete",
         422,
-        "Для выставления счёта заполните юридическое наименование и ИНН в настройках пространства.");
+        "Не удалось получить реквизиты покупателя для выставления счёта.");
+
+    public static readonly ErrorCode SellerRequisitesIncomplete = new ErrorCode(
+        "billing.invoice.seller_requisites_incomplete",
+        503,
+        "Выставление счёта временно недоступно: реквизиты продавца не заполнены.");
 
     public static readonly ErrorCode ActNotAvailable = new ErrorCode(
         "billing.invoice.act_not_available",

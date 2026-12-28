@@ -5,6 +5,7 @@ using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Models;
 using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Identity.Application.Services;
+using Delobytes.App.Backend.Identity.Domain.Constants;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using Delobytes.Testing;
 using FluentAssertions;
@@ -28,8 +29,10 @@ public class CompleteOAuthCallbackCommandHandlerTests
 
     private readonly Mock<IUserRepository> _userRepository = new();
     private readonly Mock<IOAuthLoginRepository> _loginRepository = new();
+    private readonly Mock<IUserLegalAcceptanceRepository> _acceptanceRepository = new();
     private readonly List<OAuthLoginTicket> _addedTickets = new();
     private readonly List<User> _addedUsers = new();
+    private readonly List<UserLegalAcceptance> _addedAcceptances = new();
     private readonly List<string> _authorizedCodes = new();
     private readonly List<string> _authorizedRedirectUris = new();
     private readonly List<string> _authorizedCodeVerifiers = new();
@@ -45,6 +48,9 @@ public class CompleteOAuthCallbackCommandHandlerTests
         _userRepository
             .Setup(repository => repository.Add(It.IsAny<User>()))
             .Callback<User>(user => _addedUsers.Add(user));
+        _acceptanceRepository
+            .Setup(repository => repository.Add(It.IsAny<UserLegalAcceptance>()))
+            .Callback<UserLegalAcceptance>(acceptance => _addedAcceptances.Add(acceptance));
     }
 
     private static OAuthAuthorizationState BuildState(
@@ -121,6 +127,7 @@ public class CompleteOAuthCallbackCommandHandlerTests
             providers,
             _userRepository.Object,
             _loginRepository.Object,
+            _acceptanceRepository.Object,
             Microsoft.Extensions.Options.Options.Create(new OAuthOptions()),
             new FixedTimeProvider(Now));
     }
@@ -196,6 +203,7 @@ public class CompleteOAuthCallbackCommandHandlerTests
         user.EmailConfirmedAt.Should().Be(Now);
 
         _addedUsers.Should().BeEmpty();
+        _addedAcceptances.Should().BeEmpty();
         _loginRepository.Verify(
             repository => repository.ConsumeStateAsync(
                 OAuthPkce.Hash(RawState),
@@ -248,6 +256,13 @@ public class CompleteOAuthCallbackCommandHandlerTests
         ticket.UserId.Should().Be(user.Id);
         ticket.TicketHash.Should().Be(OAuthPkce.Hash(response.Ticket));
         ticket.BindingHash.Should().Be(OAuthPkce.Hash(BindingToken));
+
+        UserLegalAcceptance acceptance = Assert.Single(_addedAcceptances);
+        acceptance.Id.Should().NotBeEmpty();
+        acceptance.UserId.Should().Be(user.Id);
+        acceptance.OfferVersion.Should().Be(LegalDocumentVersions.Offer);
+        acceptance.PrivacyPolicyVersion.Should().Be(LegalDocumentVersions.PrivacyPolicy);
+        acceptance.AcceptedAt.Should().Be(Now);
         _loginRepository.Verify(
             repository => repository.SaveChangesAsync(It.IsAny<CancellationToken>()),
             Times.Once);

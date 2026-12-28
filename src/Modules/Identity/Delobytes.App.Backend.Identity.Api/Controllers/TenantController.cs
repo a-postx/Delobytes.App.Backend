@@ -74,6 +74,10 @@ public class TenantController : TenantApiControllerBase
                 TenantId = tenantId,
                 LegalName = request.LegalName,
                 Inn = request.Inn,
+                Kpp = request.Kpp,
+                Ogrn = request.Ogrn,
+                Ogrnip = request.Ogrnip,
+                LegalAddress = request.LegalAddress,
             },
             cancellationToken);
 
@@ -514,15 +518,17 @@ public class UpdateMemberRoleRequestDto
 /// </summary>
 public class UpdateTenantLegalEntityRequest
 {
-    /// <summary>
-    /// Gets or sets the full legal name.
-    /// </summary>
     public string? LegalName { get; set; }
 
-    /// <summary>
-    /// Gets or sets the taxpayer identification number (ИНН).
-    /// </summary>
     public string? Inn { get; set; }
+
+    public string? Kpp { get; set; }
+
+    public string? Ogrn { get; set; }
+
+    public string? Ogrnip { get; set; }
+
+    public string? LegalAddress { get; set; }
 }
 
 /// <summary>

@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Errors;
+using Delobytes.App.Backend.Identity.Application.Errors;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using MediatR;
 
@@ -12,15 +13,17 @@ public class UpdateTenantLegalEntityCommand : IRequest<UpdateTenantLegalEntityRe
 {
     public Guid TenantId { get; set; }
 
-    /// <summary>
-    /// Gets or sets the full legal name.
-    /// </summary>
     public string? LegalName { get; set; }
 
-    /// <summary>
-    /// Gets or sets the taxpayer identification number (ИНН).
-    /// </summary>
     public string? Inn { get; set; }
+
+    public string? Kpp { get; set; }
+
+    public string? Ogrn { get; set; }
+
+    public string? Ogrnip { get; set; }
+
+    public string? LegalAddress { get; set; }
 
     /// <inheritdoc/>
     public Role[] AllowedRoles => new[] { Role.Administrator };
@@ -33,6 +36,14 @@ public class UpdateTenantLegalEntityResponse
     public string? LegalName { get; set; }
 
     public string? Inn { get; set; }
+
+    public string? Kpp { get; set; }
+
+    public string? Ogrn { get; set; }
+
+    public string? Ogrnip { get; set; }
+
+    public string? LegalAddress { get; set; }
 }
 
 public class UpdateTenantLegalEntityCommandHandler : IRequestHandler<UpdateTenantLegalEntityCommand, UpdateTenantLegalEntityResponse>
@@ -53,6 +64,10 @@ public class UpdateTenantLegalEntityCommandHandler : IRequestHandler<UpdateTenan
 
         tenant.LegalName = request.LegalName;
         tenant.Inn = request.Inn;
+        tenant.Kpp = request.Kpp;
+        tenant.Ogrn = request.Ogrn;
+        tenant.Ogrnip = request.Ogrnip;
+        tenant.LegalAddress = request.LegalAddress;
         tenant.UpdatedAt = _timeProvider.GetUtcNow();
 
         _tenantRepository.Update(tenant);
@@ -63,6 +78,10 @@ public class UpdateTenantLegalEntityCommandHandler : IRequestHandler<UpdateTenan
             TenantId = tenant.Id,
             LegalName = tenant.LegalName,
             Inn = tenant.Inn,
+            Kpp = tenant.Kpp,
+            Ogrn = tenant.Ogrn,
+            Ogrnip = tenant.Ogrnip,
+            LegalAddress = tenant.LegalAddress,
         };
     }
 }

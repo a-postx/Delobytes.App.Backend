@@ -1,11 +1,13 @@
 using System.Text.Json;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Identity;
+using Delobytes.App.Backend.Identity.Application.Errors;
 using Delobytes.App.Backend.Identity.Application.Interfaces;
 using Delobytes.App.Backend.Identity.Application.Models;
 using Delobytes.App.Backend.Identity.Application.Options;
 using Delobytes.App.Backend.Identity.Application.Services;
 using Delobytes.App.Backend.Identity.Domain;
+using Delobytes.App.Backend.Identity.Domain.Constants;
 using Delobytes.App.Backend.Identity.Domain.Entities;
 using MediatR;
 using Microsoft.Extensions.Options;
@@ -26,6 +28,7 @@ public class CompleteOAuthCallbackCommandHandler : IRequestHandler<CompleteOAuth
     private readonly IReadOnlyDictionary<OAuthProviderKind, IOAuthProvider> _providers;
     private readonly IUserRepository _userRepository;
     private readonly IOAuthLoginRepository _loginRepository;
+    private readonly IUserLegalAcceptanceRepository _userLegalAcceptanceRepository;
     private readonly OAuthOptions _options;
     private readonly TimeProvider _timeProvider;
 
@@ -33,12 +36,14 @@ public class CompleteOAuthCallbackCommandHandler : IRequestHandler<CompleteOAuth
         IEnumerable<IOAuthProvider> providers,
         IUserRepository userRepository,
         IOAuthLoginRepository loginRepository,
+        IUserLegalAcceptanceRepository userLegalAcceptanceRepository,
         IOptions<OAuthOptions> options,
         TimeProvider timeProvider)
     {
         _providers = providers.ToDictionary(provider => provider.Kind);
         _userRepository = userRepository;
         _loginRepository = loginRepository;
+        _userLegalAcceptanceRepository = userLegalAcceptanceRepository;
         _options = options.Value;
         _timeProvider = timeProvider;
     }
@@ -100,7 +105,19 @@ public class CompleteOAuthCallbackCommandHandler : IRequestHandler<CompleteOAuth
             throw new AppException(IdentityErrorCodes.OAuthLoginFailed);
         }
 
-        User? user = await ResolveOrCreateUserAsync(provider, userInfo, now, cancellationToken);
+        (User user, bool created) = await ResolveOrCreateUserAsync(provider, userInfo, now, cancellationToken);
+
+        if (created)
+        {
+            _userLegalAcceptanceRepository.Add(new UserLegalAcceptance
+            {
+                Id = EntityId.New(),
+                UserId = user.Id,
+                OfferVersion = LegalDocumentVersions.Offer,
+                PrivacyPolicyVersion = LegalDocumentVersions.PrivacyPolicy,
+                AcceptedAt = now,
+            });
+        }
 
         string ticket = OAuthPkce.CreateToken();
 
@@ -119,7 +136,7 @@ public class CompleteOAuthCallbackCommandHandler : IRequestHandler<CompleteOAuth
         return new CompleteOAuthCallbackResponse { Ticket = ticket };
     }
 
-    private async Task<User> ResolveOrCreateUserAsync(
+    private async Task<(User User, bool Created)> ResolveOrCreateUserAsync(
         IOAuthProvider provider,
         OAuthUserInfo userInfo,
         DateTimeOffset now,
@@ -147,7 +164,7 @@ public class CompleteOAuthCallbackCommandHandler : IRequestHandler<CompleteOAuth
                 user.ConfirmEmail(now);
             }
 
-            return user;
+            return (user, false);
         }
 
         if (!string.IsNullOrWhiteSpace(userInfo.Email))
@@ -181,6 +198,6 @@ public class CompleteOAuthCallbackCommandHandler : IRequestHandler<CompleteOAuth
 
         _userRepository.Add(user);
 
-        return user;
+        return (user, true);
     }
 }

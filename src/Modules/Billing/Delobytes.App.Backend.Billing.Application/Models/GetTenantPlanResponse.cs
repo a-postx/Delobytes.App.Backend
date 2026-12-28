@@ -173,6 +173,8 @@ public sealed class BillingPartySnapshot
 
     public string? Ogrn { get; set; }
 
+    public string? Ogrnip { get; set; }
+
     public string? LegalAddress { get; set; }
 
     public string? ActualAddress { get; set; }

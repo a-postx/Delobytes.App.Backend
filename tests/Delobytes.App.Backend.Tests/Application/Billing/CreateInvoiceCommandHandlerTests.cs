@@ -34,9 +34,31 @@ public sealed class CreateInvoiceCommandHandlerTests
     private readonly Mock<IBillingTransactionFactory> _transactionFactory = new();
     private readonly Mock<IBillingTransaction> _transaction = new();
     private readonly Mock<ITenantBillingProfileProvider> _profileProvider = new();
+    private readonly Mock<IIssuerRequisitesProvider> _issuerRequisitesProvider = new();
     private readonly BillingOptions _options;
+    private IssuerRequisitesSnapshot _issuerSnapshot = BuildIssuerSnapshot();
     private Invoice? _savedInvoice;
     private BillingAuditLog? _savedAudit;
+
+    private static IssuerRequisitesSnapshot BuildIssuerSnapshot(decimal vatRatePercent = 20m)
+    {
+        return new IssuerRequisitesSnapshot
+        {
+            Id = Guid.NewGuid(),
+            LegalForm = IssuerLegalForm.Organization,
+            LegalName = "ООО «Поставщик»",
+            Inn = "7707083893",
+            Kpp = "770001001",
+            Ogrn = "1027700132195",
+            LegalAddress = "Самара",
+            DirectorName = "Иванов",
+            BankName = "Банк",
+            BankAccount = "40702810000000000002",
+            Bik = "044525225",
+            CorrespondentAccount = "30101810400000000225",
+            VatRatePercent = vatRatePercent,
+        };
+    }
 
     public CreateInvoiceCommandHandlerTests()
     {
@@ -44,14 +66,11 @@ public sealed class CreateInvoiceCommandHandlerTests
         {
             InvoicePaymentTermDays = 7,
             InvoiceNumberPrefix = "СЧ",
-            Seller = new BillingSellerOptions
-            {
-                LegalName = "ООО «Поставщик»",
-                Inn = "7700000000",
-                Kpp = "770001001",
-                VatRatePercent = 20,
-            },
         };
+
+        _issuerRequisitesProvider
+            .Setup(provider => provider.GetActiveAsync(It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .Returns((DateTimeOffset _, CancellationToken _) => Task.FromResult<IssuerRequisitesSnapshot?>(_issuerSnapshot));
 
         _tenantContext.SetupGet(context => context.TenantId).Returns(TenantId);
         _userContext.SetupGet(context => context.UserId).Returns(UserId);
@@ -75,13 +94,10 @@ public sealed class CreateInvoiceCommandHandlerTests
             .ReturnsAsync(new TenantBillingProfile
             {
                 LegalName = "ООО «Покупатель»",
-                Inn = "7701234567",
+                Inn = "7712345671",
                 Kpp = "770101001",
+                Ogrn = "1027700132195",
                 LegalAddress = "Москва",
-                BankAccount = "40702810000000000001",
-                BankName = "Банк",
-                Bik = "044525225",
-                CorrespondentAccount = "30101810400000000225",
             });
         _invoiceRepository
             .Setup(repository => repository.FindOpenByTenantAsync(TenantId, It.IsAny<CancellationToken>()))
@@ -134,6 +150,7 @@ public sealed class CreateInvoiceCommandHandlerTests
             _sequenceStore.Object,
             _transactionFactory.Object,
             _profileProvider.Object,
+            _issuerRequisitesProvider.Object,
             Microsoft.Extensions.Options.Options.Create(_options),
             new FixedTimeProvider(Now));
     }
@@ -168,13 +185,17 @@ public sealed class CreateInvoiceCommandHandlerTests
         BillingPartySnapshot? buyer =
             JsonSerializer.Deserialize<BillingPartySnapshot>(invoice.BuyerSnapshotJson);
         buyer!.LegalName.Should().Be("ООО «Покупатель»");
-        buyer.Inn.Should().Be("7701234567");
-        buyer.Bik.Should().Be("044525225");
+        buyer.Inn.Should().Be("7712345671");
+        buyer.Ogrn.Should().Be("1027700132195");
+        buyer.Bik.Should().BeNull();
+        buyer.BankAccount.Should().BeNull();
 
         BillingPartySnapshot? seller =
             JsonSerializer.Deserialize<BillingPartySnapshot>(invoice.SellerSnapshotJson);
         seller!.LegalName.Should().Be("ООО «Поставщик»");
-        seller.Inn.Should().Be("7700000000");
+        seller.Inn.Should().Be("7707083893");
+        seller.Ogrn.Should().Be("1027700132195");
+        seller.Bik.Should().Be("044525225");
 
         _savedAudit!.Action.Should().Be("invoice.created");
         _savedAudit.ActorType.Should().Be("TenantUser");
@@ -228,28 +249,6 @@ public sealed class CreateInvoiceCommandHandlerTests
 
         AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
         exception.Code.Should().Be(BillingErrorCodes.PlanNotPurchasable);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("   ")]
-    public async Task Handle_BuyerLegalNameMissing_ThrowsBuyerRequisitesIncomplete(string? legalName)
-    {
-        Plan plan = BuildPlan();
-        _planRepository
-            .Setup(repository => repository.FindByCodeAsync("standard", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(plan);
-        _profileProvider
-            .Setup(provider => provider.GetAsync(TenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TenantBillingProfile { LegalName = legalName, Inn = "7701234567" });
-
-        Func<Task> act = () => BuildHandler().Handle(
-            new CreateInvoiceCommand { PlanCode = "standard" },
-            CancellationToken.None);
-
-        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
-        exception.Code.Should().Be(BillingErrorCodes.BuyerRequisitesIncomplete);
     }
 
     [Fact]
@@ -306,7 +305,7 @@ public sealed class CreateInvoiceCommandHandlerTests
     public async Task Handle_ZeroVatRate_StoresZeroVat()
     {
         Plan plan = BuildPlan(price: 1000m);
-        _options.Seller.VatRatePercent = 0;
+        _issuerSnapshot = BuildIssuerSnapshot(vatRatePercent: 0m);
         _planRepository
             .Setup(repository => repository.FindByCodeAsync("standard", It.IsAny<CancellationToken>()))
             .ReturnsAsync(plan);
@@ -317,6 +316,49 @@ public sealed class CreateInvoiceCommandHandlerTests
 
         response.VatAmount.Should().Be(0m);
         response.VatRatePercent.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_NoActiveSellerRequisites_ThrowsSellerRequisitesIncomplete()
+    {
+        Plan plan = BuildPlan();
+        _planRepository
+            .Setup(repository => repository.FindByCodeAsync("standard", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(plan);
+        _issuerRequisitesProvider
+            .Setup(provider => provider.GetActiveAsync(It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IssuerRequisitesSnapshot?)null);
+
+        Func<Task> act = () => BuildHandler().Handle(
+            new CreateInvoiceCommand { PlanCode = "standard" },
+            CancellationToken.None);
+
+        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
+        exception.Code.Should().Be(BillingErrorCodes.SellerRequisitesIncomplete);
+    }
+
+    [Fact]
+    public async Task Handle_IndividualEntrepreneurBuyerWithOgrnipAndNoKpp_CreatesInvoice()
+    {
+        Plan plan = BuildPlan();
+        _planRepository
+            .Setup(repository => repository.FindByCodeAsync("standard", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(plan);
+        _profileProvider
+            .Setup(provider => provider.GetAsync(TenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TenantBillingProfile
+            {
+                LegalName = "ИП Иванов И.И.",
+                Inn = "771234567859",
+                Ogrnip = "304500116000157",
+                LegalAddress = "Самара",
+            });
+
+        InvoiceResponse response = await BuildHandler().Handle(
+            new CreateInvoiceCommand { PlanCode = "standard" },
+            CancellationToken.None);
+
+        response.Status.Should().Be(InvoiceStatuses.Issued);
     }
 
     [Fact]

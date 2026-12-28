@@ -29,19 +29,11 @@ public class TenantBillingProfileProvider : ITenantBillingProfileProvider
         return new TenantBillingProfile
         {
             LegalName = tenant.LegalName,
-            LegalNameShort = tenant.LegalNameShort,
             Inn = tenant.Inn,
             Kpp = tenant.Kpp,
             Ogrn = tenant.Ogrn,
+            Ogrnip = tenant.Ogrnip,
             LegalAddress = tenant.LegalAddress,
-            ActualAddress = tenant.ActualAddress,
-            DirectorName = tenant.DirectorName,
-            Phone = tenant.Phone,
-            Email = tenant.Email,
-            BankAccount = tenant.BankAccount,
-            BankName = tenant.BankName,
-            Bik = tenant.Bik,
-            CorrespondentAccount = tenant.CorrespondentAccount,
         };
     }
 }

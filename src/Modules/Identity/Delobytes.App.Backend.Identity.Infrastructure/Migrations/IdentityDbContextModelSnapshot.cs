@@ -83,6 +83,98 @@ namespace Delobytes.App.Backend.Identity.Infrastructure.Migrations
                     b.ToTable("Invitations", "identity");
                 });
 
+            modelBuilder.Entity("Delobytes.App.Backend.Identity.Domain.Entities.IssuerRequisites", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActualAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("BankAccount")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("BankName")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Bik")
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)");
+
+                    b.Property<string>("CorrespondentAccount")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<string>("DirectorName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Inn")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)");
+
+                    b.Property<string>("Kpp")
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)");
+
+                    b.Property<string>("LegalAddress")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("LegalForm")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LegalName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("LegalNameShort")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Ogrn")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
+
+                    b.Property<string>("Ogrnip")
+                        .HasMaxLength(15)
+                        .HasColumnType("character varying(15)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTimeOffset>("ValidFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("VatRatePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ValidFrom")
+                        .IsUnique()
+                        .HasDatabaseName("IX_IssuerRequisites_ValidFrom");
+
+                    b.ToTable("IssuerRequisites", "identity");
+                });
+
             modelBuilder.Entity("Delobytes.App.Backend.Identity.Domain.Entities.OAuthAuthorizationState", b =>
                 {
                     b.Property<Guid>("Id")
@@ -179,21 +271,6 @@ namespace Delobytes.App.Backend.Identity.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<string>("ActualAddress")
-                        .HasColumnType("text");
-
-                    b.Property<string>("BankAccount")
-                        .HasColumnType("text");
-
-                    b.Property<string>("BankName")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Bik")
-                        .HasColumnType("text");
-
-                    b.Property<string>("CorrespondentAccount")
-                        .HasColumnType("text");
-
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -201,12 +278,6 @@ namespace Delobytes.App.Backend.Identity.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
-
-                    b.Property<string>("DirectorName")
-                        .HasColumnType("text");
-
-                    b.Property<string>("Email")
-                        .HasColumnType("text");
 
                     b.Property<string>("Inn")
                         .HasColumnType("text");
@@ -225,9 +296,6 @@ namespace Delobytes.App.Backend.Identity.Infrastructure.Migrations
                     b.Property<string>("LegalName")
                         .HasColumnType("text");
 
-                    b.Property<string>("LegalNameShort")
-                        .HasColumnType("text");
-
                     b.Property<int>("MaxBackgroundJobsParallelism")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -241,7 +309,7 @@ namespace Delobytes.App.Backend.Identity.Infrastructure.Migrations
                     b.Property<string>("Ogrn")
                         .HasColumnType("text");
 
-                    b.Property<string>("Phone")
+                    b.Property<string>("Ogrnip")
                         .HasColumnType("text");
 
                     b.Property<string>("TimeZone")
@@ -400,6 +468,35 @@ namespace Delobytes.App.Backend.Identity.Infrastructure.Migrations
                         .HasFilter("\"NormalizedEmail\" <> ''");
 
                     b.ToTable("Users", "identity");
+                });
+
+            modelBuilder.Entity("Delobytes.App.Backend.Identity.Domain.Entities.UserLegalAcceptance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("OfferVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("PrivacyPolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("UserLegalAcceptances", "identity");
                 });
 
             modelBuilder.Entity("Delobytes.App.Backend.Identity.Domain.Entities.UserRefreshToken", b =>
@@ -581,6 +678,15 @@ namespace Delobytes.App.Backend.Identity.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Delobytes.App.Backend.Identity.Domain.Entities.UserLegalAcceptance", b =>
+                {
+                    b.HasOne("Delobytes.App.Backend.Identity.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });
 
