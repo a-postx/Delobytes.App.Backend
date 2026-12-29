@@ -51,6 +51,14 @@ public partial class WorkerHostedServiceTests
             .Setup(r => r.GetPendingJobsAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<JobRun>());
 
+        _jobRunRepositoryMock
+            .Setup(r => r.HasRunningOzonOrdersJobAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        _jobRunRepositoryMock
+            .Setup(r => r.TryStartPendingAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
         _eventPublisherMock
             .Setup(p => p.PublishAsync(It.IsAny<It.IsAnyType>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
@@ -152,6 +160,63 @@ public partial class WorkerHostedServiceTests
                 It.Is<OrdersImportRequestedEvent>(e =>
                     e.JobRunId == pending.Id && e.ConnectionId == _connectionId),
                 It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Tick_ClaimRejected_SkipsJobAndPublishesNothing()
+    {
+        JobRun pending = BuildJobRun(JobType.WbOrdersImport);
+        SetupPending(pending);
+        _jobRunRepositoryMock
+            .Setup(r => r.TryStartPendingAsync(pending.Id, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        WorkerHostedService worker = BuildWorker();
+
+        await RunSingleTickAsync(worker);
+
+        _eventPublisherMock.Verify(
+            p => p.PublishAsync(It.IsAny<It.IsAnyType>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Tick_OzonOrdersJob_WhenSiblingOrdersRunIsRunning_WaitsWithoutClaiming()
+    {
+        JobRun pending = BuildJobRun(JobType.OzonOrdersImportFbs);
+        SetupPending(pending);
+        _jobRunRepositoryMock
+            .Setup(r => r.HasRunningOzonOrdersJobAsync(_connectionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        WorkerHostedService worker = BuildWorker();
+
+        await RunSingleTickAsync(worker);
+
+        _jobRunRepositoryMock.Verify(
+            r => r.TryStartPendingAsync(It.IsAny<Guid>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _eventPublisherMock.Verify(
+            p => p.PublishAsync(It.IsAny<It.IsAnyType>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Tick_WhenPublishingFails_RevertsClaimedJobToPending()
+    {
+        JobRun pending = BuildJobRun(JobType.WbOrdersImport);
+        SetupPending(pending);
+        _eventPublisherMock
+            .Setup(p => p.PublishAsync(It.IsAny<It.IsAnyType>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("broker unavailable"));
+
+        WorkerHostedService worker = BuildWorker();
+
+        await RunSingleTickAsync(worker);
+
+        _jobRunRepositoryMock.Verify(
+            r => r.RevertStartAsync(pending.Id, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 

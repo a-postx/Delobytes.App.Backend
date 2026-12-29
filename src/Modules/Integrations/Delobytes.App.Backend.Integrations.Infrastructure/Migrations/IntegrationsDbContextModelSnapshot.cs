@@ -197,7 +197,7 @@ namespace Delobytes.App.Backend.Integrations.Infrastructure.Migrations
                     b.HasIndex("ConnectionId", "JobType")
                         .IsUnique()
                         .HasDatabaseName("IX_JobRuns_ActivePerConnectionType")
-                        .HasFilter("\"Status\" IN (0, 1) AND \"NotBefore\" IS NULL");
+                        .HasFilter("\"Status\" = 1");
 
                     b.HasIndex("Status", "StartedAt")
                         .HasDatabaseName("IX_JobRuns_Status_StartedAt");

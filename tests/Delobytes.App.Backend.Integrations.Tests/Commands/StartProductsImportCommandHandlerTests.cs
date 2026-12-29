@@ -2,7 +2,6 @@ using Delobytes.App.Backend.Billing.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Integrations.Application.Commands;
-using Delobytes.App.Backend.Integrations.Application.Events;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
@@ -20,7 +19,6 @@ public class StartProductsImportCommandHandlerTests
     private readonly Mock<IConnectionRepository> _connectionRepo = new();
     private readonly Mock<IJobRunRepository> _jobRunRepo = new();
     private readonly Mock<ISyncCheckpointRepository> _syncCheckpointRepo = new();
-    private readonly Mock<IEventPublisher> _eventPublisher = new();
     private readonly Mock<IChannelJobTypeRegistry> _jobTypeRegistry = new();
     private readonly Mock<ITenantEntitlementsProvider> _entitlementsProvider = new();
     private readonly Mock<IUserContext> _userContext = new();
@@ -40,9 +38,7 @@ public class StartProductsImportCommandHandlerTests
 
         return new StartProductsImportCommandHandler(
             _connectionRepo.Object,
-            _jobRunRepo.Object,
             _syncCheckpointRepo.Object,
-            _eventPublisher.Object,
             jobRunStarter,
             _jobTypeRegistry.Object,
             _entitlementsProvider.Object,
@@ -98,10 +94,6 @@ public class StartProductsImportCommandHandlerTests
         _connectionRepo
             .Setup(r => r.FindByIdWithTemplateAsync(connection.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(connection);
-
-        _jobRunRepo
-            .Setup(r => r.HasActiveJobAsync(connection.Id, JobType.ProductsImport, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
 
         _jobRunRepo
             .Setup(r => r.CreateAsync(It.IsAny<JobRun>(), It.IsAny<CancellationToken>()))
@@ -203,10 +195,6 @@ public class StartProductsImportCommandHandlerTests
             .ReturnsAsync(connection);
 
         _jobRunRepo
-            .Setup(r => r.HasActiveJobAsync(connection.Id, JobType.OzonProductsImport, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
-
-        _jobRunRepo
             .Setup(r => r.CreateAsync(It.IsAny<JobRun>(), It.IsAny<CancellationToken>()))
             .Callback<JobRun, CancellationToken>((j, _) => savedJobRun = j)
             .ReturnsAsync((JobRun j, CancellationToken _) => j);
@@ -232,37 +220,6 @@ public class StartProductsImportCommandHandlerTests
 
         savedCheckpoint.Should().NotBeNull();
         savedCheckpoint!.JobType.Should().Be(JobType.OzonProductsImport);
-
-        _jobRunRepo.Verify(
-            r => r.HasActiveJobAsync(connection.Id, JobType.OzonProductsImport, It.IsAny<CancellationToken>()),
-            Times.Once);
-
-        _jobRunRepo.Verify(
-            r => r.HasActiveJobAsync(connection.Id, JobType.ProductsImport, It.IsAny<CancellationToken>()),
-            Times.Never);
-    }
-
-    [Fact]
-    public async Task Handle_DuplicateActiveJob_ThrowsJobAlreadyRunning()
-    {
-        Connection connection = BuildConnection();
-
-        _connectionRepo
-            .Setup(r => r.FindByIdWithTemplateAsync(connection.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(connection);
-
-        _jobRunRepo
-            .Setup(r => r.HasActiveJobAsync(connection.Id, JobType.ProductsImport, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
-
-        StartProductsImportCommandHandler handler = CreateHandler();
-
-        Func<Task> act = () => handler.Handle(
-            new StartProductsImportCommand { ConnectionId = connection.Id },
-            CancellationToken.None);
-
-        AppException exception = (await act.Should().ThrowAsync<AppException>()).Which;
-        exception.Code.Should().Be(IntegrationsErrorCodes.JobAlreadyRunning);
     }
 
     [Fact]
@@ -371,74 +328,6 @@ public class StartProductsImportCommandHandlerTests
         _syncCheckpointRepo.Verify(
             r => r.UpsertAsync(It.IsAny<SyncCheckpoint>(), It.IsAny<CancellationToken>()),
             Times.Never);
-    }
-
-    [Fact]
-    public async Task Handle_ValidRequest_PublishesProductsImportRequestedEvent()
-    {
-        Connection connection = BuildConnection();
-        ProductsImportRequestedEvent? publishedEvent = null;
-
-        SetupHappyPathUpToJobCreation(connection);
-
-        _syncCheckpointRepo
-            .Setup(r => r.GetAsync(connection.Id, JobType.ProductsImport, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new SyncCheckpoint
-            {
-                Id = Guid.NewGuid(),
-                ConnectionId = connection.Id,
-                JobType = JobType.ProductsImport,
-                LastSuccessAt = DateTimeOffset.UtcNow,
-            });
-
-        _eventPublisher
-            .Setup(p => p.PublishAsync(It.IsAny<ProductsImportRequestedEvent>(), It.IsAny<CancellationToken>()))
-            .Callback<ProductsImportRequestedEvent, CancellationToken>((e, _) => publishedEvent = e)
-            .Returns(Task.CompletedTask);
-
-        _userContext.Setup(u => u.UserId).Returns((Guid?)null);
-
-        StartProductsImportCommandHandler handler = CreateHandler();
-        StartProductsImportResponse result = await handler.Handle(
-            new StartProductsImportCommand { ConnectionId = connection.Id },
-            CancellationToken.None);
-
-        publishedEvent.Should().NotBeNull();
-        publishedEvent!.ConnectionId.Should().Be(connection.Id);
-        publishedEvent.JobRunId.Should().Be(result.JobRunId);
-    }
-
-    [Fact]
-    public async Task Handle_PublishFails_ReturnsResponseWithoutThrowing()
-    {
-        Connection connection = BuildConnection();
-
-        SetupHappyPathUpToJobCreation(connection);
-
-        _syncCheckpointRepo
-            .Setup(r => r.GetAsync(connection.Id, JobType.ProductsImport, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new SyncCheckpoint
-            {
-                Id = Guid.NewGuid(),
-                ConnectionId = connection.Id,
-                JobType = JobType.ProductsImport,
-                LastSuccessAt = DateTimeOffset.UtcNow,
-            });
-
-        _eventPublisher
-            .Setup(p => p.PublishAsync(It.IsAny<ProductsImportRequestedEvent>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("RabbitMQ недоступен"));
-
-        _userContext.Setup(u => u.UserId).Returns((Guid?)null);
-
-        StartProductsImportCommandHandler handler = CreateHandler();
-
-        // Публикация упала, но JobRun уже сохранён — exception не должен пробрасываться наружу.
-        Func<Task> act = () => handler.Handle(
-            new StartProductsImportCommand { ConnectionId = connection.Id },
-            CancellationToken.None);
-
-        await act.Should().NotThrowAsync();
     }
 
     [Fact]

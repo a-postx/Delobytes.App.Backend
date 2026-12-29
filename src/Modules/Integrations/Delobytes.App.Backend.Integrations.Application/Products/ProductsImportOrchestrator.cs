@@ -122,8 +122,7 @@ public class ProductsImportOrchestrator
             // look unlisted.
             jobRun.StartedAt ??= _timeProvider.GetUtcNow();
 
-            // The run has been dispatched, so its deferral is spent; a leftover future NotBefore
-            // keeps the row out of the active-run unique index.
+            // The run has been dispatched, so its deferral is spent.
             jobRun.NotBefore = null;
 
             await _jobRunRepository.UpdateAsync(jobRun, cancellationToken);

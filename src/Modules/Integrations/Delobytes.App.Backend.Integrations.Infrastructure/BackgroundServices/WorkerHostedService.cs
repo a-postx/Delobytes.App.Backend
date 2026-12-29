@@ -5,6 +5,8 @@ using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Application.Options;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
+using Delobytes.App.Backend.Integrations.Domain.Enums;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -152,7 +154,7 @@ public class WorkerHostedService : BackgroundService
 
             foreach (JobRun jobRun in pendingJobs)
             {
-                await DispatchAsync(jobRun, eventPublisher, correlationScope, cancellationToken);
+                await DispatchAsync(jobRun, jobRunRepository, eventPublisher, correlationScope, now, cancellationToken);
             }
         }
         finally
@@ -163,42 +165,95 @@ public class WorkerHostedService : BackgroundService
 
     private async Task DispatchAsync(
         JobRun jobRun,
+        IJobRunRepository jobRunRepository,
         IEventPublisher eventPublisher,
         ICorrelationScope correlationScope,
+        DateTimeOffset now,
         CancellationToken cancellationToken)
     {
         using (correlationScope.BeginNew())
         {
             ChannelJobKind? kind = _jobTypes.ResolveKind(jobRun.JobType);
 
-            switch (kind)
+            if (kind == null)
             {
-                case ChannelJobKind.ProductsImport:
-                    await eventPublisher.PublishAsync(
-                        new ProductsImportRequestedEvent { JobRunId = jobRun.Id, ConnectionId = jobRun.ConnectionId },
-                        cancellationToken);
-                    break;
+                _logger.LogWarning(
+                    "WorkerHostedService: JobRun {JobRunId} has unsupported JobType {JobType}, cannot dispatch.",
+                    jobRun.Id,
+                    jobRun.JobType);
+                return;
+            }
 
-                case ChannelJobKind.FinanceImport:
-                    await eventPublisher.PublishAsync(
-                        new FinanceEntriesImportRequestedEvent { JobRunId = jobRun.Id, ConnectionId = jobRun.ConnectionId },
-                        cancellationToken);
-                    break;
+            if (jobRun.JobType is JobType.OzonOrdersImportFbo or JobType.OzonOrdersImportFbs
+                && await jobRunRepository.HasRunningOzonOrdersJobAsync(jobRun.ConnectionId, cancellationToken))
+            {
+                _logger.LogDebug(
+                    "WorkerHostedService: JobRun {JobRunId} waits because another Ozon orders run is already running on connection {ConnectionId}.",
+                    jobRun.Id,
+                    jobRun.ConnectionId);
+                return;
+            }
 
-                case ChannelJobKind.OrdersImport:
-                    // One event type for every orders import flavour: the consumer reads the job
-                    // type (and therefore the channel fetchers) from the JobRun itself.
-                    await eventPublisher.PublishAsync(
-                        new OrdersImportRequestedEvent { JobRunId = jobRun.Id, ConnectionId = jobRun.ConnectionId },
-                        cancellationToken);
-                    break;
+            bool claimed;
 
-                default:
-                    _logger.LogWarning(
-                        "WorkerHostedService: JobRun {JobRunId} has unsupported JobType {JobType}, cannot dispatch.",
-                        jobRun.Id,
-                        jobRun.JobType);
-                    return;
+            try
+            {
+                claimed = await jobRunRepository.TryStartPendingAsync(jobRun.Id, now, cancellationToken);
+            }
+            catch (DbUpdateException ex)
+            {
+                // A concurrent dispatcher claimed the same stream first: the unique index on
+                // Running rows rejected this claim and the row stays Pending for the next tick.
+                _logger.LogDebug(
+                    ex,
+                    "WorkerHostedService: JobRun {JobRunId} ({JobType}) could not be claimed for connection {ConnectionId}.",
+                    jobRun.Id,
+                    jobRun.JobType,
+                    jobRun.ConnectionId);
+                return;
+            }
+
+            if (!claimed)
+            {
+                _logger.LogDebug(
+                    "WorkerHostedService: JobRun {JobRunId} is no longer Pending, skipping dispatch.",
+                    jobRun.Id);
+                return;
+            }
+
+            try
+            {
+                switch (kind.Value)
+                {
+                    case ChannelJobKind.ProductsImport:
+                        await eventPublisher.PublishAsync(
+                            new ProductsImportRequestedEvent { JobRunId = jobRun.Id, ConnectionId = jobRun.ConnectionId },
+                            cancellationToken);
+                        break;
+
+                    case ChannelJobKind.FinanceImport:
+                        await eventPublisher.PublishAsync(
+                            new FinanceEntriesImportRequestedEvent { JobRunId = jobRun.Id, ConnectionId = jobRun.ConnectionId },
+                            cancellationToken);
+                        break;
+
+                    case ChannelJobKind.OrdersImport:
+                        // One event type for every orders import flavour: the consumer reads the job
+                        // type (and therefore the channel fetchers) from the JobRun itself.
+                        await eventPublisher.PublishAsync(
+                            new OrdersImportRequestedEvent { JobRunId = jobRun.Id, ConnectionId = jobRun.ConnectionId },
+                            cancellationToken);
+                        break;
+
+                    default:
+                        await jobRunRepository.RevertStartAsync(jobRun.Id, CancellationToken.None);
+                        return;
+                }
+            }
+            catch
+            {
+                await jobRunRepository.RevertStartAsync(jobRun.Id, CancellationToken.None);
+                throw;
             }
 
             _logger.LogInformation(

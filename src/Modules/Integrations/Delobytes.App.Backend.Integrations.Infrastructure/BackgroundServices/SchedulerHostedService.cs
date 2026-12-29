@@ -1,6 +1,5 @@
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
-using Delobytes.App.Backend.Contracts.Tenancy;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Application.Options;
@@ -15,10 +14,12 @@ using NCrontab;
 namespace Delobytes.App.Backend.Integrations.Infrastructure.BackgroundServices;
 
 /// <summary>
-/// Ticks on a fixed interval and, for every due <see cref="JobSchedule"/> across every tenant,
-/// creates a Pending <see cref="JobRun"/> (plus its type-specific row) and advances the
-/// schedule's NextRunAt. Does not publish any message itself: dispatch (and therefore the
-/// per-tenant parallelism limit) is enforced exclusively by <see cref="WorkerHostedService"/>.
+/// Producer side of the background job pipeline: ticks on a fixed interval and, for every due
+/// <see cref="JobSchedule"/> across every tenant, materialises the occurrence as a Pending
+/// <see cref="JobRun"/> and advances the schedule. It does not check active runs, tenant
+/// parallelism or rate-limit slots: the queue is durable and <see cref="WorkerHostedService"/>
+/// decides when a Pending run may start. Each due occurrence is queued as-is (overlap policy
+/// "queue"); a schedule only fires once per NextRunAt because the tick advances it.
 /// </summary>
 public class SchedulerHostedService : BackgroundService
 {
@@ -116,11 +117,8 @@ public class SchedulerHostedService : BackgroundService
         try
         {
             IConnectionRepository connectionRepository = scope.ServiceProvider.GetRequiredService<IConnectionRepository>();
-            IJobRunRepository jobRunRepository = scope.ServiceProvider.GetRequiredService<IJobRunRepository>();
             IJobScheduleRepository scheduleRepository = scope.ServiceProvider.GetRequiredService<IJobScheduleRepository>();
             ITenantSettingsProvider tenantSettingsProvider = scope.ServiceProvider.GetRequiredService<ITenantSettingsProvider>();
-            ITenantEntitlementsProvider entitlementsProvider =
-                scope.ServiceProvider.GetRequiredService<ITenantEntitlementsProvider>();
             JobRunStarter jobRunStarter = scope.ServiceProvider.GetRequiredService<JobRunStarter>();
 
             Connection? connection = await connectionRepository.FindByIdWithTemplateAsync(schedule.ConnectionId, cancellationToken);
@@ -155,79 +153,6 @@ public class SchedulerHostedService : BackgroundService
                 return;
             }
 
-            // Tenant-wide parallelism is enforced here (not only at dispatch time): creating a
-            // Pending JobRun while the tenant's slot is already full would just sit in the table
-            // until WorkerHostedService's own check lets it through, masking why the schedule
-            // "did not fire" from an operator's point of view.
-            TenantEntitlements entitlements = await entitlementsProvider.GetAsync(cancellationToken);
-
-            if (!entitlements.HasServiceAccess)
-            {
-                _logger.LogDebug(
-                    "SchedulerHostedService: schedule {ScheduleId} skipped, tenant {TenantId} subscription status {Status} has no service access.",
-                    schedule.Id,
-                    schedule.TenantId,
-                    entitlements.Status);
-                return;
-            }
-
-            int parallelism = entitlements.MaxBackgroundJobsParallelism;
-            int runningCount = await jobRunRepository.CountRunningJobsAsync(schedule.TenantId, cancellationToken);
-
-            if (runningCount >= parallelism)
-            {
-                _logger.LogDebug(
-                    "SchedulerHostedService: schedule {ScheduleId} skipped, tenant {TenantId} parallelism " +
-                    "limit ({Parallelism}) reached, {RunningCount} job(s) already running.",
-                    schedule.Id,
-                    schedule.TenantId,
-                    parallelism,
-                    runningCount);
-                return;
-            }
-
-            bool hasActiveJob;
-
-            if (SerializesOrdersJobTypes(channelCode))
-            {
-                // FBO and FBS share one connection and must never run concurrently: they fetch
-                // overlapping order_number ranges and write to the same Order row.
-                hasActiveJob = await jobRunRepository.HasActiveOzonOrdersJobAsync(schedule.ConnectionId, cancellationToken);
-
-                if (hasActiveJob)
-                {
-                    _logger.LogDebug(
-                        "SchedulerHostedService: schedule {ScheduleId} (JobType {JobType}) skipped, another Ozon orders job " +
-                        "is already active on connection {ConnectionId} (sequential execution enforced).",
-                        schedule.Id,
-                        schedule.JobType,
-                        schedule.ConnectionId);
-                    return;
-                }
-            }
-            else
-            {
-                hasActiveJob = await jobRunRepository.HasActiveJobAsync(schedule.ConnectionId, schedule.JobType, cancellationToken);
-
-                if (hasActiveJob)
-                {
-                    // NextRunAt is deliberately left untouched: the schedule stays due and is
-                    // re-evaluated on every subsequent tick until the in-flight job frees the slot.
-                    _logger.LogDebug(
-                        "SchedulerHostedService: schedule {ScheduleId} skipped, an active job already exists for connection {ConnectionId}.",
-                        schedule.Id,
-                        schedule.ConnectionId);
-                    return;
-                }
-            }
-
-            bool hasSlot = await HasRateLimitSlotAsync(scope, schedule, connection, channelCode, now, cancellationToken);
-
-            if (!hasSlot)
-            {
-                return;
-            }
-
             JobRun jobRun = await jobRunStarter.CreatePendingAsync(
                 schedule.ConnectionId,
                 schedule.JobType,
@@ -235,7 +160,7 @@ public class SchedulerHostedService : BackgroundService
                 cancellationToken);
 
             _logger.LogInformation(
-                "SchedulerHostedService: created JobRun {JobRunId} ({JobType}) for connection {ConnectionId} from schedule {ScheduleId}.",
+                "SchedulerHostedService: queued JobRun {JobRunId} ({JobType}) for connection {ConnectionId} from schedule {ScheduleId}.",
                 jobRun.Id,
                 schedule.JobType,
                 schedule.ConnectionId,
@@ -247,66 +172,6 @@ public class SchedulerHostedService : BackgroundService
         {
             tenantContext.Clear();
         }
-    }
-
-    /// <summary>
-    /// True when the schedule belongs to an Ozon connection and drives either of the two orders
-    /// job types (FBO or FBS) that must never run concurrently on the same connection.
-    /// </summary>
-    private static bool SerializesOrdersJobTypes(string? channelCode)
-    {
-        return ChannelCatalog.TryGet(channelCode, out ChannelDescriptor descriptor)
-            && descriptor.SerializesOrdersJobTypes;
-    }
-
-    /// <summary>
-    /// Pre-check that keeps an obviously throttled job from being created at all: the worker would
-    /// dispatch it, the fetcher would hit the limiter on its first request and the run would fail
-    /// or stop immediately. Returns <c>false</c> when the tick must be skipped, leaving NextRunAt
-    /// untouched so the schedule is retried on the next tick.
-    /// </summary>
-    private async Task<bool> HasRateLimitSlotAsync(
-        IServiceScope scope,
-        JobSchedule schedule,
-        Connection connection,
-        string? channelCode,
-        DateTimeOffset now,
-        CancellationToken cancellationToken)
-    {
-        string? method = _jobTypes.GetRateLimitMethod(channelCode, schedule.JobType);
-
-        if (method == null
-            || !ChannelCatalog.TryGet(channelCode, out ChannelDescriptor descriptor))
-        {
-            return true;
-        }
-
-        // Limiters are keyed by the catalogue's canonical code, which is also what keys their
-        // buckets: the template's stored code is not guaranteed to match its casing.
-        IChannelRateLimiter rateLimiter = scope.ServiceProvider
-            .GetRequiredKeyedService<IChannelRateLimiter>(descriptor.Code);
-
-        RateLimitScope rateLimitScope = new RateLimitScope(
-            descriptor.Code,
-            connection.ApiKey,
-            method);
-
-        DateTimeOffset? nextAllowedAt = await rateLimiter.GetNextRequestAllowedAtAsync(rateLimitScope, cancellationToken);
-
-        if (nextAllowedAt is not null && nextAllowedAt > now)
-        {
-            // Ждём, не пишем в базу каждый тик, когда очевидно что джоба будет завалена лимитером
-            _logger.LogDebug(
-                "SchedulerHostedService: schedule {ScheduleId} skipped, rate limiter slot for channel " +
-                "'{ChannelCode}' and connection {ConnectionId} is not available until {NextAllowedAt:O}.",
-                schedule.Id,
-                channelCode,
-                schedule.ConnectionId,
-                nextAllowedAt);
-            return false;
-        }
-
-        return true;
     }
 
     private async Task AdvanceScheduleAsync(

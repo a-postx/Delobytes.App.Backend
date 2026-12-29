@@ -923,4 +923,132 @@ public partial class JobRunRepositoryTests
             (await repository.HasActiveOzonOrdersJobAsync(Guid.NewGuid(), default)).Should().BeFalse();
         }
     }
+
+    // ── Running-only dispatch gate and atomic claim ─────────────────────────────────
+
+    [Theory]
+    [InlineData(JobType.OzonOrdersImportFbo, JobStatus.Running, true)]
+    [InlineData(JobType.OzonOrdersImportFbs, JobStatus.Running, true)]
+    [InlineData(JobType.OzonOrdersImportFbo, JobStatus.Pending, false)]
+    [InlineData(JobType.OzonOrdersImportFbs, JobStatus.Pending, false)]
+    [InlineData(JobType.WbOrdersImport, JobStatus.Running, false)]
+    public async Task HasRunningOzonOrdersJobAsync_ReportsOnlyRunningOzonOrdersRuns(
+        JobType jobType, JobStatus status, bool expected)
+    {
+        Guid tenantId = Guid.NewGuid();
+        using (IntegrationsDbContext context = new IntegrationsDbContext(IntegrationsTestData.Options("jobrun-repo"), IntegrationsTestData.Tenant(tenantId).Object))
+        {
+            Connection connection = IntegrationsTestData.Connection(Guid.NewGuid());
+            context.Connections.Add(connection);
+            context.JobRuns.Add(IntegrationsTestData.JobRun(connection.Id, jobType, status, DateTimeOffset.UtcNow));
+            await context.SaveChangesAsync();
+            JobRunRepository repository = new JobRunRepository(context);
+
+            (await repository.HasRunningOzonOrdersJobAsync(connection.Id, default)).Should().Be(expected);
+        }
+    }
+
+    [Fact]
+    public async Task TryStartPendingAsync_ClaimsPendingRun_SetsRunningAndClearsNotBefore()
+    {
+        Guid tenantId = Guid.NewGuid();
+        DateTimeOffset now = new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero);
+        DateTimeOffset startedAt = now.AddMinutes(1);
+        JobRun run;
+        DbContextOptions<IntegrationsDbContext> options = IntegrationsTestData.Options("jobrun-repo");
+
+        using (IntegrationsDbContext context = new IntegrationsDbContext(options, IntegrationsTestData.Tenant(tenantId).Object))
+        {
+            Connection connection = IntegrationsTestData.Connection(Guid.NewGuid());
+            context.Connections.Add(connection);
+            run = IntegrationsTestData.JobRun(connection.Id, JobType.WbFinanceReportImport, JobStatus.Pending, now);
+            run.NotBefore = now.AddMinutes(5);
+            context.JobRuns.Add(run);
+            await context.SaveChangesAsync();
+        }
+
+        using (IntegrationsDbContext context = new IntegrationsDbContext(options, IntegrationsTestData.Tenant(tenantId).Object))
+        {
+            JobRunRepository repository = new JobRunRepository(context);
+
+            bool claimed = await repository.TryStartPendingAsync(run.Id, startedAt, CancellationToken.None);
+
+            claimed.Should().BeTrue();
+        }
+
+        using (IntegrationsDbContext context = new IntegrationsDbContext(options, IntegrationsTestData.Tenant(tenantId).Object))
+        {
+            JobRun? persisted = await context.JobRuns.FirstAsync(j => j.Id == run.Id, CancellationToken.None);
+
+            persisted.Status.Should().Be(JobStatus.Running);
+            persisted.StartedAt.Should().Be(startedAt);
+            persisted.NotBefore.Should().BeNull();
+        }
+    }
+
+    [Theory]
+    [InlineData(JobStatus.Running)]
+    [InlineData(JobStatus.Success)]
+    [InlineData(JobStatus.Failed)]
+    [InlineData(JobStatus.Cancelled)]
+    public async Task TryStartPendingAsync_WhenRunIsNotPending_ReturnsFalse(JobStatus status)
+    {
+        Guid tenantId = Guid.NewGuid();
+        DbContextOptions<IntegrationsDbContext> options = IntegrationsTestData.Options("jobrun-repo");
+        JobRun run;
+
+        using (IntegrationsDbContext context = new IntegrationsDbContext(options, IntegrationsTestData.Tenant(tenantId).Object))
+        {
+            Connection connection = IntegrationsTestData.Connection(Guid.NewGuid());
+            context.Connections.Add(connection);
+            run = IntegrationsTestData.JobRun(connection.Id, JobType.WbOrdersImport, status, DateTimeOffset.UtcNow);
+            context.JobRuns.Add(run);
+            await context.SaveChangesAsync();
+        }
+
+        using (IntegrationsDbContext context = new IntegrationsDbContext(options, IntegrationsTestData.Tenant(tenantId).Object))
+        {
+            JobRunRepository repository = new JobRunRepository(context);
+
+            bool claimed = await repository.TryStartPendingAsync(run.Id, DateTimeOffset.UtcNow, CancellationToken.None);
+
+            claimed.Should().BeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task RevertStartAsync_ReturnsClaimedRunToPending()
+    {
+        Guid tenantId = Guid.NewGuid();
+        DateTimeOffset now = new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero);
+        DbContextOptions<IntegrationsDbContext> options = IntegrationsTestData.Options("jobrun-repo");
+        JobRun run;
+
+        using (IntegrationsDbContext context = new IntegrationsDbContext(options, IntegrationsTestData.Tenant(tenantId).Object))
+        {
+            Connection connection = IntegrationsTestData.Connection(Guid.NewGuid());
+            context.Connections.Add(connection);
+            run = IntegrationsTestData.JobRun(connection.Id, JobType.WbOrdersImport, JobStatus.Running, now);
+            run.StartedAt = now;
+            run.NotBefore = now;
+            context.JobRuns.Add(run);
+            await context.SaveChangesAsync();
+        }
+
+        using (IntegrationsDbContext context = new IntegrationsDbContext(options, IntegrationsTestData.Tenant(tenantId).Object))
+        {
+            JobRunRepository repository = new JobRunRepository(context);
+
+            await repository.RevertStartAsync(run.Id, CancellationToken.None);
+        }
+
+        using (IntegrationsDbContext context = new IntegrationsDbContext(options, IntegrationsTestData.Tenant(tenantId).Object))
+        {
+            JobRun? persisted = await context.JobRuns.FirstAsync(j => j.Id == run.Id, CancellationToken.None);
+
+            persisted.Status.Should().Be(JobStatus.Pending);
+            persisted.StartedAt.Should().BeNull();
+            persisted.NotBefore.Should().BeNull();
+        }
+    }
 }

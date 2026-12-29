@@ -181,9 +181,7 @@ public class FinanceImportOrchestrator
 
         if (run.NotBefore != null)
         {
-            // The run has been dispatched, so its deferral is spent. A future NotBefore left on a
-            // Running row would drop it out of IX_JobRuns_ActivePerConnectionType, which filters on
-            // "NotBefore IS NULL", and the database would stop guarding against a second active run.
+            // The run has been dispatched, so its deferral is spent.
             run.NotBefore = null;
             await _jobRuns.UpdateAsync(run, cancellationToken);
         }

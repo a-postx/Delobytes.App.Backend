@@ -94,6 +94,45 @@ internal sealed class FakeJobRunRepository : IJobRunRepository
         return Task.FromResult(false);
     }
 
+    public Task<bool> HasRunningOzonOrdersJobAsync(Guid connectionId, CancellationToken cancellationToken)
+    {
+        bool running = _runs.Values.Any(run =>
+            run.ConnectionId == connectionId
+            && (run.JobType == JobType.OzonOrdersImportFbo || run.JobType == JobType.OzonOrdersImportFbs)
+            && run.Status == JobStatus.Running);
+
+        return Task.FromResult(running);
+    }
+
+    public Task<bool> TryStartPendingAsync(
+        Guid jobRunId,
+        DateTimeOffset startedAt,
+        CancellationToken cancellationToken)
+    {
+        if (!_runs.TryGetValue(jobRunId, out JobRun? run) || run.Status != JobStatus.Pending)
+        {
+            return Task.FromResult(false);
+        }
+
+        run.Status = JobStatus.Running;
+        run.StartedAt = startedAt;
+        run.NotBefore = null;
+
+        return Task.FromResult(true);
+    }
+
+    public Task RevertStartAsync(Guid jobRunId, CancellationToken cancellationToken)
+    {
+        if (_runs.TryGetValue(jobRunId, out JobRun? run) && run.Status == JobStatus.Running)
+        {
+            run.Status = JobStatus.Pending;
+            run.StartedAt = null;
+            run.NotBefore = null;
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task<List<JobRun>> GetPendingJobsAsync(
         Guid tenantId, int limit, DateTimeOffset now, CancellationToken cancellationToken)
     {

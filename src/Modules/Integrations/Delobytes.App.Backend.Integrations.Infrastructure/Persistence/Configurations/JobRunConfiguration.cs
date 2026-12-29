@@ -80,18 +80,14 @@ public class JobRunConfiguration : IEntityTypeConfiguration<JobRun>
             .IsDescending(false, true, true)
             .HasDatabaseName("IX_JobRuns_TenantId_CreatedAt_Id");
 
-        // Enforces "one active job per (ConnectionId, JobType)" at the database level;
-        // the HasActiveJobAsync check alone is not safe under concurrent requests.
-        // Status is mapped as int: 0=Pending, 1=Running (see JobStatus enum). NotBefore IS NULL
-        // excludes a deferred continuation (Pending with a future NotBefore) created while the
-        // current run of the same (ConnectionId, JobType) is still Running/Pending: without this
-        // exclusion that insert violates the index, because two rows then satisfy "Status IN (0,
-        // 1)" at once. The continuation re-enters the index as soon as it becomes due and its
-        // NotBefore is cleared on dispatch (see OrdersImportOrchestrator.ProcessAsync).
+        // Enforces "at most one Running job per (ConnectionId, JobType)" at the database level;
+        // Pending runs may queue up freely and wait for the slot. Status is mapped as int: 0=Pending,
+        // 1=Running (see JobStatus enum). The worker claims a Pending row by atomically switching it
+        // to Running; the loser of a concurrent claim hits this index and leaves the row Pending.
         builder.HasIndex(j => new { j.ConnectionId, j.JobType })
             .IsUnique()
             .HasDatabaseName("IX_JobRuns_ActivePerConnectionType")
-            .HasFilter("\"Status\" IN (0, 1) AND \"NotBefore\" IS NULL");
+            .HasFilter("\"Status\" = 1");
 
         builder.HasOne(j => j.Connection)
             .WithMany()

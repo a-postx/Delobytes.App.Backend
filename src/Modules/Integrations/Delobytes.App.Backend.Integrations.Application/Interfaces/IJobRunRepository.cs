@@ -55,16 +55,36 @@ public interface IJobRunRepository
 
     /// <summary>
     /// Returns true when a Pending or Running job run already exists for the given
-    /// connection and job type (used to enforce one active job per connection/type).
+    /// connection and job type.
     /// </summary>
     public Task<bool> HasActiveJobAsync(Guid connectionId, JobType jobType, CancellationToken cancellationToken);
 
     /// <summary>
     /// Returns true when a Pending or Running orders job (any schema: FBO or FBS) exists for the
-    /// given Ozon connection. Used by the scheduler to enforce sequential execution of Ozon
-    /// orders jobs (FBO and FBS never run concurrently on the same connection).
+    /// given Ozon connection.
     /// </summary>
     public Task<bool> HasActiveOzonOrdersJobAsync(Guid connectionId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns true when a Running orders job (any schema: FBO or FBS) exists for the given Ozon
+    /// connection. The worker checks it before dispatching a queued orders run so FBO and FBS
+    /// never execute concurrently.
+    /// </summary>
+    public Task<bool> HasRunningOzonOrdersJobAsync(Guid connectionId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Atomically claims a Pending job run for execution: switches it to Running, stamps
+    /// <paramref name="startedAt"/>, clears NotBefore and returns true. Returns false when the row
+    /// is already claimed or is no longer Pending; a concurrent claim for the same
+    /// (ConnectionId, JobType) is rejected by the Running-only unique index.
+    /// </summary>
+    public Task<bool> TryStartPendingAsync(Guid jobRunId, DateTimeOffset startedAt, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns a job run claimed for dispatch back to Pending when its event could not be
+    /// published, so the next worker tick can retry it.
+    /// </summary>
+    public Task RevertStartAsync(Guid jobRunId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Returns up to <paramref name="limit"/> Pending job runs for the given tenant that are

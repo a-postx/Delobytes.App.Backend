@@ -21,10 +21,10 @@ using Xunit;
 namespace Delobytes.App.Backend.Integrations.Tests.BackgroundServices;
 
 /// <summary>
-/// Tests SchedulerHostedService: per tick it must turn each due JobSchedule into a Pending
-/// JobRun, respect the one-active-job-per-connection/type rule, and advance the schedule's
-/// NextRunAt in the tenant's time zone. It publishes nothing itself — dispatch, and therefore
-/// the parallelism limit, is the worker's job.
+/// Tests SchedulerHostedService as the producer of the background pipeline: per tick it turns
+/// each due JobSchedule into a Pending JobRun and advances NextRunAt in the tenant's time zone.
+/// It does not check active runs, tenant parallelism or rate-limit slots — queueing every due
+/// occurrence is intentional; dispatch and every execution limit belong to WorkerHostedService.
 /// </summary>
 [Collection("BackgroundServices")]
 public partial class SchedulerHostedServiceTests
@@ -47,25 +47,6 @@ public partial class SchedulerHostedServiceTests
         _tenantSettingsProviderMock
             .Setup(p => p.GetAccountingSettingsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new TenantAccountingSettings { Currency = "RUB", TimeZoneId = "UTC" });
-
-        // The scheduler now refuses to create a JobRun once the tenant's parallelism limit is
-        // reached; these tests exercise the tick itself, so give every tenant room to run.
-        _entitlementsProviderMock
-            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(BuildEntitlements(4));
-
-        _jobRunRepositoryMock
-            .Setup(r => r.CountRunningJobsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(0);
-
-        _jobRunRepositoryMock
-            .Setup(r => r.HasActiveJobAsync(It.IsAny<Guid>(), It.IsAny<JobType>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
-
-        // Ozon FBO/FBS schedules are gated by the cross-type check instead of HasActiveJobAsync.
-        _jobRunRepositoryMock
-            .Setup(r => r.HasActiveOzonOrdersJobAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
 
         _jobRunRepositoryMock
             .Setup(r => r.CreateAsync(It.IsAny<JobRun>(), It.IsAny<CancellationToken>()))
@@ -242,63 +223,51 @@ public partial class SchedulerHostedServiceTests
         schedule.NextRunAt.Should().Be(nextRunAtBeforeTick);
     }
 
-    // ── Tick: rate limiter pre-check ────────────────────────────────────────────────────
-
-    [Theory]
-    [InlineData(ChannelCatalog.WildberriesCode, JobType.WbOrdersImport)]
-    [InlineData(ChannelCatalog.OzonCode, JobType.OzonOrdersImportFbo)]
-    public async Task Tick_RateLimiterRefusesSlot_SkipsScheduleAndDoesNotAdvanceNextRunAt(
-        string channelCode, JobType jobType)
-    {
-        _connectionRepositoryMock
-            .Setup(r => r.FindByIdWithTemplateAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(BuildConnection(channelCode));
-
-        JobSchedule schedule = BuildSchedule(jobType);
-        SetupDueSchedules(schedule);
-
-        DateTimeOffset? nextRunAtBeforeTick = schedule.NextRunAt;
-        Mock<IChannelRateLimiter> refusingLimiter = BuildOrdersRateLimiter(DateTimeOffset.UtcNow.AddMinutes(5));
-        SchedulerHostedService scheduler = BuildScheduler(ordersRateLimiter: refusingLimiter.Object);
-
-        await RunSingleTickAsync(scheduler);
-
-        _jobRunRepositoryMock.Verify(
-            r => r.CreateAsync(It.IsAny<JobRun>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-        _scheduleRepositoryMock.Verify(
-            r => r.UpdateAsync(It.IsAny<JobSchedule>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-        schedule.NextRunAt.Should().Be(nextRunAtBeforeTick, "NextRunAt must stay untouched when the limiter refuses the slot");
-    }
-
-    // ── Tick: one active job per (ConnectionId, JobType) ──────────────────────────────
+    // ── Producer model: due occurrences are queued without execution checks ───────────
 
     [Fact]
-    public async Task Tick_WhenActiveJobExists_SkipsScheduleAndDoesNotAdvanceNextRunAt()
+    public async Task Tick_WhenActiveJobExists_StillQueuesRunAndAdvancesSchedule()
     {
-        // The skipped schedule must stay due so the next tick re-evaluates it once the
-        // in-flight job frees the slot.
         JobSchedule schedule = BuildSchedule(JobType.WbOrdersImport);
         SetupDueSchedules(schedule);
+        DateTimeOffset? nextRunAtBeforeTick = schedule.NextRunAt;
 
         _jobRunRepositoryMock
             .Setup(r => r.HasActiveJobAsync(_connectionId, JobType.WbOrdersImport, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
+        _jobRunRepositoryMock
+            .Setup(r => r.CountRunningJobsAsync(_tenantId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(10);
+        _entitlementsProviderMock
+            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildEntitlements(1));
 
-        DateTimeOffset? nextRunAtBeforeTick = schedule.NextRunAt;
         SchedulerHostedService scheduler = BuildScheduler();
 
         await RunSingleTickAsync(scheduler);
 
         _jobRunRepositoryMock.Verify(
-            r => r.CreateAsync(It.IsAny<JobRun>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+            r => r.CreateAsync(
+                It.Is<JobRun>(j => j.JobType == JobType.WbOrdersImport && j.Status == JobStatus.Pending),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
         _scheduleRepositoryMock.Verify(
-            r => r.UpdateAsync(It.IsAny<JobSchedule>(), It.IsAny<CancellationToken>()),
+            r => r.UpdateAsync(schedule, It.IsAny<CancellationToken>()),
+            Times.Once);
+        schedule.LastRunAt.Should().NotBeNull();
+        schedule.NextRunAt.Should().NotBe(nextRunAtBeforeTick);
+        _jobRunRepositoryMock.Verify(
+            r => r.HasActiveJobAsync(It.IsAny<Guid>(), It.IsAny<JobType>(), It.IsAny<CancellationToken>()),
             Times.Never);
-        schedule.NextRunAt.Should().Be(nextRunAtBeforeTick, "a skipped tick must leave the schedule due");
-        schedule.LastRunAt.Should().BeNull();
+        _jobRunRepositoryMock.Verify(
+            r => r.HasActiveOzonOrdersJobAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _jobRunRepositoryMock.Verify(
+            r => r.CountRunningJobsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _entitlementsProviderMock.Verify(
+            p => p.GetAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     // ── Tick: connection guards ─────────────────────────────────────────────────────
@@ -585,7 +554,6 @@ public partial class SchedulerHostedServiceTests
 
     private SchedulerHostedService BuildScheduler(
         int tickIntervalSeconds = 3600,
-        IChannelRateLimiter? ordersRateLimiter = null,
         ILogger<SchedulerHostedService>? logger = null)
     {
         ServiceCollection services = new ServiceCollection();
@@ -593,16 +561,11 @@ public partial class SchedulerHostedServiceTests
         services.AddSingleton(_jobRunRepositoryMock.Object);
         services.AddSingleton(_connectionRepositoryMock.Object);
         services.AddSingleton(_tenantSettingsProviderMock.Object);
-        services.AddSingleton(_entitlementsProviderMock.Object);
         services.AddSingleton<ITenantContextSetter>(_tenantContext);
         services.AddSingleton<JobRunStarter>(new JobRunStarter(
             _jobRunRepositoryMock.Object,
             TimeProvider.System,
             NullLogger<JobRunStarter>.Instance));
-
-        IChannelRateLimiter limiter = ordersRateLimiter ?? BuildOrdersRateLimiter().Object;
-        services.AddKeyedSingleton<IChannelRateLimiter>(ChannelCatalog.WildberriesCode, limiter);
-        services.AddKeyedSingleton<IChannelRateLimiter>(ChannelCatalog.OzonCode, limiter);
 
         ServiceProvider provider = services.BuildServiceProvider();
 
@@ -612,20 +575,6 @@ public partial class SchedulerHostedServiceTests
             logger ?? NullLogger<SchedulerHostedService>.Instance,
             TimeProvider.System,
             new ChannelJobTypeRegistry(new ChannelModule[] { new WildberriesChannelModule(), new OzonChannelModule() }));
-    }
-
-    /// <summary>
-    /// Limiter double that never refuses the tick: the scheduler only asks for the next allowed
-    /// instant, and a refusal would silently change what these tests assert.
-    /// </summary>
-    private static Mock<IChannelRateLimiter> BuildOrdersRateLimiter(DateTimeOffset? nextAllowedAt = null)
-    {
-        Mock<IChannelRateLimiter> limiter = new Mock<IChannelRateLimiter>();
-        limiter
-            .Setup(l => l.GetNextRequestAllowedAtAsync(It.IsAny<RateLimitScope>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(nextAllowedAt);
-
-        return limiter;
     }
 
     private void SetupDueSchedules(params JobSchedule[] schedules)
@@ -698,131 +647,13 @@ public partial class SchedulerHostedServiceTests
         await scheduler.TickAsync(CancellationToken.None);
     }
 
-    [Theory]
-    [InlineData("wildberries")]
-    [InlineData("WiLdBeRrIeS")]
-    public async Task Tick_FutureWildberriesSlot_KeepsScheduleDueThenCreatesRun(string code)
-    {
-        JobSchedule schedule = BuildSchedule(JobType.WbOrdersImport);
-        Connection connection = BuildConnection();
-        connection.SystemChannelTemplate = new SystemChannelTemplate { Id = connection.SystemChannelTemplateId, Code = code, DisplayName = code, ApiBaseUrl = "https://example.test", ApiVersion = "v3" };
-        DateTimeOffset? originalNextRunAt = schedule.NextRunAt;
-        SetupDueSchedules(schedule);
-        _connectionRepositoryMock.Setup(r => r.FindByIdWithTemplateAsync(_connectionId, It.IsAny<CancellationToken>())).ReturnsAsync(connection);
-        Mock<IChannelRateLimiter> limiter = new Mock<IChannelRateLimiter>();
-        limiter.SetupSequence(r => r.GetNextRequestAllowedAtAsync(It.IsAny<RateLimitScope>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(DateTimeOffset.UtcNow.AddHours(3))
-            .ReturnsAsync(DateTimeOffset.MinValue);
-        SchedulerHostedService scheduler = BuildGateScheduler(limiter);
-
-        await RunSingleTickAsync(scheduler);
-
-        schedule.NextRunAt.Should().Be(originalNextRunAt);
-        schedule.LastRunAt.Should().BeNull();
-        _jobRunRepositoryMock.Verify(r => r.CreateAsync(It.IsAny<JobRun>(), It.IsAny<CancellationToken>()), Times.Never);
-        _scheduleRepositoryMock.Verify(r => r.UpdateAsync(It.IsAny<JobSchedule>(), It.IsAny<CancellationToken>()), Times.Never);
-
-        await RunSingleTickAsync(scheduler);
-
-        _jobRunRepositoryMock.Verify(r => r.CreateAsync(It.Is<JobRun>(j => j.JobType == JobType.WbOrdersImport && j.Status == JobStatus.Pending), It.IsAny<CancellationToken>()), Times.Once);
-        schedule.NextRunAt!.Value.Should().BeAfter(originalNextRunAt!.Value);
-    }
-
-    [Fact]
-    public async Task Tick_FutureWildberriesSlot_UsesWildberriesSupplierOrdersScope()
-    {
-        // The channel-neutral limiter must still be asked about the Wildberries orders bucket,
-        // otherwise a fresh Ozon bucket (always empty) would let every tick through.
-        JobSchedule schedule = BuildSchedule(JobType.WbOrdersImport);
-        Connection connection = BuildConnection(ChannelCatalog.WildberriesCode);
-        SetupDueSchedules(schedule);
-        _connectionRepositoryMock.Setup(r => r.FindByIdWithTemplateAsync(_connectionId, It.IsAny<CancellationToken>())).ReturnsAsync(connection);
-        Mock<IChannelRateLimiter> limiter = BuildOrdersRateLimiter();
-        SchedulerHostedService scheduler = BuildGateScheduler(limiter);
-
-        await RunSingleTickAsync(scheduler);
-
-        limiter.Verify(
-            l => l.GetNextRequestAllowedAtAsync(
-                It.Is<RateLimitScope>(s =>
-                    s.ChannelCode == ChannelCatalog.WildberriesCode
-                    && s.ApiKey == connection.ApiKey
-                    && s.Method == WildberriesApiMethodRegistry.SupplierOrders),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task Tick_OzonOrdersImportFbo_UsesOzonPostingFboListScope()
-    {
-        JobSchedule schedule = BuildSchedule(JobType.OzonOrdersImportFbo);
-        Connection connection = BuildConnection(ChannelCatalog.OzonCode);
-        SetupDueSchedules(schedule);
-        _connectionRepositoryMock.Setup(r => r.FindByIdWithTemplateAsync(_connectionId, It.IsAny<CancellationToken>())).ReturnsAsync(connection);
-        Mock<IChannelRateLimiter> limiter = BuildOrdersRateLimiter();
-        SchedulerHostedService scheduler = BuildGateScheduler(limiter);
-
-        await RunSingleTickAsync(scheduler);
-
-        limiter.Verify(
-            l => l.GetNextRequestAllowedAtAsync(
-                It.Is<RateLimitScope>(s =>
-                    s.ChannelCode == ChannelCatalog.OzonCode
-                    && s.ApiKey == connection.ApiKey
-                    && s.Method == OrdersRateLimiterMethods.OzonPostingFboList),
-                It.IsAny<CancellationToken>()),
-            Times.Once);
-        _jobRunRepositoryMock.Verify(
-            r => r.CreateAsync(It.Is<JobRun>(j => j.JobType == JobType.OzonOrdersImportFbo), It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Theory]
-    [InlineData(JobType.ProductsImport, ChannelCatalog.WildberriesCode)]
-    [InlineData(JobType.WbOrdersImport, "yandex.kit")]
-    [InlineData(JobType.WbOrdersImport, "")]
-    public async Task Tick_JobTypeNotMappedToChannel_DoesNotConsultLimiter(JobType type, string code)
-    {
-        // ProductsImport is paced by nothing here; an orders type on a channel without an orders
-        // entry (or with no channel at all) is skipped before the limiter is ever resolved.
-        Connection connection = BuildConnection();
-        connection.SystemChannelTemplate = new SystemChannelTemplate { Id = connection.SystemChannelTemplateId, Code = code, DisplayName = code, ApiBaseUrl = "https://example.test", ApiVersion = "v3" };
-        _connectionRepositoryMock.Setup(r => r.FindByIdWithTemplateAsync(_connectionId, It.IsAny<CancellationToken>())).ReturnsAsync(connection);
-        SetupDueSchedules(BuildSchedule(type));
-        Mock<IChannelRateLimiter> limiter = new Mock<IChannelRateLimiter>(MockBehavior.Strict);
-
-        await RunSingleTickAsync(BuildGateScheduler(limiter));
-
-        limiter.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task Tick_ActiveJob_DoesNotConsultLimiter()
-    {
-        SetupDueSchedules(BuildSchedule(JobType.WbOrdersImport));
-        _jobRunRepositoryMock.Setup(r => r.HasActiveJobAsync(_connectionId, JobType.WbOrdersImport, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        Mock<IChannelRateLimiter> limiter = new Mock<IChannelRateLimiter>(MockBehavior.Strict);
-
-        await RunSingleTickAsync(BuildGateScheduler(limiter));
-
-        limiter.VerifyNoOtherCalls();
-        _jobRunRepositoryMock.Verify(r => r.CreateAsync(It.IsAny<JobRun>(), It.IsAny<CancellationToken>()), Times.Never);
-    }
-
-    private SchedulerHostedService BuildGateScheduler(Mock<IChannelRateLimiter> limiter)
-    {
-        return BuildScheduler(ordersRateLimiter: limiter.Object);
-    }
-
-    // ── Sequential Ozon execution and tenant parallelism ────────────────────────────────────────
+    // ── Producer model: Ozon and multi-run queueing ─────────────────────────────────
 
     [Theory]
     [InlineData(JobType.OzonOrdersImportFbs)]
     [InlineData(JobType.OzonOrdersImportFbo)]
-    public async Task Tick_AnotherOzonOrdersJobIsActive_SkipsScheduleAndDoesNotAdvanceNextRunAt(JobType scheduleJobType)
+    public async Task Tick_AnotherOzonOrdersJobIsActive_StillQueuesRunAndAdvancesSchedule(JobType scheduleJobType)
     {
-        // FBO and FBS share one connection and one rate-limiter bucket: whichever fires second has to
-        // wait, and its schedule must stay due so the next tick picks it up once the first finishes.
         _connectionRepositoryMock
             .Setup(r => r.FindByIdWithTemplateAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(BuildConnection(ChannelCatalog.OzonCode));
@@ -840,63 +671,27 @@ public partial class SchedulerHostedServiceTests
         await RunSingleTickAsync(scheduler);
 
         _jobRunRepositoryMock.Verify(
-            r => r.CreateAsync(It.IsAny<JobRun>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+            r => r.CreateAsync(
+                It.Is<JobRun>(j => j.JobType == scheduleJobType && j.Status == JobStatus.Pending),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
         _scheduleRepositoryMock.Verify(
-            r => r.UpdateAsync(It.IsAny<JobSchedule>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-        schedule.NextRunAt.Should().Be(nextRunAtBeforeTick, "a skipped tick must leave the schedule due");
-        schedule.LastRunAt.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task Tick_OzonSchedule_UsesTheCrossSchemaGate_NotThePerTypeOne()
-    {
-        // Regression guard: falling back to HasActiveJobAsync would let FBS start while FBO runs,
-        // because each type only ever sees its own active row.
-        _connectionRepositoryMock
-            .Setup(r => r.FindByIdWithTemplateAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(BuildConnection(ChannelCatalog.OzonCode));
-
-        SetupDueSchedules(BuildSchedule(JobType.OzonOrdersImportFbs));
-
-        _jobRunRepositoryMock
-            .Setup(r => r.HasActiveJobAsync(It.IsAny<Guid>(), It.IsAny<JobType>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
-
-        SchedulerHostedService scheduler = BuildScheduler();
-
-        await RunSingleTickAsync(scheduler);
-
-        _jobRunRepositoryMock.Verify(
-            r => r.HasActiveOzonOrdersJobAsync(_connectionId, It.IsAny<CancellationToken>()),
+            r => r.UpdateAsync(schedule, It.IsAny<CancellationToken>()),
             Times.Once);
-        _jobRunRepositoryMock.Verify(
-            r => r.CreateAsync(It.Is<JobRun>(j => j.JobType == JobType.OzonOrdersImportFbs), It.IsAny<CancellationToken>()),
-            Times.Once);
-    }
-
-    [Fact]
-    public async Task Tick_WildberriesSchedule_DoesNotConsultTheOzonCrossSchemaGate()
-    {
-        SetupDueSchedules(BuildSchedule(JobType.WbOrdersImport));
-
-        SchedulerHostedService scheduler = BuildScheduler();
-
-        await RunSingleTickAsync(scheduler);
-
+        schedule.LastRunAt.Should().NotBeNull();
+        schedule.NextRunAt.Should().NotBe(nextRunAtBeforeTick);
         _jobRunRepositoryMock.Verify(
             r => r.HasActiveOzonOrdersJobAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
             Times.Never);
         _jobRunRepositoryMock.Verify(
-            r => r.HasActiveJobAsync(_connectionId, JobType.WbOrdersImport, It.IsAny<CancellationToken>()),
-            Times.Once);
+            r => r.HasActiveJobAsync(It.IsAny<Guid>(), It.IsAny<JobType>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task Tick_TenantParallelismLimitReached_SkipsScheduleAndDoesNotAdvanceNextRunAt(int parallelism)
+    public async Task Tick_TenantParallelismLimitReached_StillQueuesRunAndAdvancesSchedule(int parallelism)
     {
         _connectionRepositoryMock
             .Setup(r => r.FindByIdWithTemplateAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
@@ -918,58 +713,66 @@ public partial class SchedulerHostedServiceTests
         await RunSingleTickAsync(scheduler);
 
         _jobRunRepositoryMock.Verify(
-            r => r.CreateAsync(It.IsAny<JobRun>(), It.IsAny<CancellationToken>()),
-            Times.Never,
-            "creating a Pending run while the tenant slot is full only hides why the schedule did not fire");
+            r => r.CreateAsync(
+                It.Is<JobRun>(j => j.JobType == JobType.OzonOrdersImportFbo && j.Status == JobStatus.Pending),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
         _scheduleRepositoryMock.Verify(
-            r => r.UpdateAsync(It.IsAny<JobSchedule>(), It.IsAny<CancellationToken>()),
+            r => r.UpdateAsync(schedule, It.IsAny<CancellationToken>()),
+            Times.Once);
+        schedule.LastRunAt.Should().NotBeNull();
+        schedule.NextRunAt.Should().NotBe(nextRunAtBeforeTick);
+        _jobRunRepositoryMock.Verify(
+            r => r.CountRunningJobsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
             Times.Never);
-        schedule.NextRunAt.Should().Be(nextRunAtBeforeTick);
+        _entitlementsProviderMock.Verify(
+            p => p.GetAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]
-    public async Task Tick_TenantParallelismLimitReached_SkipsBeforeConsultingTheRateLimiter()
+    public async Task Tick_TwoDueSchedulesOfSameStream_QueuesBothRuns()
     {
-        // The tenant-wide gate is cheaper and stricter than the rate-limiter pre-check, so a full
-        // tenant must not even reach the limiter.
-        SetupDueSchedules(BuildSchedule(JobType.WbOrdersImport));
-
-        _entitlementsProviderMock
-            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(BuildEntitlements(1));
-        _jobRunRepositoryMock
-            .Setup(r => r.CountRunningJobsAsync(_tenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
-
-        Mock<IChannelRateLimiter> limiter = new Mock<IChannelRateLimiter>(MockBehavior.Strict);
-
-        await RunSingleTickAsync(BuildGateScheduler(limiter));
-
-        limiter.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task Tick_RunningCountBelowLimit_CreatesTheJobRun()
-    {
-        _connectionRepositoryMock
-            .Setup(r => r.FindByIdWithTemplateAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(BuildConnection(ChannelCatalog.OzonCode));
-
-        SetupDueSchedules(BuildSchedule(JobType.OzonOrdersImportFbo));
-
-        _entitlementsProviderMock
-            .Setup(p => p.GetAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(BuildEntitlements(2));
-        _jobRunRepositoryMock
-            .Setup(r => r.CountRunningJobsAsync(_tenantId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(1);
+        // Multiple queued executions of the same connection/type are valid: the worker serialises
+        // them, the scheduler only materialises each due occurrence.
+        JobSchedule first = BuildSchedule(JobType.WbOrdersImport);
+        JobSchedule second = BuildSchedule(JobType.WbOrdersImport);
+        SetupDueSchedules(first, second);
 
         SchedulerHostedService scheduler = BuildScheduler();
 
         await RunSingleTickAsync(scheduler);
 
         _jobRunRepositoryMock.Verify(
-            r => r.CreateAsync(It.Is<JobRun>(j => j.JobType == JobType.OzonOrdersImportFbo), It.IsAny<CancellationToken>()),
+            r => r.CreateAsync(
+                It.Is<JobRun>(j => j.ConnectionId == _connectionId
+                    && j.JobType == JobType.WbOrdersImport
+                    && j.Status == JobStatus.Pending),
+                It.IsAny<CancellationToken>()),
+            Times.Exactly(2));
+        _scheduleRepositoryMock.Verify(
+            r => r.UpdateAsync(It.IsAny<JobSchedule>(), It.IsAny<CancellationToken>()),
+            Times.Exactly(2));
+        _jobRunRepositoryMock.Verify(
+            r => r.HasActiveJobAsync(It.IsAny<Guid>(), It.IsAny<JobType>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Tick_DueSchedule_DoesNotRequireRateLimiterOrEntitlementServices()
+    {
+        // The scheduler's DI scope intentionally does not register IChannelRateLimiter,
+        // ITenantEntitlementsProvider or ITenantEntitlementsProvider; the run must still be queued.
+        SetupDueSchedules(BuildSchedule(JobType.WbOrdersImport));
+
+        SchedulerHostedService scheduler = BuildScheduler();
+
+        await RunSingleTickAsync(scheduler);
+
+        _jobRunRepositoryMock.Verify(
+            r => r.CreateAsync(
+                It.Is<JobRun>(j => j.JobType == JobType.WbOrdersImport && j.Status == JobStatus.Pending),
+                It.IsAny<CancellationToken>()),
             Times.Once);
     }
 }

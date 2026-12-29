@@ -3,7 +3,6 @@ using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Contracts.Errors;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Contracts.Tenancy;
-using Delobytes.App.Backend.Integrations.Application.Events;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
@@ -29,9 +28,7 @@ public class StartProductsImportResponse
 public class StartProductsImportCommandHandler : IRequestHandler<StartProductsImportCommand, StartProductsImportResponse>
 {
     private readonly IConnectionRepository _connectionRepository;
-    private readonly IJobRunRepository _jobRunRepository;
     private readonly ISyncCheckpointRepository _syncCheckpointRepository;
-    private readonly IEventPublisher _eventPublisher;
     private readonly JobRunStarter _jobRunStarter;
     private readonly IChannelJobTypeRegistry _jobTypeRegistry;
     private readonly ITenantEntitlementsProvider _entitlementsProvider;
@@ -41,9 +38,7 @@ public class StartProductsImportCommandHandler : IRequestHandler<StartProductsIm
 
     public StartProductsImportCommandHandler(
         IConnectionRepository connectionRepository,
-        IJobRunRepository jobRunRepository,
         ISyncCheckpointRepository syncCheckpointRepository,
-        IEventPublisher eventPublisher,
         JobRunStarter jobRunStarter,
         IChannelJobTypeRegistry jobTypeRegistry,
         ITenantEntitlementsProvider entitlementsProvider,
@@ -52,9 +47,7 @@ public class StartProductsImportCommandHandler : IRequestHandler<StartProductsIm
         TimeProvider timeProvider)
     {
         _connectionRepository = connectionRepository;
-        _jobRunRepository = jobRunRepository;
         _syncCheckpointRepository = syncCheckpointRepository;
-        _eventPublisher = eventPublisher;
         _jobRunStarter = jobRunStarter;
         _jobTypeRegistry = jobTypeRegistry;
         _entitlementsProvider = entitlementsProvider;
@@ -109,14 +102,6 @@ public class StartProductsImportCommandHandler : IRequestHandler<StartProductsIm
 
         JobType productsJobType = productsJobTypes[0];
 
-        bool hasActiveJob = await _jobRunRepository
-            .HasActiveJobAsync(request.ConnectionId, productsJobType, cancellationToken);
-
-        if (hasActiveJob)
-        {
-            throw new AppException(IntegrationsErrorCodes.JobAlreadyRunning);
-        }
-
         JobRun jobRun = await _jobRunStarter.CreatePendingAsync(
             request.ConnectionId,
             productsJobType,
@@ -144,30 +129,9 @@ public class StartProductsImportCommandHandler : IRequestHandler<StartProductsIm
         }
 
         _logger.LogInformation(
-            "Создана задача импорта {JobRunId} для подключения {ConnectionId}",
+            "Создана задача импорта {JobRunId} для подключения {ConnectionId}; её запустит воркер",
             jobRun.Id,
             request.ConnectionId);
-
-        ProductsImportRequestedEvent importEvent = new ProductsImportRequestedEvent
-        {
-            JobRunId = jobRun.Id,
-            ConnectionId = request.ConnectionId,
-        };
-
-        try
-        {
-            await _eventPublisher.PublishAsync(importEvent, cancellationToken);
-        }
-        catch (Exception ex)
-        {
-            // JobRun уже сохранён, но событие не опубликовано — задача зависнет в Pending.
-            // Это известный риск (outbox не реализован). Логируем предупреждение.
-            _logger.LogWarning(
-                ex,
-                "Не удалось опубликовать ProductsImportRequestedEvent для JobRun {JobRunId}. " +
-                "Задача останется в статусе Pending до ручного вмешательства.",
-                jobRun.Id);
-        }
 
         return new StartProductsImportResponse
         {

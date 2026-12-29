@@ -137,6 +137,58 @@ public class JobRunRepository : IJobRunRepository
     }
 
     /// <inheritdoc/>
+    public Task<bool> HasRunningOzonOrdersJobAsync(Guid connectionId, CancellationToken cancellationToken)
+    {
+        return _context.JobRuns.AnyAsync(
+            j => j.ConnectionId == connectionId
+                && (j.JobType == JobType.OzonOrdersImportFbo || j.JobType == JobType.OzonOrdersImportFbs)
+                && j.Status == JobStatus.Running,
+            cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> TryStartPendingAsync(
+        Guid jobRunId,
+        DateTimeOffset startedAt,
+        CancellationToken cancellationToken)
+    {
+        JobRun? jobRun = await _context.JobRuns
+            .FirstOrDefaultAsync(j => j.Id == jobRunId, cancellationToken);
+
+        if (jobRun == null || jobRun.Status != JobStatus.Pending)
+        {
+            return false;
+        }
+
+        jobRun.Status = JobStatus.Running;
+        jobRun.StartedAt = startedAt;
+        jobRun.NotBefore = null;
+
+        // RowVersion is the optimistic lock: two dispatchers reading the same Pending row race
+        // here and only one save succeeds; the Running-only unique index is the second line of
+        // defence for two different Pending rows of the same (ConnectionId, JobType).
+        return await TryUpdateAsync(jobRun, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task RevertStartAsync(Guid jobRunId, CancellationToken cancellationToken)
+    {
+        JobRun? jobRun = await _context.JobRuns
+            .FirstOrDefaultAsync(j => j.Id == jobRunId, cancellationToken);
+
+        if (jobRun == null || jobRun.Status != JobStatus.Running)
+        {
+            return;
+        }
+
+        jobRun.Status = JobStatus.Pending;
+        jobRun.StartedAt = null;
+        jobRun.NotBefore = null;
+
+        await UpdateAsync(jobRun, cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public Task<List<JobRun>> GetPendingJobsAsync(
         Guid tenantId, int limit, DateTimeOffset now, CancellationToken cancellationToken)
     {
