@@ -108,6 +108,44 @@ public class WildberriesFinanceMapperTests
     }
 
     [Fact]
+    public void Map_DeliveryOperation_ProducesLogisticsAndPayoutEntries()
+    {
+        string json = """
+        [
+          {
+            "reportId": 932226566,
+            "dateFrom": "2026-12-07",
+            "dateTo": "2026-12-13",
+            "createDate": "2026-12-14",
+            "currency": "RUB",
+            "rrdId": 3139879245882,
+            "nmId": 705217586,
+            "srid": "eBl.rfe6eedfbe7704d08a3e76f7299932b3c.0.0",
+            "sellerOperName": "Доставка",
+            "saleDt": "2026-12-13T06:55:39Z",
+            "rrDate": "2026-12-13",
+            "retailAmount": "0",
+            "acquiringFee": "0",
+            "vw": "0",
+            "vwNds": "0",
+            "ppvzReward": "0",
+            "forPay": "0",
+            "deliveryService": "54.4"
+          }
+        ]
+        """;
+
+        WildberriesFinanceMappingResult result = Map(json);
+
+        result.Diagnostics.SkippedOperations.Should().Be(0);
+        result.Entries.Should().HaveCount(2);
+        AssertEntry(result, "3139879245882", FinanceEntryKind.Component, FinanceEntryType.Logistics, 54.4m, FinanceEntryDirection.Expense);
+        AssertEntry(result, "3139879245882", FinanceEntryKind.ControlTotal, FinanceEntryType.Payout, 54.4m, FinanceEntryDirection.Expense);
+        result.Entries.Should().OnlyContain(e => e.ExternalLineId == "eBl.rfe6eedfbe7704d08a3e76f7299932b3c.0.0");
+        result.Entries.Should().OnlyContain(e => e.DocumentDate == new DateOnly(2026, 12, 13));
+    }
+
+    [Fact]
     public void Fields_RequestTheSellerPriceAndTheCommissionRate()
     {
         WildberriesFinanceMapper.Fields.Should().Contain("retailPriceWithDisc");

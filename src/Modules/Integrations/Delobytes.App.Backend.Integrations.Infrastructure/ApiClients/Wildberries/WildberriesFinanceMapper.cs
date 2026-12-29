@@ -14,6 +14,7 @@ internal static class WildberriesFinanceMapper
     private const string SaleOperation = "Продажа";
     private const string ReturnOperation = "Возврат";
     private const string LogisticsOperation = "Логистика";
+    private const string DeliveryOperation = "Доставка";
     private const decimal ControlTolerance = 0.01m;
 
     private static readonly string[] RequestedFields =
@@ -64,7 +65,8 @@ internal static class WildberriesFinanceMapper
 
             if (!isSale
                 && !isReturn
-                && !string.Equals(row.SellerOperName, LogisticsOperation, StringComparison.Ordinal))
+                && !string.Equals(row.SellerOperName, LogisticsOperation, StringComparison.Ordinal)
+                && !string.Equals(row.SellerOperName, DeliveryOperation, StringComparison.Ordinal))
             {
                 diagnostics.SkippedOperations++;
                 continue;
