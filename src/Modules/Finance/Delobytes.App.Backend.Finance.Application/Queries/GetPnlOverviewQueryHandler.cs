@@ -1,7 +1,10 @@
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Finance.Application.Aggregation;
+using Delobytes.App.Backend.Finance.Application.Expenses;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
 using Delobytes.App.Backend.Finance.Application.ReadModels;
+using Delobytes.App.Backend.Finance.Domain.Entities;
+using Delobytes.App.Backend.Finance.Domain.Enums;
 using MediatR;
 
 namespace Delobytes.App.Backend.Finance.Application.Queries;
@@ -135,6 +138,31 @@ public sealed class PnlOverviewAttentionView
     public decimal? Amount { get; set; }
 }
 
+/// <summary>One category of the periodic expense block of the overview.</summary>
+public sealed class PnlOverviewExpenseCategoryView
+{
+    public Guid CategoryId { get; set; }
+
+    public string Name { get; set; } = default!;
+
+    public decimal Amount { get; set; }
+}
+
+/// <summary>
+/// Periodic expenses of the period: storage, advertising, rent and other costs that belong to the
+/// period rather than to an order line. They are reported apart from the line margin.
+/// </summary>
+public sealed class PnlOverviewPeriodExpensesView
+{
+    public decimal TotalAmount { get; set; }
+
+    public decimal? PreviousTotalAmount { get; set; }
+
+    public decimal? DeltaPercent { get; set; }
+
+    public List<PnlOverviewExpenseCategoryView> Categories { get; set; } = new();
+}
+
 public sealed class PnlOverviewResponse
 {
     public DateOnly From { get; set; }
@@ -162,6 +190,12 @@ public sealed class PnlOverviewResponse
     public List<PnlOverviewChannelView> Channels { get; set; } = new();
 
     public List<PnlOverviewAttentionView> Attention { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets the periodic expenses of the period. They are not attributed to SKUs and stay
+    /// outside the line margin of the overview.
+    /// </summary>
+    public PnlOverviewPeriodExpensesView PeriodExpenses { get; set; } = new();
 
     /// <summary>
     /// Gets or sets the number of catalogue products the period holds. The rows themselves are not
@@ -206,13 +240,16 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
     };
 
     private readonly IPnlReadStore _store;
+    private readonly IPnlExpenseStore _expenseStore;
     private readonly ITenantSettingsProvider _settingsProvider;
 
     public GetPnlOverviewQueryHandler(
         IPnlReadStore store,
+        IPnlExpenseStore expenseStore,
         ITenantSettingsProvider settingsProvider)
     {
         _store = store;
+        _expenseStore = expenseStore;
         _settingsProvider = settingsProvider;
     }
 
@@ -284,6 +321,13 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
         List<PnlSummaryRowView> channels = Project(current, PnlSummaryGroupBy.Channel, filter);
         List<PnlSummaryRowView> products = Project(current, PnlSummaryGroupBy.Product, filter);
 
+        PnlOverviewPeriodExpensesView periodExpenses = await BuildPeriodExpensesAsync(
+            filter,
+            settings.Currency,
+            request.ComparisonFrom,
+            request.ComparisonTo,
+            cancellationToken);
+
         return new PnlOverviewResponse
         {
             From = filter.From ?? totals?.PeriodStart ?? default,
@@ -297,9 +341,76 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             Margin = BuildMargin(totals, previous),
             Channels = BuildChannels(channels),
             Attention = BuildAttention(totals, products, current.ExcludedCurrencies),
+            PeriodExpenses = periodExpenses,
             ProductCount = products.Count(row => row.ProductId.HasValue),
             ExcludedByCurrency = current.ExcludedCurrencies.Sum(exclusion => exclusion.Lines),
             ExcludedCurrencies = current.ExcludedCurrencies,
+        };
+    }
+
+    private async Task<PnlOverviewPeriodExpensesView> BuildPeriodExpensesAsync(
+        PnlLineFilter filter,
+        string currency,
+        DateOnly? comparisonFrom,
+        DateOnly? comparisonTo,
+        CancellationToken cancellationToken)
+    {
+        if (!filter.From.HasValue || !filter.To.HasValue)
+        {
+            return new PnlOverviewPeriodExpensesView();
+        }
+
+        IReadOnlyList<PnlExpenseEntry> entries = await _expenseStore.ListEntriesAsync(
+            filter.From.Value,
+            filter.To.Value,
+            filter.ChannelId,
+            categoryId: null,
+            currency,
+            cancellationToken);
+
+        IReadOnlyList<PnlExpenseCategory> categories = await _expenseStore.GetCategoriesAsync(
+            ensureSystemDefaults: false,
+            cancellationToken);
+
+        Dictionary<Guid, PnlExpenseCategory> categoriesById = categories.ToDictionary(category => category.Id);
+        PnlExpensePeriodTotal total = PnlExpenseCalculator.Sum(
+            entries,
+            categoriesById,
+            filter.From.Value,
+            filter.To.Value);
+
+        decimal? previousTotal = null;
+
+        if (comparisonFrom.HasValue && comparisonTo.HasValue)
+        {
+            IReadOnlyList<PnlExpenseEntry> previousEntries = await _expenseStore.ListEntriesAsync(
+                comparisonFrom.Value,
+                comparisonTo.Value,
+                filter.ChannelId,
+                categoryId: null,
+                currency,
+                cancellationToken);
+
+            previousTotal = PnlExpenseCalculator.Sum(
+                previousEntries,
+                categoriesById,
+                comparisonFrom.Value,
+                comparisonTo.Value).Amount;
+        }
+
+        return new PnlOverviewPeriodExpensesView
+        {
+            TotalAmount = total.Amount,
+            PreviousTotalAmount = previousTotal,
+            DeltaPercent = PercentDelta(total.Amount, previousTotal),
+            Categories = total.Categories
+                .Select(item => new PnlOverviewExpenseCategoryView
+                {
+                    CategoryId = item.CategoryId,
+                    Name = item.Name,
+                    Amount = item.Amount,
+                })
+                .ToList(),
         };
     }
 

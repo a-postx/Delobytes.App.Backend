@@ -47,6 +47,16 @@ public class FinanceDbContext : TenantScopedDbContext
     /// </summary>
     public DbSet<PnlFeedState> PnlFeedStates => Set<PnlFeedState>();
 
+    /// <summary>
+    /// Gets the categories of periodic expenses of the tenant.
+    /// </summary>
+    public DbSet<PnlExpenseCategory> PnlExpenseCategories => Set<PnlExpenseCategory>();
+
+    /// <summary>
+    /// Gets the periodic expense ledger of the tenant.
+    /// </summary>
+    public DbSet<PnlExpenseEntry> PnlExpenseEntries => Set<PnlExpenseEntry>();
+
 
     /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder modelBuilder)

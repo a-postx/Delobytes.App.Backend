@@ -1,6 +1,8 @@
 using Delobytes.App.Backend.Contracts.Accounting;
+using Delobytes.App.Backend.Finance.Application.Interfaces;
 using Delobytes.App.Backend.Finance.Application.Queries;
 using Delobytes.App.Backend.Finance.Application.ReadModels;
+using Delobytes.App.Backend.Finance.Domain.Entities;
 using Delobytes.App.Backend.Finance.Domain.Enums;
 using Delobytes.App.Backend.Tests.Application.Finance.Fakes;
 using FluentAssertions;
@@ -173,10 +175,78 @@ public class GetPnlOverviewQueryHandlerTests
         buyout.DeltaPercent.Should().BeNull();
     }
 
-    private static GetPnlOverviewQueryHandler BuildHandler(PnlReadStoreFake store)
+    [Fact]
+    public async Task GetOverview_PeriodExpenses_AreReportedApartFromTheLineMargin()
+    {
+        Guid categoryId = Guid.NewGuid();
+        InMemoryPnlExpenseStore expenses = new InMemoryPnlExpenseStore();
+
+        expenses.Categories.Add(new PnlExpenseCategory
+        {
+            Id = categoryId,
+            Code = "storage",
+            Name = "Хранение",
+            IsSystem = true,
+            SortOrder = 10,
+        });
+
+        expenses.Entries.Add(new PnlExpenseEntry
+        {
+            Id = Guid.NewGuid(),
+            CategoryId = categoryId,
+            Amount = 620m,
+            Direction = PnlEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = new DateOnly(2026, 8, 1),
+            PeriodFrom = new DateOnly(2026, 8, 1),
+            PeriodTo = new DateOnly(2026, 8, 31),
+            Source = PnlExpenseSource.Manual,
+        });
+
+        expenses.Entries.Add(new PnlExpenseEntry
+        {
+            Id = Guid.NewGuid(),
+            CategoryId = categoryId,
+            Amount = 310m,
+            Direction = PnlEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = new DateOnly(2026, 7, 1),
+            PeriodFrom = new DateOnly(2026, 7, 1),
+            PeriodTo = new DateOnly(2026, 7, 31),
+            Source = PnlExpenseSource.Manual,
+        });
+
+        PnlOverviewResponse response = await BuildHandler(
+                new PnlReadStoreFake(BuildRows()) { AppliesPeriodFilter = true },
+                expenses)
+            .Handle(
+                new GetPnlOverviewQuery
+                {
+                    Filter = BuildFilter(),
+                    ComparisonFrom = new DateOnly(2026, 7, 1),
+                    ComparisonTo = new DateOnly(2026, 7, 31),
+                },
+                CancellationToken.None);
+
+        response.PeriodExpenses.TotalAmount.Should().Be(620m);
+        response.PeriodExpenses.PreviousTotalAmount.Should().Be(310m);
+        response.PeriodExpenses.DeltaPercent.Should().Be(100m);
+        response.PeriodExpenses.Categories.Should().ContainSingle();
+        response.PeriodExpenses.Categories[0].Name.Should().Be("Хранение");
+        response.PeriodExpenses.Categories[0].Amount.Should().Be(620m);
+
+        // The line margin of the overview does not absorb a periodic expense.
+        response.Totals!.Margin.Should().NotBeNull();
+        response.Margin.Amount.Should().Be(response.Totals.Margin);
+    }
+
+    private static GetPnlOverviewQueryHandler BuildHandler(
+        PnlReadStoreFake store,
+        IPnlExpenseStore? expenseStore = null)
     {
         return new GetPnlOverviewQueryHandler(
             store,
+            expenseStore ?? new InMemoryPnlExpenseStore(),
             BuildSettingsProvider().Object);
     }
 
