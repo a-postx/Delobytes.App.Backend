@@ -215,10 +215,8 @@ public class GetSyncStatusQueryHandlerTests
         stream.RecordsFailedLast.Should().Be(2);
     }
 
-    [Theory]
-    [InlineData(JobStatus.Pending)]
-    [InlineData(JobStatus.Running)]
-    public async Task Handle_ActiveRun_IsRunning(JobStatus status)
+    [Fact]
+    public async Task Handle_PendingRun_IsPendingInsteadOfRunning()
     {
         SystemChannelTemplate template = BuildTemplate();
         Connection connection = BuildConnection(template);
@@ -226,8 +224,54 @@ public class GetSyncStatusQueryHandlerTests
         {
             ConnectionId = connection.Id,
             JobType = JobType.WbOrdersImport,
-            LastStatus = status,
+            LastStatus = JobStatus.Pending,
+            ActiveStatus = JobStatus.Pending,
             LastAttemptAt = _time.Now.AddMinutes(-1),
+        };
+
+        SetupBasics(new List<Connection> { connection }, snapshots: new List<JobRunSyncSnapshot> { snapshot });
+        SetupJobTypes("wildberries", JobType.WbOrdersImport);
+
+        GetSyncStatusResponse result = await CreateHandler().Handle(new GetSyncStatusQuery(), CancellationToken.None);
+
+        result.Streams.Should().ContainSingle().Which.State.Should().Be(SyncStreamStates.Pending);
+    }
+
+    [Fact]
+    public async Task Handle_RunningRun_IsRunning()
+    {
+        SystemChannelTemplate template = BuildTemplate();
+        Connection connection = BuildConnection(template);
+        JobRunSyncSnapshot snapshot = new JobRunSyncSnapshot
+        {
+            ConnectionId = connection.Id,
+            JobType = JobType.WbOrdersImport,
+            LastStatus = JobStatus.Running,
+            ActiveStatus = JobStatus.Running,
+            LastAttemptAt = _time.Now.AddMinutes(-1),
+        };
+
+        SetupBasics(new List<Connection> { connection }, snapshots: new List<JobRunSyncSnapshot> { snapshot });
+        SetupJobTypes("wildberries", JobType.WbOrdersImport);
+
+        GetSyncStatusResponse result = await CreateHandler().Handle(new GetSyncStatusQuery(), CancellationToken.None);
+
+        result.Streams.Should().ContainSingle().Which.State.Should().Be(SyncStreamStates.Running);
+    }
+
+    [Fact]
+    public async Task Handle_ActiveRunAfterFailedRun_IsRunningInsteadOfFailed()
+    {
+        SystemChannelTemplate template = BuildTemplate();
+        Connection connection = BuildConnection(template);
+        JobRunSyncSnapshot snapshot = new JobRunSyncSnapshot
+        {
+            ConnectionId = connection.Id,
+            JobType = JobType.WbOrdersImport,
+            LastStatus = JobStatus.Failed,
+            ActiveStatus = JobStatus.Running,
+            LastAttemptAt = _time.Now.AddMinutes(-1),
+            LastError = "boom",
         };
 
         SetupBasics(new List<Connection> { connection }, snapshots: new List<JobRunSyncSnapshot> { snapshot });

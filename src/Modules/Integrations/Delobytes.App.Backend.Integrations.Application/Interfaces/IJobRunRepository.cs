@@ -185,6 +185,12 @@ public sealed class JobRunSyncSnapshot
 
     public JobStatus LastStatus { get; init; }
 
+    /// <summary>
+    /// Gets the most important status among all active runs of the pair: Running wins over
+    /// Pending, and null means there is no active run.
+    /// </summary>
+    public JobStatus? ActiveStatus { get; init; }
+
     public DateTimeOffset? LastAttemptAt { get; init; }
 
     public string? LastError { get; init; }

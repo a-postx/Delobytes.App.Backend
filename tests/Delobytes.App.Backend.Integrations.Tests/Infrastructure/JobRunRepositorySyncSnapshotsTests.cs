@@ -25,7 +25,8 @@ public class JobRunRepositorySyncSnapshotsTests
         DateTimeOffset createdAt,
         DateTimeOffset? completedAt = null,
         string? error = null,
-        int recordsFailed = 0)
+        int recordsFailed = 0,
+        DateTimeOffset? notBefore = null)
     {
         return new JobRun
         {
@@ -38,6 +39,7 @@ public class JobRunRepositorySyncSnapshotsTests
             CompletedAt = completedAt,
             Error = error,
             RecordsFailed = recordsFailed,
+            NotBefore = notBefore,
         };
     }
 
@@ -95,6 +97,7 @@ public class JobRunRepositorySyncSnapshotsTests
             JobRunSyncSnapshot orders = snapshots.Should()
                 .ContainSingle(s => s.JobType == JobType.WbOrdersImport).Which;
             orders.LastStatus.Should().Be(JobStatus.Failed);
+            orders.ActiveStatus.Should().BeNull("the failed run has already completed");
             orders.LastError.Should().Be("429");
             orders.RecordsFailedLast.Should().Be(2);
             orders.LastSuccessAt.Should().Be(new DateTimeOffset(2026, 12, 23, 7, 1, 0, TimeSpan.Zero));
@@ -103,6 +106,7 @@ public class JobRunRepositorySyncSnapshotsTests
             JobRunSyncSnapshot finance = snapshots.Should()
                 .ContainSingle(s => s.JobType == JobType.WbFinanceReportImport).Which;
             finance.LastStatus.Should().Be(JobStatus.Success);
+            finance.ActiveStatus.Should().BeNull();
             finance.LastSuccessAt.Should().Be(new DateTimeOffset(2026, 12, 23, 6, 2, 0, TimeSpan.Zero));
         }
     }
@@ -158,8 +162,135 @@ public class JobRunRepositorySyncSnapshotsTests
                 CancellationToken.None)).Should().ContainSingle().Which;
 
             snapshot.LastStatus.Should().Be(JobStatus.Pending);
+            snapshot.ActiveStatus.Should().Be(JobStatus.Pending);
             snapshot.LastSuccessAt.Should().BeNull();
             snapshot.LastAttemptAt.Should().Be(now.AddSeconds(1), "the fallback chain is CompletedAt ?? StartedAt ?? CreatedAt");
+        }
+    }
+
+    [Fact]
+    public async Task GetSyncSnapshotsAsync_RunningRunWithNewerPendingRun_ReportsRunningActiveStatus()
+    {
+        DbContextOptions<IntegrationsDbContext> options = IntegrationsTestData.Options("jobrun-sync");
+        Guid tenantId = Guid.NewGuid();
+        Mock<ITenantContext> tenantMock = IntegrationsTestData.Tenant(tenantId);
+        SystemChannelTemplate template = IntegrationsTestData.Template();
+        Connection connection = IntegrationsTestData.Connection(template.Id);
+        DateTimeOffset now = new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero);
+
+        using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object))
+        {
+            ctx.SystemChannelTemplates.Add(template);
+            ctx.Connections.Add(connection);
+            ctx.JobRuns.Add(BuildRun(
+                connection.Id,
+                JobType.WbFinanceReportImport,
+                JobStatus.Running,
+                now.AddMinutes(-10)));
+            ctx.JobRuns.Add(BuildRun(
+                connection.Id,
+                JobType.WbFinanceReportImport,
+                JobStatus.Pending,
+                now.AddMinutes(-1),
+                notBefore: now.AddMinutes(5)));
+            await ctx.SaveChangesAsync();
+        }
+
+        using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object))
+        {
+            JobRunRepository repository = new JobRunRepository(ctx);
+
+            JobRunSyncSnapshot snapshot = (await repository.GetSyncSnapshotsAsync(
+                new[] { connection.Id },
+                CancellationToken.None)).Should().ContainSingle().Which;
+
+            snapshot.LastStatus.Should().Be(JobStatus.Pending, "the deferred run is the newest row");
+            snapshot.ActiveStatus.Should().Be(
+                JobStatus.Running,
+                "a running run of the stream must not be hidden by a newer queued run");
+        }
+    }
+
+    [Fact]
+    public async Task GetSyncSnapshotsAsync_PendingRunWithNewerRunningRun_ReportsRunningActiveStatus()
+    {
+        DbContextOptions<IntegrationsDbContext> options = IntegrationsTestData.Options("jobrun-sync");
+        Guid tenantId = Guid.NewGuid();
+        Mock<ITenantContext> tenantMock = IntegrationsTestData.Tenant(tenantId);
+        SystemChannelTemplate template = IntegrationsTestData.Template();
+        Connection connection = IntegrationsTestData.Connection(template.Id);
+        DateTimeOffset now = new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero);
+
+        using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object))
+        {
+            ctx.SystemChannelTemplates.Add(template);
+            ctx.Connections.Add(connection);
+            ctx.JobRuns.Add(BuildRun(
+                connection.Id,
+                JobType.WbFinanceReportImport,
+                JobStatus.Pending,
+                now.AddMinutes(-10),
+                notBefore: now.AddMinutes(5)));
+            ctx.JobRuns.Add(BuildRun(
+                connection.Id,
+                JobType.WbFinanceReportImport,
+                JobStatus.Running,
+                now.AddMinutes(-1)));
+            await ctx.SaveChangesAsync();
+        }
+
+        using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object))
+        {
+            JobRunRepository repository = new JobRunRepository(ctx);
+
+            JobRunSyncSnapshot snapshot = (await repository.GetSyncSnapshotsAsync(
+                new[] { connection.Id },
+                CancellationToken.None)).Should().ContainSingle().Which;
+
+            snapshot.LastStatus.Should().Be(JobStatus.Running);
+            snapshot.ActiveStatus.Should().Be(JobStatus.Running);
+        }
+    }
+
+    [Fact]
+    public async Task GetSyncSnapshotsAsync_SeveralPendingRuns_ReportsPendingActiveStatus()
+    {
+        DbContextOptions<IntegrationsDbContext> options = IntegrationsTestData.Options("jobrun-sync");
+        Guid tenantId = Guid.NewGuid();
+        Mock<ITenantContext> tenantMock = IntegrationsTestData.Tenant(tenantId);
+        SystemChannelTemplate template = IntegrationsTestData.Template();
+        Connection connection = IntegrationsTestData.Connection(template.Id);
+        DateTimeOffset now = new DateTimeOffset(2026, 12, 23, 10, 0, 0, TimeSpan.Zero);
+
+        using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object))
+        {
+            ctx.SystemChannelTemplates.Add(template);
+            ctx.Connections.Add(connection);
+            ctx.JobRuns.Add(BuildRun(
+                connection.Id,
+                JobType.WbFinanceReportImport,
+                JobStatus.Pending,
+                now.AddMinutes(-10),
+                notBefore: now.AddMinutes(5)));
+            ctx.JobRuns.Add(BuildRun(
+                connection.Id,
+                JobType.WbFinanceReportImport,
+                JobStatus.Pending,
+                now.AddMinutes(-1),
+                notBefore: now.AddMinutes(10)));
+            await ctx.SaveChangesAsync();
+        }
+
+        using (IntegrationsDbContext ctx = new IntegrationsDbContext(options, tenantMock.Object))
+        {
+            JobRunRepository repository = new JobRunRepository(ctx);
+
+            JobRunSyncSnapshot snapshot = (await repository.GetSyncSnapshotsAsync(
+                new[] { connection.Id },
+                CancellationToken.None)).Should().ContainSingle().Which;
+
+            snapshot.LastStatus.Should().Be(JobStatus.Pending);
+            snapshot.ActiveStatus.Should().Be(JobStatus.Pending);
         }
     }
 }

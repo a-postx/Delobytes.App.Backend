@@ -181,14 +181,19 @@ public class GetSyncStatusQueryHandler : IRequestHandler<GetSyncStatusQuery, Get
             return SyncStreamStates.Paused;
         }
 
+        if (snapshot?.ActiveStatus == JobStatus.Running)
+        {
+            return SyncStreamStates.Running;
+        }
+
+        if (snapshot?.ActiveStatus == JobStatus.Pending)
+        {
+            return SyncStreamStates.Pending;
+        }
+
         if (snapshot?.LastStatus == JobStatus.Failed)
         {
             return SyncStreamStates.Failed;
-        }
-
-        if (snapshot?.LastStatus is JobStatus.Pending or JobStatus.Running)
-        {
-            return SyncStreamStates.Running;
         }
 
         if (!hasSchedule || !scheduleEnabled)
@@ -219,10 +224,11 @@ public class GetSyncStatusQueryHandler : IRequestHandler<GetSyncStatusQuery, Get
             SyncStreamStates.Failed => 0,
             SyncStreamStates.Stale => 1,
             SyncStreamStates.Paused => 2,
-            SyncStreamStates.Running => 3,
-            SyncStreamStates.Ok => 4,
-            SyncStreamStates.NoSchedule => 5,
-            _ => 6,
+            SyncStreamStates.Pending => 3,
+            SyncStreamStates.Running => 4,
+            SyncStreamStates.Ok => 5,
+            SyncStreamStates.NoSchedule => 6,
+            _ => 7,
         };
     }
 }

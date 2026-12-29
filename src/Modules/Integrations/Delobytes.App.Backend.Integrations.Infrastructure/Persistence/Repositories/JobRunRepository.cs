@@ -368,6 +368,35 @@ public class JobRunRepository : IJobRunRepository
             latestByPair.TryAdd((candidate.ConnectionId, candidate.JobType), candidate);
         }
 
+        // Statuses of every active run per pair: a pair may hold a Running run and a deferred
+        // Pending one at the same time, and the stream must report Running in that case instead
+        // of blindly following the newest row.
+        List<ActiveRunRow> activeRows = await _context.JobRuns
+            .AsNoTracking()
+            .Where(j => ids.Contains(j.ConnectionId)
+                && (j.Status == JobStatus.Pending || j.Status == JobStatus.Running))
+            .Select(j => new ActiveRunRow
+            {
+                ConnectionId = j.ConnectionId,
+                JobType = j.JobType,
+                Status = j.Status,
+            })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        Dictionary<(Guid ConnectionId, JobType JobType), JobStatus> activeByPair =
+            new Dictionary<(Guid, JobType), JobStatus>();
+
+        foreach (ActiveRunRow activeRow in activeRows)
+        {
+            (Guid ConnectionId, JobType JobType) key = (activeRow.ConnectionId, activeRow.JobType);
+
+            if (!activeByPair.TryGetValue(key, out JobStatus existing) || activeRow.Status == JobStatus.Running)
+            {
+                activeByPair[key] = activeRow.Status;
+            }
+        }
+
         List<JobRunSyncSnapshot> snapshots = new List<JobRunSyncSnapshot>(aggregates.Count);
 
         foreach (PairAggregate aggregate in aggregates)
@@ -377,11 +406,18 @@ public class JobRunRepository : IJobRunRepository
                 continue;
             }
 
+            JobStatus? activeStatus = activeByPair.TryGetValue(
+                (aggregate.ConnectionId, aggregate.JobType),
+                out JobStatus foundActiveStatus)
+                ? foundActiveStatus
+                : null;
+
             snapshots.Add(new JobRunSyncSnapshot
             {
                 ConnectionId = aggregate.ConnectionId,
                 JobType = aggregate.JobType,
                 LastStatus = latest.Status,
+                ActiveStatus = activeStatus,
                 LastAttemptAt = latest.CompletedAt ?? latest.StartedAt ?? latest.CreatedAt,
                 LastError = latest.Error,
                 RecordsFailedLast = latest.RecordsFailed,
@@ -431,5 +467,14 @@ public class JobRunRepository : IJobRunRepository
         public string? Error { get; init; }
 
         public int RecordsFailed { get; init; }
+    }
+
+    private sealed class ActiveRunRow
+    {
+        public Guid ConnectionId { get; init; }
+
+        public JobType JobType { get; init; }
+
+        public JobStatus Status { get; init; }
     }
 }

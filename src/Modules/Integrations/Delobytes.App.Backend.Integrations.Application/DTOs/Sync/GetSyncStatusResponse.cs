@@ -34,7 +34,7 @@ public class SyncStreamDto
     public string JobType { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the state token: "ok", "stale", "failed", "running", "no-schedule", "paused".
+    /// Gets or sets the state token: "ok", "stale", "failed", "pending", "running", "no-schedule", "paused".
     /// </summary>
     public string State { get; set; } = string.Empty;
 
@@ -65,6 +65,7 @@ public static class SyncStreamStates
     public const string Ok = "ok";
     public const string Stale = "stale";
     public const string Failed = "failed";
+    public const string Pending = "pending";
     public const string Running = "running";
     public const string NoSchedule = "no-schedule";
     public const string Paused = "paused";
