@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Wildberries;
 using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Wildberries.Dtos;

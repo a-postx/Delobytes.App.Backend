@@ -2,6 +2,7 @@ using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Finance.Application.Aggregation;
 using Delobytes.App.Backend.Finance.Application.Expenses;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
+using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Application.ReadModels;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 using Delobytes.App.Backend.Finance.Domain.Enums;
@@ -360,7 +361,9 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             return new PnlOverviewPeriodExpensesView();
         }
 
-        IReadOnlyList<PnlExpenseEntry> entries = await _expenseStore.ListEntriesAsync(
+        bool hasComparison = comparisonFrom.HasValue && comparisonTo.HasValue;
+
+        IReadOnlyList<PnlExpenseCategoryAmount> currentAmounts = await _expenseStore.SumCurrentByCategoryAsync(
             filter.From.Value,
             filter.To.Value,
             filter.ChannelId,
@@ -368,35 +371,35 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             currency,
             cancellationToken);
 
+        IReadOnlyList<PnlExpenseCategoryAmount> previousAmounts = hasComparison
+            ? await _expenseStore.SumCurrentByCategoryAsync(
+                comparisonFrom!.Value,
+                comparisonTo!.Value,
+                filter.ChannelId,
+                categoryId: null,
+                currency,
+                cancellationToken)
+            : Array.Empty<PnlExpenseCategoryAmount>();
+
+        if (currentAmounts.Count == 0 && previousAmounts.Count == 0)
+        {
+            return new PnlOverviewPeriodExpensesView
+            {
+                PreviousTotalAmount = hasComparison ? 0m : null,
+            };
+        }
+
         IReadOnlyList<PnlExpenseCategory> categories = await _expenseStore.GetCategoriesAsync(
             ensureSystemDefaults: false,
             cancellationToken);
 
         Dictionary<Guid, PnlExpenseCategory> categoriesById = categories.ToDictionary(category => category.Id);
-        PnlExpensePeriodTotal total = PnlExpenseCalculator.Sum(
-            entries,
-            categoriesById,
-            filter.From.Value,
-            filter.To.Value);
-
-        decimal? previousTotal = null;
-
-        if (comparisonFrom.HasValue && comparisonTo.HasValue)
-        {
-            IReadOnlyList<PnlExpenseEntry> previousEntries = await _expenseStore.ListEntriesAsync(
-                comparisonFrom.Value,
-                comparisonTo.Value,
-                filter.ChannelId,
-                categoryId: null,
-                currency,
-                cancellationToken);
-
-            previousTotal = PnlExpenseCalculator.Sum(
-                previousEntries,
-                categoriesById,
-                comparisonFrom.Value,
-                comparisonTo.Value).Amount;
-        }
+        PnlExpensePeriodTotal total = PnlExpenseCalculator.BuildTotal(
+            ToAmountDictionary(currentAmounts),
+            categoriesById);
+        decimal? previousTotal = hasComparison
+            ? PnlExpenseCalculator.BuildTotal(ToAmountDictionary(previousAmounts), categoriesById).Amount
+            : null;
 
         return new PnlOverviewPeriodExpensesView
         {
@@ -412,6 +415,18 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
                 })
                 .ToList(),
         };
+    }
+
+    private static Dictionary<Guid, decimal> ToAmountDictionary(IReadOnlyList<PnlExpenseCategoryAmount> amounts)
+    {
+        Dictionary<Guid, decimal> result = new();
+
+        foreach (PnlExpenseCategoryAmount amount in amounts)
+        {
+            result[amount.CategoryId] = amount.Amount;
+        }
+
+        return result;
     }
 
     private static List<PnlSummaryRowView> Project(

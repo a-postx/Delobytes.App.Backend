@@ -2,7 +2,7 @@ using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 using Delobytes.App.Backend.Finance.Domain.Enums;
 
-namespace Delobytes.App.Backend.Finance.Application.Queries;
+namespace Delobytes.App.Backend.Finance.Application.Expenses;
 
 /// <summary>Maps domain expense records to API views.</summary>
 internal static class PnlExpenseViewFactory

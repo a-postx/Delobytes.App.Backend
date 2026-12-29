@@ -72,12 +72,16 @@ public class PnlExpenseEntryConfiguration : IEntityTypeConfiguration<PnlExpenseE
 
         builder.Property(entry => entry.UpdatedAt);
 
+        builder.Property(entry => entry.SupersededByEntryId);
+        builder.Property(entry => entry.SupersededAt);
+
         builder.HasOne<PnlExpenseCategory>()
             .WithMany()
             .HasForeignKey(entry => entry.CategoryId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex("TenantId", nameof(PnlExpenseEntry.PeriodFrom), nameof(PnlExpenseEntry.PeriodTo));
+        builder.HasIndex("TenantId", nameof(PnlExpenseEntry.PeriodTo), nameof(PnlExpenseEntry.PeriodFrom))
+            .HasFilter("\"SupersededByEntryId\" IS NULL");
         builder.HasIndex("TenantId", nameof(PnlExpenseEntry.CategoryId));
         builder.HasIndex("TenantId", nameof(PnlExpenseEntry.ChannelId));
 
@@ -91,5 +95,15 @@ public class PnlExpenseEntryConfiguration : IEntityTypeConfiguration<PnlExpenseE
             .HasDatabaseName("UX_PnlExpenseEntries_ImportIdentity")
             .IsUnique()
             .HasFilter("\"ExternalEntryId\" IS NOT NULL");
+
+        builder.HasIndex(
+                "TenantId",
+                nameof(PnlExpenseEntry.Source),
+                nameof(PnlExpenseEntry.ChannelId),
+                nameof(PnlExpenseEntry.CategoryId),
+                nameof(PnlExpenseEntry.ExternalEntryId))
+            .HasDatabaseName("UX_PnlExpenseEntries_CurrentImportIdentity")
+            .IsUnique()
+            .HasFilter("\"ExternalEntryId\" IS NOT NULL AND \"SupersededByEntryId\" IS NULL");
     }
 }

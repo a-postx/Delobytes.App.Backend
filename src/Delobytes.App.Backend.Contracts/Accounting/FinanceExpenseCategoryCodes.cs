@@ -1,4 +1,4 @@
-namespace Delobytes.App.Backend.Integrations.Contracts.Models;
+namespace Delobytes.App.Backend.Contracts.Accounting;
 
 /// <summary>
 /// Well-known codes of periodic expense categories shared between channel mappers and Finance.

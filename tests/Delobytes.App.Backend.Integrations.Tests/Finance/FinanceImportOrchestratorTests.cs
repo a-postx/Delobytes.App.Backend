@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Integrations.Application.Finance;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Jobs;
@@ -180,6 +181,24 @@ public class FinanceImportOrchestratorTests
     }
 
     [Fact]
+    public async Task ProcessAsync_PageWithEntriesAndPeriodExpenses_PublishesCombinedBatches()
+    {
+        Harness harness = new Harness("wildberries", JobType.WbFinanceReportImport);
+
+        harness.Source.RespondWith(_ => Page(1500, "p1", nextCursor: null, isComplete: true, periodExpenseCount: 200));
+
+        await harness.Orchestrator.ProcessAsync(
+            harness.Run.Id, harness.Connection.Id, CancellationToken.None);
+
+        harness.Publisher.FinanceBatches.Should().HaveCount(2);
+        harness.Publisher.FinanceBatches[0].Entries.Should().HaveCount(1000);
+        harness.Publisher.FinanceBatches[0].PeriodExpenses.Should().HaveCount(200);
+        harness.Publisher.FinanceBatches[1].Entries.Should().HaveCount(500);
+        harness.Publisher.FinanceBatches[1].PeriodExpenses.Should().BeEmpty();
+        harness.Run.ExpectedBatchCount.Should().Be(2);
+    }
+
+    [Fact]
     public async Task ProcessAsync_FirstWildberriesWindow_StopsAtNinetyDays()
     {
         Harness harness = new Harness("wildberries", JobType.WbFinanceReportImport);
@@ -215,7 +234,12 @@ public class FinanceImportOrchestratorTests
         state.WindowEnd.Should().Be(new DateOnly(2026, 11, 18), "Ozon accruals close on the previous day");
     }
 
-    private static FinanceEntriesPage Page(int count, string prefix, string? nextCursor, bool isComplete)
+    private static FinanceEntriesPage Page(
+        int count,
+        string prefix,
+        string? nextCursor,
+        bool isComplete,
+        int periodExpenseCount = 0)
     {
         List<ChannelFinanceEntrySnapshot> entries = new();
 
@@ -239,9 +263,29 @@ public class FinanceImportOrchestratorTests
             });
         }
 
+        List<ChannelPeriodExpenseSnapshot> periodExpenses = new();
+
+        for (int index = 0; index < periodExpenseCount; index++)
+        {
+            periodExpenses.Add(new ChannelPeriodExpenseSnapshot
+            {
+                Source = FinanceEntrySource.WbReport,
+                ReportInstanceKey = "1:2026-11-09",
+                ExternalEntryId = $"{prefix}-expense-{index}",
+                CategoryCode = FinanceExpenseCategoryCodes.Storage,
+                Amount = 10m,
+                Direction = FinanceEntryDirection.Expense,
+                Currency = "RUB",
+                DocumentDate = DocumentDate,
+                PeriodFrom = new DateOnly(2026, 10, 26),
+                PeriodTo = new DateOnly(2026, 11, 1),
+            });
+        }
+
         return new FinanceEntriesPage
         {
             Entries = entries,
+            PeriodExpenses = periodExpenses,
             NextCursor = nextCursor,
             IsComplete = isComplete,
         };

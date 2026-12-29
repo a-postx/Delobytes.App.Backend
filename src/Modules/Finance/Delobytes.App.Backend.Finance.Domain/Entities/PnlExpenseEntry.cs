@@ -68,6 +68,14 @@ public class PnlExpenseEntry : ITenantScoped, IRowVersionedEntity
     public DateTimeOffset? UpdatedAt { get; set; }
 
     /// <summary>
+    /// Gets or sets the identifier of the entry that replaced this one when a newer report instance
+    /// repeated the same fact. A non-null value excludes the row from the aggregate.
+    /// </summary>
+    public Guid? SupersededByEntryId { get; set; }
+
+    public DateTimeOffset? SupersededAt { get; set; }
+
+    /// <summary>
     /// Gets or sets the row version for optimistic concurrency (PostgreSQL xmin).
     /// </summary>
     public uint RowVersion { get; set; }

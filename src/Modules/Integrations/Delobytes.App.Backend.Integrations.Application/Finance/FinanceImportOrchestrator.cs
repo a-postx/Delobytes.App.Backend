@@ -309,9 +309,17 @@ public class FinanceImportOrchestrator
                 FinanceBatchSplitter.Split(page.Entries, _options.BatchSize);
             IReadOnlyList<IReadOnlyList<ChannelPeriodExpenseSnapshot>> periodExpenseBatches =
                 FinanceBatchSplitter.Split(page.PeriodExpenses, _options.BatchSize);
+            int batchCount = Math.Max(pageBatches.Count, periodExpenseBatches.Count);
 
-            foreach (IReadOnlyList<ChannelFinanceEntrySnapshot> batch in pageBatches)
+            for (int batchIndex = 0; batchIndex < batchCount; batchIndex++)
             {
+                List<ChannelFinanceEntrySnapshot> entryBatch = batchIndex < pageBatches.Count
+                    ? pageBatches[batchIndex].ToList()
+                    : new List<ChannelFinanceEntrySnapshot>();
+                List<ChannelPeriodExpenseSnapshot> periodBatch = batchIndex < periodExpenseBatches.Count
+                    ? periodExpenseBatches[batchIndex].ToList()
+                    : new List<ChannelPeriodExpenseSnapshot>();
+
                 await _eventPublisher.PublishAsync(
                     new FinanceEntriesBatchImportRequestedEvent
                     {
@@ -319,26 +327,13 @@ public class FinanceImportOrchestrator
                         ConnectionId = connection.Id,
                         ChannelId = connection.ChannelId,
                         BatchId = EntityId.New(),
-                        Entries = batch.ToList(),
+                        Entries = entryBatch,
+                        PeriodExpenses = periodBatch,
                     },
                     cancellationToken);
             }
 
-            foreach (IReadOnlyList<ChannelPeriodExpenseSnapshot> batch in periodExpenseBatches)
-            {
-                await _eventPublisher.PublishAsync(
-                    new FinanceEntriesBatchImportRequestedEvent
-                    {
-                        JobRunId = run.Id,
-                        ConnectionId = connection.Id,
-                        ChannelId = connection.ChannelId,
-                        BatchId = EntityId.New(),
-                        PeriodExpenses = batch.ToList(),
-                    },
-                    cancellationToken);
-            }
-
-            publishedBatches += pageBatches.Count + periodExpenseBatches.Count;
+            publishedBatches += batchCount;
             diagnostics.Add(page.Diagnostics);
 
             cursor = page.NextCursor;

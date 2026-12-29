@@ -40,6 +40,38 @@ public class PnlExpenseCalculatorTests
     }
 
     [Fact]
+    public void Sum_RoundsOncePerCategoryInsteadOfPerEntry()
+    {
+        Guid storageId = Guid.NewGuid();
+        Dictionary<Guid, PnlExpenseCategory> categories = new()
+        {
+            [storageId] = new PnlExpenseCategory
+            {
+                Id = storageId,
+                Code = "storage",
+                Name = "Хранение",
+            },
+        };
+
+        List<PnlExpenseEntry> entries = new()
+        {
+            Entry(0.005m, new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 31), storageId),
+            Entry(0.005m, new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 31), storageId),
+            Entry(0.005m, new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 31), storageId),
+        };
+
+        PnlExpensePeriodTotal total = PnlExpenseCalculator.Sum(
+            entries,
+            categories,
+            new DateOnly(2026, 8, 1),
+            new DateOnly(2026, 8, 31));
+
+        // Rounding each entry would give 0.01 * 3 = 0.03; the exact sum 0.015 rounds to 0.02.
+        total.Amount.Should().Be(0.02m);
+        total.Categories.Should().ContainSingle().Which.Amount.Should().Be(0.02m);
+    }
+
+    [Fact]
     public void Sum_GroupsByCategoryAndAddsUpToTheTotal()
     {
         Guid storageId = Guid.NewGuid();

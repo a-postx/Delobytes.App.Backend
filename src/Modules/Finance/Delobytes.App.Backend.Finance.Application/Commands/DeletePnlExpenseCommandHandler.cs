@@ -2,6 +2,9 @@ using Delobytes.App.Backend.Contracts.Authorization;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
 using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Domain.Entities;
+using Delobytes.App.Backend.Finance.Domain.Enums;
+using FluentValidation;
+using FluentValidation.Results;
 using MediatR;
 
 namespace Delobytes.App.Backend.Finance.Application.Commands;
@@ -39,6 +42,12 @@ public sealed class DeletePnlExpenseCommandHandler
         if (entry == null)
         {
             return new PnlExpenseMutationResult { NotFound = true };
+        }
+
+        if (entry.Source != PnlExpenseSource.Manual)
+        {
+            throw new ValidationException(
+                new[] { new ValidationFailure("id", "Импортированный расход нельзя удалить.") });
         }
 
         await _store.DeleteEntryAsync(entry, cancellationToken);

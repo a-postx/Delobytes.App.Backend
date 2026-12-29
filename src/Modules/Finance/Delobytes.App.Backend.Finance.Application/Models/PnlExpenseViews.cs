@@ -75,6 +75,12 @@ public sealed class PnlExpenseListResponse
 
     public decimal TotalAmount { get; set; }
 
+    public int TotalCount { get; set; }
+
+    public int Page { get; set; }
+
+    public int PageSize { get; set; }
+
     public string Currency { get; set; } = default!;
 
     public DateOnly From { get; set; }

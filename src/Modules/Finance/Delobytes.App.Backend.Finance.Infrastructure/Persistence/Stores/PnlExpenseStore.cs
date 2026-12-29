@@ -1,10 +1,13 @@
 using System.Globalization;
+using Delobytes.App.Backend.Contracts.Errors;
+using Delobytes.App.Backend.Finance.Application.Expenses;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
 using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Domain;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 using Delobytes.App.Backend.Finance.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Delobytes.App.Backend.Finance.Infrastructure.Persistence.Stores;
 
@@ -13,6 +16,8 @@ namespace Delobytes.App.Backend.Finance.Infrastructure.Persistence.Stores;
 /// </summary>
 public class PnlExpenseStore : IPnlExpenseStore
 {
+    private const int MaxImportAttempts = 3;
+
     private readonly FinanceDbContext _context;
     private readonly TimeProvider _timeProvider;
 
@@ -30,6 +35,343 @@ public class PnlExpenseStore : IPnlExpenseStore
         CancellationToken cancellationToken)
     {
         if (ensureSystemDefaults)
+        {
+            await EnsureSystemDefaultsAsync(cancellationToken);
+        }
+
+        return await _context.PnlExpenseCategories
+            .AsNoTracking()
+            .OrderBy(category => category.SortOrder)
+            .ThenBy(category => category.Name)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public Task<PnlExpenseCategory?> FindCategoryAsync(Guid categoryId, CancellationToken cancellationToken)
+    {
+        return _context.PnlExpenseCategories
+            .AsNoTracking()
+            .FirstOrDefaultAsync(category => category.Id == categoryId, cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task AddCategoryAsync(PnlExpenseCategory category, CancellationToken cancellationToken)
+    {
+        _context.PnlExpenseCategories.Add(category);
+
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (PostgresErrorHelper.IsUniqueViolation(ex))
+        {
+            throw new AppException(
+                ErrorCodes.Common.Conflict,
+                "Категория с таким названием уже существует.",
+                ex);
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<PnlExpenseEntryPage> ListEntriesAsync(
+        DateOnly from,
+        DateOnly to,
+        Guid? channelId,
+        Guid? categoryId,
+        string? currency,
+        int skip,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<PnlExpenseEntry> query = BuildOverlapQuery(from, to, channelId, categoryId, currency)
+            .Where(entry => entry.SupersededByEntryId == null);
+
+        int totalCount = await query.CountAsync(cancellationToken);
+
+        List<PnlExpenseEntry> items = await query
+            .OrderByDescending(entry => entry.PeriodFrom)
+            .ThenByDescending(entry => entry.CreatedAt)
+            .ThenBy(entry => entry.Id)
+            .Skip(Math.Max(0, skip))
+            .Take(Math.Max(0, take))
+            .ToListAsync(cancellationToken);
+
+        return new PnlExpenseEntryPage(items, totalCount);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<PnlExpenseCategoryAmount>> SumCurrentByCategoryAsync(
+        DateOnly from,
+        DateOnly to,
+        Guid? channelId,
+        Guid? categoryId,
+        string? currency,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<PnlExpenseEntry> query = BuildOverlapQuery(from, to, channelId, categoryId, currency)
+            .Where(entry => entry.SupersededByEntryId == null);
+
+        List<PnlExpenseEntry> slices = await query
+            .Select(entry => new PnlExpenseEntry
+            {
+                CategoryId = entry.CategoryId,
+                Amount = entry.Amount,
+                Direction = entry.Direction,
+                PeriodFrom = entry.PeriodFrom,
+                PeriodTo = entry.PeriodTo,
+            })
+            .ToListAsync(cancellationToken);
+
+        Dictionary<Guid, decimal> amounts = new();
+
+        foreach (PnlExpenseEntry slice in slices)
+        {
+            decimal amount = PnlExpenseCalculator.ExactCost(slice, from, to);
+
+            if (amount == 0m)
+            {
+                continue;
+            }
+
+            amounts[slice.CategoryId] = amounts.GetValueOrDefault(slice.CategoryId) + amount;
+        }
+
+        return amounts
+            .Select(pair => new PnlExpenseCategoryAmount(pair.Key, pair.Value))
+            .ToList();
+    }
+
+    /// <inheritdoc/>
+    public Task<PnlExpenseEntry?> FindEntryAsync(Guid entryId, CancellationToken cancellationToken)
+    {
+        return _context.PnlExpenseEntries
+            .FirstOrDefaultAsync(
+                entry => entry.Id == entryId && entry.SupersededByEntryId == null,
+                cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task AddEntryAsync(PnlExpenseEntry entry, CancellationToken cancellationToken)
+    {
+        _context.PnlExpenseEntries.Add(entry);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task UpdateEntryAsync(PnlExpenseEntry entry, CancellationToken cancellationToken)
+    {
+        _context.PnlExpenseEntries.Update(entry);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task DeleteEntryAsync(PnlExpenseEntry entry, CancellationToken cancellationToken)
+    {
+        _context.PnlExpenseEntries.Remove(entry);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<PnlExpenseImportResult> ImportEntriesAsync(
+        IReadOnlyCollection<PnlExpenseEntry> entries,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+
+        if (entries.Count == 0)
+        {
+            return new PnlExpenseImportResult(0, 0, 0, 0);
+        }
+
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await ImportEntriesOnceAsync(entries, cancellationToken);
+            }
+            catch (DbUpdateException ex) when (attempt < MaxImportAttempts && PostgresErrorHelper.IsUniqueViolation(ex))
+            {
+                foreach (PnlExpenseEntry entry in entries)
+                {
+                    entry.SupersededByEntryId = null;
+                    entry.SupersededAt = null;
+                }
+
+                _context.ChangeTracker.Clear();
+            }
+        }
+    }
+
+    private async Task<PnlExpenseImportResult> ImportEntriesOnceAsync(
+        IReadOnlyCollection<PnlExpenseEntry> entries,
+        CancellationToken cancellationToken)
+    {
+        List<PnlExpenseEntry> candidates = new();
+        HashSet<ExpenseImportIdentity> batchIdentities = new();
+        int duplicates = 0;
+        int failed = 0;
+
+        foreach (PnlExpenseEntry entry in entries)
+        {
+            if (IsInvalid(entry))
+            {
+                failed++;
+                continue;
+            }
+
+            ExpenseImportIdentity identity = new(
+                entry.Source,
+                entry.ChannelId!.Value,
+                entry.CategoryId,
+                entry.ReportInstanceKey!,
+                entry.ExternalEntryId!);
+
+            if (batchIdentities.Add(identity))
+            {
+                candidates.Add(entry);
+            }
+            else
+            {
+                duplicates++;
+            }
+        }
+
+        List<PnlExpenseEntry> valid = KeepLatestPerLogicalEntry(candidates, ref duplicates);
+
+        if (valid.Count == 0)
+        {
+            return new PnlExpenseImportResult(0, duplicates, 0, failed);
+        }
+
+        Dictionary<ExpenseComparisonKey, PnlExpenseEntry> current = await LoadCurrentByComparisonKeyAsync(
+            valid,
+            cancellationToken);
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        List<PnlExpenseEntry> appended = new();
+        int supersededCount = 0;
+
+        foreach (PnlExpenseEntry incoming in valid)
+        {
+            ExpenseComparisonKey key = ComparisonKeyOf(incoming);
+
+            if (current.TryGetValue(key, out PnlExpenseEntry? stored))
+            {
+                if (string.Equals(stored.ReportInstanceKey, incoming.ReportInstanceKey, StringComparison.Ordinal)
+                    || CompareInstanceKeys(stored.ReportInstanceKey, incoming.ReportInstanceKey) >= 0)
+                {
+                    duplicates++;
+                    continue;
+                }
+
+                PrepareIncoming(incoming, now);
+                stored.SupersededByEntryId = incoming.Id;
+                stored.SupersededAt = now;
+                supersededCount++;
+            }
+            else
+            {
+                PrepareIncoming(incoming, now);
+            }
+
+            appended.Add(incoming);
+            current[key] = incoming;
+        }
+
+        if (appended.Count > 0)
+        {
+            if (supersededCount > 0)
+            {
+                await SupersedeAndAppendAsync(appended, cancellationToken);
+            }
+            else
+            {
+                _context.PnlExpenseEntries.AddRange(appended);
+                await _context.SaveChangesAsync(cancellationToken);
+            }
+        }
+
+        return new PnlExpenseImportResult(appended.Count, duplicates, supersededCount, failed);
+    }
+
+    private async Task SupersedeAndAppendAsync(
+        IReadOnlyList<PnlExpenseEntry> appended,
+        CancellationToken cancellationToken)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        // Save the supersede flags first: the partial unique index allows only one current row
+        // per logical expense, so the old row must leave the index before the replacement enters.
+        await _context.SaveChangesAsync(cancellationToken);
+        _context.PnlExpenseEntries.AddRange(appended);
+        await _context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+    }
+
+    private async Task<Dictionary<ExpenseComparisonKey, PnlExpenseEntry>> LoadCurrentByComparisonKeyAsync(
+        IReadOnlyList<PnlExpenseEntry> valid,
+        CancellationToken cancellationToken)
+    {
+        List<PnlExpenseSource> sources = valid.Select(entry => entry.Source).Distinct().ToList();
+        List<Guid> channelIds = valid.Select(entry => entry.ChannelId!.Value).Distinct().ToList();
+        List<Guid> categoryIds = valid.Select(entry => entry.CategoryId).Distinct().ToList();
+        List<string> externalEntryIds = valid.Select(entry => entry.ExternalEntryId!).Distinct().ToList();
+
+        List<PnlExpenseEntry> existing = await _context.PnlExpenseEntries
+            .Where(entry => entry.SupersededByEntryId == null
+                && entry.ExternalEntryId != null
+                && sources.Contains(entry.Source)
+                && entry.ChannelId != null
+                && channelIds.Contains(entry.ChannelId.Value)
+                && categoryIds.Contains(entry.CategoryId)
+                && externalEntryIds.Contains(entry.ExternalEntryId))
+            .ToListAsync(cancellationToken);
+
+        Dictionary<ExpenseComparisonKey, PnlExpenseEntry> current = new();
+
+        foreach (PnlExpenseEntry entry in existing)
+        {
+            ExpenseComparisonKey key = ComparisonKeyOf(entry);
+
+            if (!current.TryGetValue(key, out PnlExpenseEntry? stored)
+                || CompareInstanceKeys(stored.ReportInstanceKey, entry.ReportInstanceKey) < 0)
+            {
+                current[key] = entry;
+            }
+        }
+
+        return current;
+    }
+
+    private static List<PnlExpenseEntry> KeepLatestPerLogicalEntry(
+        IReadOnlyList<PnlExpenseEntry> candidates,
+        ref int duplicates)
+    {
+        Dictionary<ExpenseComparisonKey, PnlExpenseEntry> latest = new();
+
+        foreach (PnlExpenseEntry entry in candidates)
+        {
+            ExpenseComparisonKey key = ComparisonKeyOf(entry);
+
+            if (!latest.TryGetValue(key, out PnlExpenseEntry? stored))
+            {
+                latest[key] = entry;
+                continue;
+            }
+
+            duplicates++;
+
+            if (CompareInstanceKeys(stored.ReportInstanceKey, entry.ReportInstanceKey) < 0)
+            {
+                latest[key] = entry;
+            }
+        }
+
+        return latest.Values.ToList();
+    }
+
+    private async Task EnsureSystemDefaultsAsync(CancellationToken cancellationToken)
+    {
+        for (int attempt = 0; attempt < 2; attempt++)
         {
             HashSet<string> existingCodes = (await _context.PnlExpenseCategories
                 .AsNoTracking()
@@ -60,42 +402,37 @@ public class PnlExpenseStore : IPnlExpenseStore
                 added = true;
             }
 
-            if (added)
+            if (!added)
+            {
+                return;
+            }
+
+            try
             {
                 await _context.SaveChangesAsync(cancellationToken);
+                return;
+            }
+            catch (DbUpdateException ex) when (PostgresErrorHelper.IsUniqueViolation(ex))
+            {
+                List<EntityEntry<PnlExpenseCategory>> addedEntries = _context.ChangeTracker
+                    .Entries<PnlExpenseCategory>()
+                    .Where(entry => entry.State == EntityState.Added)
+                    .ToList();
+
+                foreach (EntityEntry<PnlExpenseCategory> entry in addedEntries)
+                {
+                    entry.State = EntityState.Detached;
+                }
             }
         }
-
-        return await _context.PnlExpenseCategories
-            .AsNoTracking()
-            .OrderBy(category => category.SortOrder)
-            .ThenBy(category => category.Name)
-            .ToListAsync(cancellationToken);
     }
 
-    /// <inheritdoc/>
-    public Task<PnlExpenseCategory?> FindCategoryAsync(Guid categoryId, CancellationToken cancellationToken)
-    {
-        return _context.PnlExpenseCategories
-            .AsNoTracking()
-            .FirstOrDefaultAsync(category => category.Id == categoryId, cancellationToken);
-    }
-
-    /// <inheritdoc/>
-    public async Task AddCategoryAsync(PnlExpenseCategory category, CancellationToken cancellationToken)
-    {
-        _context.PnlExpenseCategories.Add(category);
-        await _context.SaveChangesAsync(cancellationToken);
-    }
-
-    /// <inheritdoc/>
-    public async Task<IReadOnlyList<PnlExpenseEntry>> ListEntriesAsync(
+    private IQueryable<PnlExpenseEntry> BuildOverlapQuery(
         DateOnly from,
         DateOnly to,
         Guid? channelId,
         Guid? categoryId,
-        string? currency,
-        CancellationToken cancellationToken)
+        string? currency)
     {
         IQueryable<PnlExpenseEntry> query = _context.PnlExpenseEntries
             .AsNoTracking()
@@ -104,7 +441,7 @@ public class PnlExpenseStore : IPnlExpenseStore
         if (channelId.HasValue)
         {
             Guid channel = channelId.Value;
-            query = query.Where(entry => entry.ChannelId == null || entry.ChannelId == channel);
+            query = query.Where(entry => entry.ChannelId == channel);
         }
 
         if (categoryId.HasValue)
@@ -118,165 +455,30 @@ public class PnlExpenseStore : IPnlExpenseStore
             query = query.Where(entry => entry.Currency == currency);
         }
 
-        return await query
-            .OrderByDescending(entry => entry.PeriodFrom)
-            .ThenByDescending(entry => entry.CreatedAt)
-            .ToListAsync(cancellationToken);
+        return query;
     }
 
-    /// <inheritdoc/>
-    public Task<PnlExpenseEntry?> FindEntryAsync(Guid entryId, CancellationToken cancellationToken)
+    private static bool IsInvalid(PnlExpenseEntry entry)
     {
-        return _context.PnlExpenseEntries
-            .FirstOrDefaultAsync(entry => entry.Id == entryId, cancellationToken);
+        return entry.Amount < 0m
+            || entry.ChannelId == null
+            || entry.Source == PnlExpenseSource.Manual
+            || string.IsNullOrWhiteSpace(entry.ReportInstanceKey)
+            || string.IsNullOrWhiteSpace(entry.ExternalEntryId)
+            || entry.PeriodFrom > entry.PeriodTo;
     }
 
-    /// <inheritdoc/>
-    public async Task AddEntryAsync(PnlExpenseEntry entry, CancellationToken cancellationToken)
+    private static void PrepareIncoming(PnlExpenseEntry entry, DateTimeOffset now)
     {
-        _context.PnlExpenseEntries.Add(entry);
-        await _context.SaveChangesAsync(cancellationToken);
-    }
-
-    /// <inheritdoc/>
-    public async Task UpdateEntryAsync(PnlExpenseEntry entry, CancellationToken cancellationToken)
-    {
-        _context.PnlExpenseEntries.Update(entry);
-        await _context.SaveChangesAsync(cancellationToken);
-    }
-
-    /// <inheritdoc/>
-    public async Task DeleteEntryAsync(PnlExpenseEntry entry, CancellationToken cancellationToken)
-    {
-        _context.PnlExpenseEntries.Remove(entry);
-        await _context.SaveChangesAsync(cancellationToken);
-    }
-
-    /// <inheritdoc/>
-    public async Task<PnlExpenseImportResult> ImportEntriesAsync(
-        IReadOnlyCollection<PnlExpenseEntry> entries,
-        CancellationToken cancellationToken)
-    {
-        if (entries.Count == 0)
+        if (entry.Id == Guid.Empty)
         {
-            return new PnlExpenseImportResult(0, 0, 0, 0);
+            entry.Id = Guid.NewGuid();
         }
 
-        List<PnlExpenseEntry> valid = new();
-        HashSet<ExpenseImportIdentity> batchIdentities = new();
-        int duplicates = 0;
-        int failed = 0;
-
-        foreach (PnlExpenseEntry entry in entries)
+        if (entry.CreatedAt == default)
         {
-            if (entry.Amount < 0m
-                || entry.ChannelId == null
-                || entry.Source == PnlExpenseSource.Manual
-                || string.IsNullOrWhiteSpace(entry.ReportInstanceKey)
-                || string.IsNullOrWhiteSpace(entry.ExternalEntryId)
-                || entry.PeriodFrom > entry.PeriodTo)
-            {
-                failed++;
-                continue;
-            }
-
-            ExpenseImportIdentity identity = new(
-                entry.Source,
-                entry.ChannelId.Value,
-                entry.CategoryId,
-                entry.ReportInstanceKey,
-                entry.ExternalEntryId);
-
-            if (!batchIdentities.Add(identity))
-            {
-                duplicates++;
-                continue;
-            }
-
-            valid.Add(entry);
+            entry.CreatedAt = now;
         }
-
-        if (valid.Count == 0)
-        {
-            return new PnlExpenseImportResult(0, duplicates, 0, failed);
-        }
-
-        List<Guid> channelIds = valid.Select(entry => entry.ChannelId!.Value).Distinct().ToList();
-        List<string> externalEntryIds = valid.Select(entry => entry.ExternalEntryId!).Distinct().ToList();
-
-        List<PnlExpenseEntry> existing = await _context.PnlExpenseEntries
-            .Where(entry => entry.ChannelId != null
-                && channelIds.Contains(entry.ChannelId.Value)
-                && entry.ExternalEntryId != null
-                && externalEntryIds.Contains(entry.ExternalEntryId)
-                && entry.Source != PnlExpenseSource.Manual)
-            .ToListAsync(cancellationToken);
-
-        Dictionary<ExpenseComparisonKey, PnlExpenseEntry> current = new();
-
-        foreach (PnlExpenseEntry entry in existing)
-        {
-            ExpenseComparisonKey key = ComparisonKeyOf(entry);
-
-            if (!current.ContainsKey(key))
-            {
-                current.Add(key, entry);
-            }
-        }
-
-        DateTimeOffset now = _timeProvider.GetUtcNow();
-        int appended = 0;
-        int superseded = 0;
-        bool hasChanges = false;
-
-        foreach (PnlExpenseEntry incoming in valid)
-        {
-            ExpenseComparisonKey comparisonKey = ComparisonKeyOf(incoming);
-
-            if (current.TryGetValue(comparisonKey, out PnlExpenseEntry? stored))
-            {
-                if (string.Equals(stored.ReportInstanceKey, incoming.ReportInstanceKey, StringComparison.Ordinal)
-                    || InstanceOrdering(stored.ReportInstanceKey) >= InstanceOrdering(incoming.ReportInstanceKey))
-                {
-                    duplicates++;
-                    continue;
-                }
-
-                stored.ReportInstanceKey = incoming.ReportInstanceKey;
-                stored.Amount = incoming.Amount;
-                stored.Direction = incoming.Direction;
-                stored.Currency = incoming.Currency;
-                stored.DocumentDate = incoming.DocumentDate;
-                stored.PeriodFrom = incoming.PeriodFrom;
-                stored.PeriodTo = incoming.PeriodTo;
-                stored.UpdatedAt = now;
-                superseded++;
-                hasChanges = true;
-                continue;
-            }
-
-            if (incoming.Id == Guid.Empty)
-            {
-                incoming.Id = Guid.NewGuid();
-            }
-
-            if (incoming.CreatedAt == default)
-            {
-                incoming.CreatedAt = now;
-            }
-
-            _context.PnlExpenseEntries.Add(incoming);
-            current.Add(comparisonKey, incoming);
-            appended++;
-            hasChanges = true;
-        }
-
-        if (hasChanges)
-        {
-            await _context.SaveChangesAsync(cancellationToken);
-        }
-
-        return new PnlExpenseImportResult(appended, duplicates, superseded, failed);
     }
 
     private static ExpenseComparisonKey ComparisonKeyOf(PnlExpenseEntry entry)
@@ -288,26 +490,45 @@ public class PnlExpenseStore : IPnlExpenseStore
             entry.ExternalEntryId!);
     }
 
-    private static DateOnly InstanceOrdering(string? reportInstanceKey)
+    private static int CompareInstanceKeys(string? storedKey, string? incomingKey)
+    {
+        return InstanceOrdering(storedKey).CompareTo(InstanceOrdering(incomingKey));
+    }
+
+    private static (DateOnly Date, long ReportId) InstanceOrdering(string? reportInstanceKey)
     {
         if (string.IsNullOrEmpty(reportInstanceKey))
         {
-            return DateOnly.MinValue;
+            return (DateOnly.MinValue, 0);
         }
 
         int separator = reportInstanceKey.IndexOf(':', StringComparison.Ordinal);
 
-        if (separator >= 0
-            && DateOnly.TryParse(
-                reportInstanceKey[(separator + 1)..],
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out DateOnly parsed))
+        if (separator < 0)
         {
-            return parsed;
+            return (DateOnly.MinValue, 0);
         }
 
-        return DateOnly.MinValue;
+        long.TryParse(
+            reportInstanceKey[..separator],
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out long reportId);
+
+        string datePart = reportInstanceKey[(separator + 1)..];
+        DateOnly date = DateOnly.MinValue;
+
+        if (!DateOnly.TryParse(datePart, CultureInfo.InvariantCulture, DateTimeStyles.None, out date)
+            && DateTimeOffset.TryParse(
+                datePart,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal,
+                out DateTimeOffset moment))
+        {
+            date = DateOnly.FromDateTime(moment.UtcDateTime);
+        }
+
+        return (date, reportId);
     }
 
     private readonly record struct ExpenseComparisonKey(

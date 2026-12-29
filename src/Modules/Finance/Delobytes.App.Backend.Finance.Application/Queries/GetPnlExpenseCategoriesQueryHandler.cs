@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Finance.Application.Expenses;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
 using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Domain.Entities;

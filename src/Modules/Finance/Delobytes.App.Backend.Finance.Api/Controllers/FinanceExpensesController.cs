@@ -67,6 +67,8 @@ public class FinanceExpensesController : ControllerBase
         [FromQuery] DateOnly? to,
         [FromQuery] Guid? channelId,
         [FromQuery] Guid? categoryId,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
         CancellationToken cancellationToken)
     {
         (DateOnly periodFrom, DateOnly periodTo) = PnlPeriodQuery.Require(from, to);
@@ -78,6 +80,8 @@ public class FinanceExpensesController : ControllerBase
                 To = periodTo,
                 ChannelId = channelId,
                 CategoryId = categoryId,
+                Page = page ?? 1,
+                PageSize = pageSize ?? GetPnlExpensesQuery.DefaultPageSize,
             },
             cancellationToken);
 

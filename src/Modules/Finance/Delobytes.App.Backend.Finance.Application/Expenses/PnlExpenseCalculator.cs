@@ -25,9 +25,10 @@ public sealed record PnlExpensePeriodTotal(
 public static class PnlExpenseCalculator
 {
     /// <summary>
-    /// Returns the signed cost amount of the entry that falls inside the range, rounded to kopecks.
+    /// Returns the signed cost amount of the entry that falls inside the range without rounding.
+    /// Aggregating these exact shares before rounding prevents a kopeck drift across many entries.
     /// </summary>
-    public static decimal EffectiveCost(PnlExpenseEntry entry, DateOnly from, DateOnly to)
+    public static decimal ExactCost(PnlExpenseEntry entry, DateOnly from, DateOnly to)
     {
         int periodDays = entry.PeriodTo.DayNumber - entry.PeriodFrom.DayNumber + 1;
 
@@ -50,7 +51,15 @@ public static class PnlExpenseCalculator
             ? entry.Amount
             : -entry.Amount;
 
-        return Math.Round(signedAmount * share, 2, MidpointRounding.AwayFromZero);
+        return signedAmount * share;
+    }
+
+    /// <summary>
+    /// Returns the signed cost amount of the entry that falls inside the range, rounded to kopecks.
+    /// </summary>
+    public static decimal EffectiveCost(PnlExpenseEntry entry, DateOnly from, DateOnly to)
+    {
+        return Math.Round(ExactCost(entry, from, to), 2, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>
@@ -63,36 +72,52 @@ public static class PnlExpenseCalculator
         DateOnly to)
     {
         Dictionary<Guid, decimal> amounts = new();
-        decimal total = 0m;
 
         foreach (PnlExpenseEntry entry in entries)
         {
-            decimal amount = EffectiveCost(entry, from, to);
+            decimal amount = ExactCost(entry, from, to);
 
             if (amount == 0m)
             {
                 continue;
             }
 
-            total += amount;
             amounts[entry.CategoryId] = amounts.GetValueOrDefault(entry.CategoryId) + amount;
         }
 
-        List<PnlExpenseCategoryTotal> categoryTotals = amounts
-            .Where(pair => pair.Value != 0m)
-            .Select(pair =>
+        return BuildTotal(amounts, categories);
+    }
+
+    /// <summary>
+    /// Rounds exact per-category sums once and builds the breakdown. The total is the sum of the
+    /// rounded categories, so the block always adds up to its own total.
+    /// </summary>
+    public static PnlExpensePeriodTotal BuildTotal(
+        IReadOnlyDictionary<Guid, decimal> exactAmounts,
+        IReadOnlyDictionary<Guid, PnlExpenseCategory> categories)
+    {
+        List<PnlExpenseCategoryTotal> categoryTotals = exactAmounts
+            .Select(pair => new
             {
-                categories.TryGetValue(pair.Key, out PnlExpenseCategory? category);
+                pair.Key,
+                Amount = Math.Round(pair.Value, 2, MidpointRounding.AwayFromZero),
+            })
+            .Where(item => item.Amount != 0m)
+            .Select(item =>
+            {
+                categories.TryGetValue(item.Key, out PnlExpenseCategory? category);
 
                 return new PnlExpenseCategoryTotal(
-                    pair.Key,
+                    item.Key,
                     category?.Name ?? "Без категории",
-                    pair.Value);
+                    item.Amount);
             })
             .OrderByDescending(item => item.Amount)
             .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        return new PnlExpensePeriodTotal(Math.Round(total, 2, MidpointRounding.AwayFromZero), categoryTotals);
+        decimal total = categoryTotals.Sum(item => item.Amount);
+
+        return new PnlExpensePeriodTotal(total, categoryTotals);
     }
 }

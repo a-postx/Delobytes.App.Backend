@@ -1,6 +1,7 @@
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Finance.Application.Commands;
+using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Application.Queries;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 using Delobytes.App.Backend.Finance.Domain.Enums;
@@ -31,7 +32,7 @@ public class PnlExpenseCommandsTests
             UserContext().Object,
             TimeProvider.System);
 
-        var view = await handler.Handle(
+        PnlExpenseEntryView view = await handler.Handle(
             new CreatePnlExpenseCommand
             {
                 CategoryId = category.Id,
@@ -119,7 +120,7 @@ public class PnlExpenseCommandsTests
             UserContext().Object,
             TimeProvider.System);
 
-        var result = await handler.Handle(
+        PnlExpenseMutationResult result = await handler.Handle(
             new UpdatePnlExpenseCommand
             {
                 Id = Guid.NewGuid(),
@@ -160,7 +161,7 @@ public class PnlExpenseCommandsTests
             UserContext().Object,
             TimeProvider.System);
 
-        var updated = await updateHandler.Handle(
+        PnlExpenseMutationResult updated = await updateHandler.Handle(
             new UpdatePnlExpenseCommand
             {
                 Id = existing.Id,
@@ -183,12 +184,63 @@ public class PnlExpenseCommandsTests
         existing.UpdatedAt.Should().NotBeNull();
 
         DeletePnlExpenseCommandHandler deleteHandler = new DeletePnlExpenseCommandHandler(store);
-        var deleted = await deleteHandler.Handle(
+        PnlExpenseMutationResult deleted = await deleteHandler.Handle(
             new DeletePnlExpenseCommand { Id = existing.Id },
             CancellationToken.None);
 
         deleted.NotFound.Should().BeFalse();
         store.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task UpdateAndDeleteExpense_ImportedEntry_ThrowsValidationException()
+    {
+        InMemoryPnlExpenseStore store = new InMemoryPnlExpenseStore();
+        PnlExpenseCategory category = await AddCategoryAsync(store);
+        PnlExpenseEntry imported = new PnlExpenseEntry
+        {
+            Id = Guid.NewGuid(),
+            CategoryId = category.Id,
+            ChannelId = Guid.NewGuid(),
+            Amount = 100m,
+            Direction = PnlEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = new DateOnly(2026, 8, 1),
+            PeriodFrom = new DateOnly(2026, 8, 1),
+            PeriodTo = new DateOnly(2026, 8, 31),
+            Source = PnlExpenseSource.WbReport,
+            ExternalEntryId = "rrd-1",
+            ReportInstanceKey = "1:2026-08-03",
+        };
+
+        store.Entries.Add(imported);
+
+        UpdatePnlExpenseCommandHandler updateHandler = new UpdatePnlExpenseCommandHandler(
+            store,
+            UserContext().Object,
+            TimeProvider.System);
+
+        Func<Task> update = () => updateHandler.Handle(
+            new UpdatePnlExpenseCommand
+            {
+                Id = imported.Id,
+                CategoryId = category.Id,
+                Amount = 250.5m,
+                PeriodFrom = new DateOnly(2026, 9, 1),
+                PeriodTo = new DateOnly(2026, 9, 30),
+            },
+            CancellationToken.None);
+
+        await update.Should().ThrowAsync<ValidationException>();
+
+        DeletePnlExpenseCommandHandler deleteHandler = new DeletePnlExpenseCommandHandler(store);
+        Func<Task> delete = () => deleteHandler.Handle(
+            new DeletePnlExpenseCommand { Id = imported.Id },
+            CancellationToken.None);
+
+        await delete.Should().ThrowAsync<ValidationException>();
+        store.Entries.Should().ContainSingle();
+        imported.Amount.Should().Be(100m);
     }
 
     [Fact]
@@ -214,7 +266,7 @@ public class PnlExpenseCommandsTests
             store,
             SettingsProvider().Object);
 
-        var response = await handler.Handle(
+        PnlExpenseListResponse response = await handler.Handle(
             new GetPnlExpensesQuery
             {
                 From = new DateOnly(2026, 8, 1),
@@ -226,7 +278,135 @@ public class PnlExpenseCommandsTests
         response.Items[0].Amount.Should().Be(310m);
         response.Items[0].AmountInRange.Should().Be(100m);
         response.TotalAmount.Should().Be(100m);
+        response.TotalCount.Should().Be(1);
+        response.Page.Should().Be(1);
+        response.PageSize.Should().Be(GetPnlExpensesQuery.DefaultPageSize);
         response.Currency.Should().Be("RUB");
+    }
+
+    [Fact]
+    public async Task GetExpenses_PagesItemsAndReportsTheFullRangeTotal()
+    {
+        InMemoryPnlExpenseStore store = new InMemoryPnlExpenseStore();
+        PnlExpenseCategory category = await AddCategoryAsync(store);
+
+        for (int day = 1; day <= 3; day++)
+        {
+            store.Entries.Add(new PnlExpenseEntry
+            {
+                Id = Guid.NewGuid(),
+                CategoryId = category.Id,
+                Amount = 100m,
+                Direction = PnlEntryDirection.Expense,
+                Currency = "RUB",
+                DocumentDate = new DateOnly(2026, 8, day),
+                PeriodFrom = new DateOnly(2026, 8, day),
+                PeriodTo = new DateOnly(2026, 8, day),
+                Source = PnlExpenseSource.Manual,
+                CreatedAt = new DateTimeOffset(2026, 8, day, 0, 0, 0, TimeSpan.Zero),
+            });
+        }
+
+        GetPnlExpensesQueryHandler handler = new GetPnlExpensesQueryHandler(
+            store,
+            SettingsProvider().Object);
+
+        PnlExpenseListResponse response = await handler.Handle(
+            new GetPnlExpensesQuery
+            {
+                From = new DateOnly(2026, 8, 1),
+                To = new DateOnly(2026, 8, 31),
+                Page = 1,
+                PageSize = 2,
+            },
+            CancellationToken.None);
+
+        response.Items.Should().HaveCount(2);
+        response.TotalCount.Should().Be(3);
+        response.Page.Should().Be(1);
+        response.PageSize.Should().Be(2);
+        response.TotalAmount.Should().Be(300m);
+    }
+
+    [Fact]
+    public async Task GetExpenses_ChannelFilter_ExcludesTenantLevelExpenses()
+    {
+        InMemoryPnlExpenseStore store = new InMemoryPnlExpenseStore();
+        PnlExpenseCategory category = await AddCategoryAsync(store);
+        Guid channelOne = Guid.NewGuid();
+        Guid channelTwo = Guid.NewGuid();
+
+        store.Entries.Add(new PnlExpenseEntry
+        {
+            Id = Guid.NewGuid(),
+            CategoryId = category.Id,
+            ChannelId = null,
+            Amount = 50m,
+            Direction = PnlEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = new DateOnly(2026, 8, 1),
+            PeriodFrom = new DateOnly(2026, 8, 1),
+            PeriodTo = new DateOnly(2026, 8, 31),
+            Source = PnlExpenseSource.Manual,
+        });
+
+        store.Entries.Add(new PnlExpenseEntry
+        {
+            Id = Guid.NewGuid(),
+            CategoryId = category.Id,
+            ChannelId = channelOne,
+            Amount = 100m,
+            Direction = PnlEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = new DateOnly(2026, 8, 1),
+            PeriodFrom = new DateOnly(2026, 8, 1),
+            PeriodTo = new DateOnly(2026, 8, 31),
+            Source = PnlExpenseSource.Manual,
+        });
+
+        store.Entries.Add(new PnlExpenseEntry
+        {
+            Id = Guid.NewGuid(),
+            CategoryId = category.Id,
+            ChannelId = channelTwo,
+            Amount = 200m,
+            Direction = PnlEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = new DateOnly(2026, 8, 1),
+            PeriodFrom = new DateOnly(2026, 8, 1),
+            PeriodTo = new DateOnly(2026, 8, 31),
+            Source = PnlExpenseSource.Manual,
+        });
+
+        GetPnlExpensesQueryHandler handler = new GetPnlExpensesQueryHandler(
+            store,
+            SettingsProvider().Object);
+
+        PnlExpenseListResponse filtered = await handler.Handle(
+            new GetPnlExpensesQuery
+            {
+                From = new DateOnly(2026, 8, 1),
+                To = new DateOnly(2026, 8, 31),
+                ChannelId = channelOne,
+            },
+            CancellationToken.None);
+
+        filtered.Items.Should().ContainSingle();
+        filtered.Items[0].ChannelId.Should().Be(channelOne);
+        filtered.TotalCount.Should().Be(1);
+        filtered.TotalAmount.Should().Be(100m);
+
+        PnlExpenseListResponse all = await handler.Handle(
+            new GetPnlExpensesQuery
+            {
+                From = new DateOnly(2026, 8, 1),
+                To = new DateOnly(2026, 8, 31),
+            },
+            CancellationToken.None);
+
+        all.Items.Should().HaveCount(3);
+        all.TotalCount.Should().Be(3);
+        all.TotalAmount.Should().Be(350m);
     }
 
     [Fact]
@@ -235,12 +415,12 @@ public class PnlExpenseCommandsTests
         InMemoryPnlExpenseStore store = new InMemoryPnlExpenseStore();
         GetPnlExpenseCategoriesQueryHandler handler = new GetPnlExpenseCategoriesQueryHandler(store);
 
-        var response = await handler.Handle(new GetPnlExpenseCategoriesQuery(), CancellationToken.None);
+        PnlExpenseCategoryListResponse response = await handler.Handle(new GetPnlExpenseCategoriesQuery(), CancellationToken.None);
 
         store.DefaultsSeeded.Should().BeTrue();
         response.Items.Should().ContainSingle();
         response.Items[0].IsSystem.Should().BeTrue();
-        response.Items[0].Code.Should().Be("storage");
+        response.Items[0].Code.Should().Be(FinanceExpenseCategoryCodes.Storage);
     }
 
     [Fact]
@@ -251,7 +431,7 @@ public class PnlExpenseCommandsTests
             store,
             TimeProvider.System);
 
-        var view = await handler.Handle(
+        PnlExpenseCategoryView view = await handler.Handle(
             new CreatePnlExpenseCategoryCommand
             {
                 Name = "  Упаковка  ",
@@ -262,6 +442,25 @@ public class PnlExpenseCommandsTests
         view.IsSystem.Should().BeFalse();
         view.Code.Should().StartWith("custom-");
         store.Categories.Should().Contain(category => category.Id == view.Id);
+        store.Categories.Single(category => category.Id == view.Id).Name.Should().Be("Упаковка");
+    }
+
+    [Fact]
+    public async Task CreateCategory_CaseInsensitiveDuplicate_ThrowsValidationException()
+    {
+        InMemoryPnlExpenseStore store = new InMemoryPnlExpenseStore();
+        CreatePnlExpenseCategoryCommandHandler handler = new CreatePnlExpenseCategoryCommandHandler(
+            store,
+            TimeProvider.System);
+
+        Func<Task> act = () => handler.Handle(
+            new CreatePnlExpenseCategoryCommand
+            {
+                Name = "хранение",
+            },
+            CancellationToken.None);
+
+        await act.Should().ThrowAsync<ValidationException>();
     }
 
     private static async Task<PnlExpenseCategory> AddCategoryAsync(InMemoryPnlExpenseStore store)

@@ -1,0 +1,120 @@
+using Delobytes.App.Backend.Contracts.Accounting;
+using Delobytes.App.Backend.Finance.Application.Ingestion;
+using Delobytes.App.Backend.Finance.Application.Models;
+using Delobytes.App.Backend.Finance.Domain.Entities;
+using Delobytes.App.Backend.Finance.Domain.Enums;
+using Delobytes.App.Backend.Integrations.Contracts.Models;
+using Delobytes.App.Backend.Tests.Application.Finance.Fakes;
+using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Delobytes.App.Backend.Tests.Application.Finance;
+
+/// <summary>
+/// Periodic expense import: contract mapping failures are counted per row, and a newer report
+/// instance supersedes the stored row without losing its history.
+/// </summary>
+public class PeriodExpenseImporterTests
+{
+    private static readonly Guid ChannelId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+    [Fact]
+    public async Task ProcessAsync_InvalidSnapshots_AreCountedAsFailed()
+    {
+        InMemoryPnlExpenseStore store = new InMemoryPnlExpenseStore();
+        PeriodExpenseImporter importer = CreateImporter(store);
+
+        PnlExpenseImportResult result = await importer.ProcessAsync(
+            ChannelId,
+            new List<ChannelPeriodExpenseSnapshot>
+            {
+                Snapshot("1:2026-11-09", "rrd-1", "unknown", 10m, new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 8)),
+                Snapshot("1:2026-11-09", "rrd-2", FinanceExpenseCategoryCodes.Storage, -1m, new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 8)),
+                Snapshot("1:2026-11-09", "rrd-3", FinanceExpenseCategoryCodes.Storage, 10m, new DateOnly(2026, 11, 9), new DateOnly(2026, 11, 8)),
+                Snapshot("1:2026-11-09", "", FinanceExpenseCategoryCodes.Storage, 10m, new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 8)),
+            },
+            CancellationToken.None);
+
+        result.Appended.Should().Be(0);
+        result.Failed.Should().Be(4);
+        store.Entries.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ProcessAsync_NewerReportInstance_SupersedesOldRowAndKeepsBoth()
+    {
+        InMemoryPnlExpenseStore store = new InMemoryPnlExpenseStore();
+        PeriodExpenseImporter importer = CreateImporter(store);
+
+        PnlExpenseImportResult first = await importer.ProcessAsync(
+            ChannelId,
+            new List<ChannelPeriodExpenseSnapshot>
+            {
+                Snapshot("1:2026-11-09", "rrd-1", FinanceExpenseCategoryCodes.Storage, 100m, new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 8)),
+            },
+            CancellationToken.None);
+
+        first.Appended.Should().Be(1);
+
+        PnlExpenseImportResult second = await importer.ProcessAsync(
+            ChannelId,
+            new List<ChannelPeriodExpenseSnapshot>
+            {
+                Snapshot("1:2026-11-16", "rrd-1", FinanceExpenseCategoryCodes.Storage, 150m, new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 8)),
+            },
+            CancellationToken.None);
+
+        second.Appended.Should().Be(1);
+        second.Superseded.Should().Be(1);
+        second.Duplicates.Should().Be(0);
+        store.Entries.Should().HaveCount(2);
+
+        PnlExpenseEntry oldEntry = store.Entries.Single(entry => entry.Amount == 100m);
+        PnlExpenseEntry current = store.Entries.Single(entry => entry.Amount == 150m);
+        oldEntry.SupersededByEntryId.Should().Be(current.Id);
+        oldEntry.SupersededAt.Should().NotBeNull();
+        current.SupersededByEntryId.Should().BeNull();
+
+        PnlExpenseImportResult third = await importer.ProcessAsync(
+            ChannelId,
+            new List<ChannelPeriodExpenseSnapshot>
+            {
+                Snapshot("1:2026-11-16", "rrd-1", FinanceExpenseCategoryCodes.Storage, 150m, new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 8)),
+            },
+            CancellationToken.None);
+
+        third.Duplicates.Should().Be(1);
+        store.Entries.Should().HaveCount(2);
+    }
+
+    private static PeriodExpenseImporter CreateImporter(InMemoryPnlExpenseStore store)
+    {
+        return new PeriodExpenseImporter(
+            store,
+            TimeProvider.System,
+            NullLogger<PeriodExpenseImporter>.Instance);
+    }
+
+    private static ChannelPeriodExpenseSnapshot Snapshot(
+        string reportInstanceKey,
+        string externalEntryId,
+        string categoryCode,
+        decimal amount,
+        DateOnly periodFrom,
+        DateOnly periodTo)
+    {
+        return new ChannelPeriodExpenseSnapshot
+        {
+            Source = FinanceEntrySource.WbReport,
+            ReportInstanceKey = reportInstanceKey,
+            ExternalEntryId = externalEntryId,
+            CategoryCode = categoryCode,
+            Amount = amount,
+            Direction = FinanceEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = periodTo,
+            PeriodFrom = periodFrom,
+            PeriodTo = periodTo,
+        };
+    }
+}

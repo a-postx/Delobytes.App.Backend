@@ -21,10 +21,28 @@ public interface IPnlExpenseStore
     public Task AddCategoryAsync(PnlExpenseCategory category, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Lists the expenses whose period overlaps the requested range. A channel filter keeps the
-    /// channel's own expenses and the tenant-level ones, which cannot be tied to a channel.
+    /// Lists one page of the current expenses whose period overlaps the requested range. A channel
+    /// filter keeps only the expenses tied to that channel; tenant-level expenses (ChannelId null)
+    /// are returned only when no channel filter is applied. A newer report instance supersedes an
+    /// older row instead of overwriting it.
     /// </summary>
-    public Task<IReadOnlyList<PnlExpenseEntry>> ListEntriesAsync(
+    public Task<PnlExpenseEntryPage> ListEntriesAsync(
+        DateOnly from,
+        DateOnly to,
+        Guid? channelId,
+        Guid? categoryId,
+        string? currency,
+        int skip,
+        int take,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the exact per-category sum of the current expenses whose period overlaps the requested
+    /// range, with each entry's share prorated by the days inside the range. A channel filter keeps
+    /// only the expenses tied to that channel; tenant-level expenses are included only without it.
+    /// The caller rounds the category totals once instead of rounding every entry.
+    /// </summary>
+    public Task<IReadOnlyList<PnlExpenseCategoryAmount>> SumCurrentByCategoryAsync(
         DateOnly from,
         DateOnly to,
         Guid? channelId,

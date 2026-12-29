@@ -1,3 +1,5 @@
+using Delobytes.App.Backend.Contracts.Accounting;
+
 namespace Delobytes.App.Backend.Finance.Domain;
 
 /// <summary>
@@ -11,7 +13,7 @@ public static class PnlExpenseDefaults
     /// </summary>
     public static IReadOnlyList<PnlExpenseCategorySeed> Categories { get; } = new[]
     {
-        new PnlExpenseCategorySeed("storage", "Хранение", 10),
+        new PnlExpenseCategorySeed(FinanceExpenseCategoryCodes.Storage, "Хранение", 10),
     };
 }
 

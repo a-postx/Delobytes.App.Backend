@@ -402,6 +402,12 @@ namespace Delobytes.App.Backend.Finance.Infrastructure.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<DateTimeOffset?>("SupersededAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SupersededByEntryId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
@@ -421,7 +427,13 @@ namespace Delobytes.App.Backend.Finance.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "ChannelId");
 
-                    b.HasIndex("TenantId", "PeriodFrom", "PeriodTo");
+                    b.HasIndex("TenantId", "PeriodTo", "PeriodFrom")
+                        .HasFilter("\"SupersededByEntryId\" IS NULL");
+
+                    b.HasIndex("TenantId", "Source", "ChannelId", "CategoryId", "ExternalEntryId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PnlExpenseEntries_CurrentImportIdentity")
+                        .HasFilter("\"ExternalEntryId\" IS NOT NULL AND \"SupersededByEntryId\" IS NULL");
 
                     b.HasIndex("TenantId", "Source", "ChannelId", "ReportInstanceKey", "ExternalEntryId", "CategoryId")
                         .IsUnique()
