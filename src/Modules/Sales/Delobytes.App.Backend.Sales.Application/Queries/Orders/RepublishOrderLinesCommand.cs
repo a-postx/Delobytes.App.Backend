@@ -111,6 +111,7 @@ public class RepublishOrderLinesCommandHandler : IRequestHandler<RepublishOrderL
                     ExternalLineId = row.ExternalLineId,
                     ExternalProductId = row.ExternalProductId,
                     ChannelProductId = row.ChannelProductId,
+                    ProductId = row.ProductId,
                     Quantity = row.Quantity,
                     OrderDate = row.OrderDate,
                     Currency = row.Currency,

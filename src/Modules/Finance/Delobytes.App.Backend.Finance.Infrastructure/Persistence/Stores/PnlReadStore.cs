@@ -431,11 +431,10 @@ public class PnlReadStore : IPnlReadStore
                    ExternalProductId = reference.ExternalProductId,
                    OrderDate = reference.OrderDate,
                    ChannelId = reference.ChannelId,
-                   // The product is the one Catalog resolved the cost for. The channel product is a
-                   // different identity and must not stand in for it: a substitution would put the
-                   // sale into a group no catalogue product can be joined to and would hide it from
-                   // the diagnostics that count unlinked lines.
-                   ProductId = cost == null ? null : cost.ProductId,
+                   // The product comes from the order line projection so a line without a cost fact
+                   // (including a non-buyout with no sale) stays attributed to its product. The cost
+                   // fact is a fallback for rows written before the projection carried the product.
+                   ProductId = reference.ProductId ?? (cost == null ? null : cost.ProductId),
                    ChannelProductId = reference.ChannelProductId,
                    // The ordered units come from the reference the join already reads: no extra
                    // round trip and no second source of the same fact.
@@ -474,13 +473,6 @@ public class PnlReadStore : IPnlReadStore
                                && line.ProductionCostAmount != null
                                    ? line.NetRevenueAmount - line.ProductionCostAmount
                                    : null,
-                   // The cost fact describes the ordered units, while the line stores only the cost
-                   // of the units that stayed sold. The investment base has to come from the fact
-                   // itself, so it is projected here instead of being rebuilt from the line.
-                   UnitTotalCost = cost == null ? null : cost.UnitTotalCost,
-                   TotalCost = cost == null ? null : cost.TotalCost,
-                   CostQuantity = cost == null ? null : cost.Quantity,
-                   CostIsComplete = cost == null ? null : cost.IsComplete,
                    CompletenessState = line.CompletenessState,
                    MissingDocumentTypes = line.MissingDocumentTypes,
                    ExpectedBy = line.ExpectedBy,

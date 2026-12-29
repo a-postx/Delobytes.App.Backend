@@ -135,35 +135,4 @@ public class PnlTaxCalculatorTests
         PnlTaxCalculator.ReturnOnSoldCostPercent(50m, -200m).Should().BeNull();
     }
 
-    [Fact]
-    public void RoiPercent_DividesTheMarginByTheInvestedCost()
-    {
-        PnlTaxCalculator.RoiPercent(50m, 200m).Should().Be(25m);
-        PnlTaxCalculator.RoiPercent(50m, null).Should().BeNull();
-        PnlTaxCalculator.RoiPercent(50m, 0m).Should().BeNull();
-        PnlTaxCalculator.RoiPercent(null, 200m).Should().BeNull();
-    }
-
-    [Fact]
-    public void InvestedCostOfOrderedUnits_PrefersTheUnitCost()
-    {
-        PnlTaxCalculator.InvestedCostOfOrderedUnits(25m, 200m, 8, 3).Should().Be(75m);
-    }
-
-    [Fact]
-    public void InvestedCostOfOrderedUnits_ProratesALineTotalByItsOwnQuantity()
-    {
-        // The cost fact was resolved for four units at 50 each, while the order carries three: the
-        // investment is 150, not the whole line total and not 50 times the ordered quantity.
-        PnlTaxCalculator.InvestedCostOfOrderedUnits(null, 200m, 4, 3).Should().Be(150m);
-    }
-
-    [Fact]
-    public void InvestedCostOfOrderedUnits_IsNullWithoutAnAmountOrAQuantity()
-    {
-        PnlTaxCalculator.InvestedCostOfOrderedUnits(null, null, 4, 3).Should().BeNull();
-        PnlTaxCalculator.InvestedCostOfOrderedUnits(null, 200m, null, 3).Should().BeNull();
-        PnlTaxCalculator.InvestedCostOfOrderedUnits(null, 200m, 0, 3).Should().BeNull();
-        PnlTaxCalculator.InvestedCostOfOrderedUnits(25m, null, null, 0).Should().BeNull();
-    }
 }

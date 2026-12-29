@@ -3,9 +3,10 @@ using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 using Delobytes.App.Backend.Catalog.Contracts.Events;
 using Delobytes.App.Backend.Catalog.Domain.Calculation;
 using Delobytes.App.Backend.Catalog.Domain.Entities;
+using Delobytes.App.Backend.Catalog.Domain.Enums;
 using Delobytes.App.Backend.Catalog.Infrastructure.Messaging.Consumers;
 using Delobytes.App.Backend.Contracts.Accounting;
-using Delobytes.App.Backend.Sales.Contracts.Events;
+using Delobytes.App.Backend.Finance.Contracts.Events;
 using Delobytes.Testing;
 using FluentAssertions;
 using MassTransit;
@@ -15,15 +16,15 @@ using Moq;
 namespace Delobytes.App.Backend.Tests.Application.Catalog;
 
 /// <summary>
-/// Tests for the Catalog consumer that turns Sales order lines into production cost results. The
-/// as-of date is tenant-local because Sales stores no shipment date, and the channel product may be
-/// resolved by identifier or by the natural key.
+/// Tests for the Catalog consumer that resolves production costs for sold order lines. Finance sends
+/// the tenant-local sale date, and the channel product may be resolved by identifier or by the
+/// natural key.
 /// </summary>
-public class OrderLinesChangedConsumerTests
+public class OrderLineSaleCostRequestedConsumerTests
 {
-    private static readonly Guid TenantId = Guid.NewGuid();
     private static readonly Guid ChannelId = Guid.NewGuid();
     private static readonly Guid ProductId = Guid.NewGuid();
+    private static readonly DateOnly SaleDate = new DateOnly(2026, 8, 5);
 
     [Fact]
     public async Task Consume_LineWithChannelProductId_CalculatesForTheLinkedProduct()
@@ -38,10 +39,11 @@ public class OrderLinesChangedConsumerTests
             BuildLine(channelProductId: channelProductId, quantity: 1));
 
         published!.Results.Should().ContainSingle();
-        published!.Results[0].Status.Should().Be(OrderLineCostStatus.Resolved);
-        published!.Results[0].ProductId.Should().Be(productId);
+        published.Results[0].Status.Should().Be(OrderLineCostStatus.Resolved);
+        published.Results[0].ProductId.Should().Be(productId);
+        published.Results[0].AsOfDate.Should().Be(SaleDate);
         calculator.LastProductId.Should().Be(productId);
-        calculator.LastProductId.Should().NotBe(channelProductId);
+        calculator.LastAsOf.Should().Be(SaleDate);
         calculator.Calls.Should().Be(1);
     }
 
@@ -76,7 +78,7 @@ public class OrderLinesChangedConsumerTests
             BuildLine(channelProductId: Guid.NewGuid(), quantity: 1));
 
         published!.Results[0].Status.Should().Be(OrderLineCostStatus.Resolved);
-        published!.Results[0].ProductId.Should().Be(ProductId);
+        published.Results[0].ProductId.Should().Be(ProductId);
         repository.NaturalKeyLookups.Should().Be(1);
     }
 
@@ -93,7 +95,7 @@ public class OrderLinesChangedConsumerTests
             BuildLine(channelProductId: null, quantity: 1));
 
         published!.Results[0].Status.Should().Be(OrderLineCostStatus.Resolved);
-        published!.Results[0].ProductId.Should().Be(ProductId);
+        published.Results[0].ProductId.Should().Be(ProductId);
     }
 
     [Fact]
@@ -107,15 +109,15 @@ public class OrderLinesChangedConsumerTests
             BuildLine(channelProductId: null, quantity: 1));
 
         published!.Results[0].Status.Should().Be(OrderLineCostStatus.ProductNotLinked);
-        published!.Results[0].ProductId.Should().BeNull();
-        published!.Results[0].IsComplete.Should().BeFalse();
+        published.Results[0].ProductId.Should().BeNull();
+        published.Results[0].AsOfDate.Should().Be(SaleDate);
+        published.Results[0].IsComplete.Should().BeFalse();
         calculator.Calls.Should().Be(0);
     }
 
     [Fact]
     public async Task Consume_ArchivedLink_StillResolves()
     {
-        // The repository is not filtered on IsActive: an archived card owns historical lines.
         RecordingCostCalculator calculator = new RecordingCostCalculator(unitTotal: 10m);
         FakeChannelProductRepository repository = Links(
             naturalKeyLinks: new[] { (ChannelId, "sku-1", ProductId) });
@@ -129,30 +131,7 @@ public class OrderLinesChangedConsumerTests
     }
 
     [Fact]
-    public async Task Consume_OrderDateNearUtcMidnight_UsesTheTenantLocalDate()
-    {
-        // 22:30 UTC is the next calendar day in Moscow.
-        RecordingCostCalculator calculator = new RecordingCostCalculator(unitTotal: 10m);
-        Guid channelProductId = Guid.NewGuid();
-
-        OrderLineCostsResolvedEvent? published = await ConsumeAsync(
-            calculator,
-            Links(channelLinks: new[] { (channelProductId, ProductId) }),
-            new[]
-            {
-                BuildLine(
-                    channelProductId: channelProductId,
-                    quantity: 1,
-                    orderDate: new DateTimeOffset(2026, 8, 1, 22, 30, 0, TimeSpan.Zero)),
-            },
-            TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow"));
-
-        published!.Results[0].AsOfDate.Should().Be(new DateOnly(2026, 8, 2));
-        calculator.LastAsOf.Should().Be(new DateOnly(2026, 8, 2));
-    }
-
-    [Fact]
-    public async Task Consume_TwoLinesOfTheSameProductAndDate_CalculatesOnceAndMultipliesQuantity()
+    public async Task Consume_TwoLinesOfTheSameProductAndSaleDate_CalculatesOnceAndMultipliesQuantity()
     {
         RecordingCostCalculator calculator = new RecordingCostCalculator(unitTotal: 10m);
         Guid channelProductId = Guid.NewGuid();
@@ -166,8 +145,8 @@ public class OrderLinesChangedConsumerTests
 
         calculator.Calls.Should().Be(1);
         published!.Results.Should().HaveCount(2);
-        published!.Results[1].TotalCost.Should().Be(30m);
-        published!.Results.Should().OnlyContain(result => result.ProductId == productId);
+        published.Results[1].TotalCost.Should().Be(30m);
+        published.Results.Should().OnlyContain(result => result.ProductId == productId);
     }
 
     [Fact]
@@ -185,57 +164,26 @@ public class OrderLinesChangedConsumerTests
             BuildLine(channelProductId: channelProductId, quantity: 1));
 
         published!.Results[0].IsComplete.Should().BeFalse();
-        published!.Results[0].WarningTypes.Should().Contain(nameof(CostWarningType.MissingBom));
-    }
-
-    [Fact]
-    public async Task Consume_LineWithoutCostRelevantChange_IsIgnored()
-    {
-        RecordingCostCalculator calculator = new RecordingCostCalculator(unitTotal: 10m);
-
-        ChangedOrderLine unchanged = BuildLine(channelProductId: Guid.NewGuid(), quantity: 1);
-        unchanged = unchanged with { CostRelevantChange = false };
-
-        OrderLineCostsResolvedEvent? published = await ConsumeAsync(
-            calculator,
-            Links(),
-            unchanged);
-
-        published.Should().BeNull();
-        calculator.Calls.Should().Be(0);
+        published.Results[0].WarningTypes.Should().Contain(nameof(CostWarningType.MissingBom));
     }
 
     private static async Task<OrderLineCostsResolvedEvent?> ConsumeAsync(
         RecordingCostCalculator calculator,
         FakeChannelProductRepository links,
-        params ChangedOrderLine[] lines)
+        params SaleCostRequestLine[] lines)
     {
-        return await ConsumeAsync(calculator, links, lines, TimeZoneInfo.Utc);
-    }
-
-    private static async Task<OrderLineCostsResolvedEvent?> ConsumeAsync(
-        RecordingCostCalculator calculator,
-        FakeChannelProductRepository links,
-        ChangedOrderLine[] lines,
-        TimeZoneInfo timeZone)
-    {
-        Mock<ITenantTimeService> timeService = new Mock<ITenantTimeService>();
-        timeService
-            .Setup(t => t.GetTimeZoneAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(timeZone);
-
         RecordingCatalogEventPublisher publisher = new RecordingCatalogEventPublisher();
 
-        OrderLinesChangedConsumer consumer = new OrderLinesChangedConsumer(
+        OrderLineSaleCostRequestedConsumer consumer = new OrderLineSaleCostRequestedConsumer(
             links,
             calculator,
-            timeService.Object,
             publisher,
             TimeProvider.System,
-            NullLogger<OrderLinesChangedConsumer>.Instance);
+            NullLogger<OrderLineSaleCostRequestedConsumer>.Instance);
 
-        Mock<ConsumeContext<OrderLinesChangedEvent>> context = new Mock<ConsumeContext<OrderLinesChangedEvent>>();
-        context.SetupGet(c => c.Message).Returns(new OrderLinesChangedEvent { Lines = lines.ToList() });
+        Mock<ConsumeContext<OrderLineSaleCostRequestedEvent>> context =
+            new Mock<ConsumeContext<OrderLineSaleCostRequestedEvent>>();
+        context.SetupGet(c => c.Message).Returns(new OrderLineSaleCostRequestedEvent { Lines = lines.ToList() });
         context.SetupGet(c => c.CancellationToken).Returns(CancellationToken.None);
 
         await consumer.Consume(context.Object);
@@ -243,22 +191,16 @@ public class OrderLinesChangedConsumerTests
         return publisher.Events.OfType<OrderLineCostsResolvedEvent>().SingleOrDefault();
     }
 
-    private static ChangedOrderLine BuildLine(Guid? channelProductId, int quantity, DateTimeOffset? orderDate = null)
+    private static SaleCostRequestLine BuildLine(Guid? channelProductId, int quantity, DateOnly? saleDate = null)
     {
-        return new ChangedOrderLine
+        return new SaleCostRequestLine
         {
             OrderLineId = Guid.NewGuid(),
-            OrderId = Guid.NewGuid(),
             ChannelId = ChannelId,
-            ExternalOrderId = "order-1",
-            ExternalLineId = "srid-1",
             ExternalProductId = "sku-1",
             ChannelProductId = channelProductId,
             Quantity = quantity,
-            OrderDate = orderDate ?? new DateTimeOffset(2026, 8, 1, 10, 0, 0, TimeSpan.Zero),
-            Currency = "RUB",
-            IsNew = true,
-            CostRelevantChange = true,
+            SaleDate = saleDate ?? SaleDate,
         };
     }
 

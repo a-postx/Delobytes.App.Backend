@@ -25,19 +25,28 @@ public class OrderLinesChangedConsumerTests
         InMemoryPnlJournalStore journal = new InMemoryPnlJournalStore();
         InMemoryOrderLineRefStore refs = new InMemoryOrderLineRefStore();
         InMemoryPnlLineStore lines = new InMemoryPnlLineStore();
+        InMemoryOrderLineCostStore costs = new InMemoryOrderLineCostStore();
+        RecordingFinanceEventPublisher publisher = new RecordingFinanceEventPublisher();
 
         PnlLineProjector projector = new PnlLineProjector(
             journal,
             refs,
-            new InMemoryOrderLineCostStore(),
+            costs,
             new InMemoryPnlExpectationStore(),
             lines,
             new FixedTimeProvider(Now),
             NullLogger<PnlLineProjector>.Instance);
 
+        SaleCostRequestPublisher saleCostRequests = new SaleCostRequestPublisher(
+            lines,
+            refs,
+            costs,
+            publisher);
+
         OrderLinesChangedConsumer consumer = new OrderLinesChangedConsumer(
             refs,
             projector,
+            saleCostRequests,
             new FixedTimeProvider(Now),
             NullLogger<OrderLinesChangedConsumer>.Instance);
 
@@ -49,6 +58,7 @@ public class OrderLinesChangedConsumerTests
             ExternalOrderId = "order-1",
             ExternalLineId = "srid-1",
             ExternalProductId = "sku-1",
+            ProductId = Guid.NewGuid(),
             Quantity = 1,
             OrderDate = Now,
             Currency = "RUB",
@@ -67,6 +77,7 @@ public class OrderLinesChangedConsumerTests
         // Assert
         refs.Refs.Should().ContainKey(line.OrderLineId);
         refs.Refs[line.OrderLineId].ExternalLineId.Should().Be("srid-1");
+        refs.Refs[line.OrderLineId].ProductId.Should().Be(line.ProductId);
         refs.Refs.Should().HaveCount(1);
 
         lines.Lines.Should().ContainKey(line.OrderLineId);

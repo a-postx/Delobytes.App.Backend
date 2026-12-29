@@ -241,10 +241,6 @@ public class GetPnlOverviewQueryHandlerTests
             ProductionCostAmount = cost,
             ControlDifferenceAmount = 0m,
             ProductionCostIsComplete = cost.HasValue ? costComplete : null,
-            UnitTotalCost = unitCost,
-            TotalCost = cost,
-            CostQuantity = cost.HasValue ? quantity : null,
-            CostIsComplete = cost.HasValue ? costComplete : null,
             CostStatus = OrderLineCostStatus.Resolved,
             CompletenessState = completeness,
         };

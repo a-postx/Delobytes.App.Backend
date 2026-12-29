@@ -122,29 +122,6 @@ public class PnlProductRankingTests
     }
 
     [Fact]
-    public void Rank_CompleteCoverageByRoi_ExcludesRowsWithIncompleteInvestment()
-    {
-        // Arrange
-        List<PnlSummaryRowView> rows = new()
-        {
-            Row(margin: 100m, revenue: 1000m, roi: 80m, roiComplete: false),
-            Row(margin: 100m, revenue: 1000m, roi: 40m, roiComplete: true),
-        };
-
-        // Act
-        PnlRankingResult result = PnlProductRanking.Rank(
-            rows,
-            PnlRankingSortKey.Roi,
-            descending: true,
-            take: 10,
-            PnlRankingCoverage.Complete,
-            minRevenue: null);
-
-        // Assert
-        result.Rows.Should().ContainSingle().Which.RoiPercent.Should().Be(40m);
-    }
-
-    [Fact]
     public void Rank_MinRevenue_DropsRowsBelowTheFloor()
     {
         // Arrange: a tiny base produces an extreme percentage and must not dominate the ranking.
@@ -250,21 +227,17 @@ public class PnlProductRankingTests
     private static PnlSummaryRowView Row(
         decimal? margin,
         decimal? revenue,
-        decimal? roi = null,
         int quantitySold = 1,
         Guid? productId = null,
-        bool marginComplete = true,
-        bool roiComplete = true)
+        bool marginComplete = true)
     {
         return new PnlSummaryRowView
         {
             ProductId = productId,
             Margin = margin,
             RevenueAmount = revenue,
-            RoiPercent = roi,
             QuantitySold = quantitySold,
             IsMarginComplete = marginComplete,
-            IsRoiComplete = roiComplete,
         };
     }
 }

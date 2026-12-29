@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Finance.Application.Interfaces;
+using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,6 +36,30 @@ public class PnlLineStore : IPnlLineStore
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyList<PnlLineSaleFact>> LoadSaleFactsAsync(
+        IReadOnlyCollection<Guid> orderLineIds,
+        CancellationToken cancellationToken)
+    {
+        if (orderLineIds.Count == 0)
+        {
+            return Array.Empty<PnlLineSaleFact>();
+        }
+
+        List<Guid> ids = orderLineIds.ToList();
+
+        return await _context.PnlLines
+            .AsNoTracking()
+            .Where(l => ids.Contains(l.OrderLineId))
+            .Select(l => new PnlLineSaleFact
+            {
+                OrderLineId = l.OrderLineId,
+                SaleDate = l.SaleDate,
+                ReturnedQuantity = l.ReturnedQuantity,
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public void Add(PnlLine line)
     {
         _context.PnlLines.Add(line);
@@ -57,6 +82,29 @@ public class PnlLineStore : IPnlLineStore
                 (l.SaleDate == null && l.FinancialPeriodFrom == null)
                 || ((l.SaleDate ?? l.FinancialPeriodFrom) >= from
                     && (l.SaleDate ?? l.FinancialPeriodFrom) <= to))
+            .Select(l => l.OrderLineId)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<Guid>> LoadSoldOrderLineIdsAsync(
+        Guid? channelId,
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken)
+    {
+        IQueryable<PnlLine> lines = _context.PnlLines
+            .AsNoTracking()
+            .Where(l => l.SaleDate != null && l.SaleDate >= from && l.SaleDate <= to);
+
+        if (channelId.HasValue)
+        {
+            Guid channel = channelId.Value;
+            lines = lines.Where(l =>
+                _context.OrderLineRefs.Any(r => r.OrderLineId == l.OrderLineId && r.ChannelId == channel));
+        }
+
+        return await lines
             .Select(l => l.OrderLineId)
             .ToListAsync(cancellationToken);
     }

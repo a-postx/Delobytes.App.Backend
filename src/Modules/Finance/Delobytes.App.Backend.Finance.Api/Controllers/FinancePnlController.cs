@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Finance.Application.Commands;
 using Delobytes.App.Backend.Finance.Application.ProductTable;
 using Delobytes.App.Backend.Finance.Application.Queries;
 using Delobytes.App.Backend.Finance.Application.Ranking;
@@ -255,7 +256,7 @@ public class FinancePnlController : ControllerBase
                 {
                     new ValidationFailure(
                         nameof(sortBy),
-                        "Сортировка должна быть одной из: margin, roi, contributionMarginPercent, revenue, netRevenue, quantitySold, quantityOrdered."),
+                        "Сортировка должна быть одной из: margin, contributionMarginPercent, revenue, netRevenue, quantitySold, quantityOrdered."),
                 });
         }
 
@@ -437,6 +438,31 @@ public class FinancePnlController : ControllerBase
             cancellationToken);
 
         return Ok(response);
+    }
+
+    /// <summary>
+    /// Re-requests production costs for sold lines of a period as of their sale date.
+    /// </summary>
+    [HttpPost("pnl-sale-costs/backfill")]
+    [ProducesResponseType(typeof(SaleCostBackfillResult), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SaleCostBackfillResult>> BackfillSaleCosts(
+        [FromQuery] Guid? channelId,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        CancellationToken cancellationToken)
+    {
+        (DateOnly periodFrom, DateOnly periodTo) = PnlPeriodQuery.Require(from, to);
+
+        SaleCostBackfillResult result = await _mediator.Send(
+            new BackfillSaleCostsCommand
+            {
+                ChannelId = channelId,
+                From = periodFrom,
+                To = periodTo,
+            },
+            cancellationToken);
+
+        return Ok(result);
     }
 
     /// <summary>

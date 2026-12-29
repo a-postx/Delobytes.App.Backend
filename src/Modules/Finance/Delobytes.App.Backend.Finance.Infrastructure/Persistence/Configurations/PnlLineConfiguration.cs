@@ -140,5 +140,10 @@ public class PnlLineConfiguration : IEntityTypeConfiguration<PnlLine>
         // a re-run of the resolver from producing a second row.
         builder.HasIndex("TenantId", nameof(PnlLine.OrderLineId))
             .IsUnique();
+
+        // The sale-date range query of the cost backfill filters sold lines only; the partial index
+        // keeps non-sold lines out and lets the planner serve the range without a full scan.
+        builder.HasIndex("TenantId", nameof(PnlLine.SaleDate))
+            .HasFilter($"\"{nameof(PnlLine.SaleDate)}\" IS NOT NULL");
     }
 }

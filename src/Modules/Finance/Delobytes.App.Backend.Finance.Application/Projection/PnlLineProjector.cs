@@ -270,8 +270,13 @@ public class PnlLineProjector
     {
         // Cost of goods is charged only for the units that stayed sold: a cancellation, a non-buyout
         // or a unit the buyer returned keeps its negative result without COGS, because the goods are
-        // back with the seller and nothing was consumed.
-        bool applies = chargedUnits > 0 && cost != null && cost.Status == OrderLineCostStatus.Resolved;
+        // back with the seller and nothing was consumed. The cost fact must belong to the line's
+        // current sale date; an old order-date or superseded-sale-date fact is ignored.
+        bool applies = chargedUnits > 0
+            && cost != null
+            && cost.Status == OrderLineCostStatus.Resolved
+            && line.SaleDate.HasValue
+            && cost.AsOfDate == line.SaleDate.Value;
 
         line.ProductionCostAmount = applies ? CostOfSoldUnits(cost!, chargedUnits) : null;
         line.ProductionCostIsComplete = applies ? cost!.IsComplete : null;

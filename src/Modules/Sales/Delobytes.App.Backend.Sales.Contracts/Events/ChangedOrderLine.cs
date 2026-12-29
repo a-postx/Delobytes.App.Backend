@@ -35,6 +35,12 @@ public record ChangedOrderLine
     /// </summary>
     public Guid? ChannelProductId { get; init; }
 
+    /// <summary>
+    /// Gets the catalogue product the channel product resolves to, where known. Finance keeps it
+    /// independently of the cost fact so lines without a sale stay attributed to their product.
+    /// </summary>
+    public Guid? ProductId { get; init; }
+
     public int Quantity { get; init; }
 
     /// <summary>

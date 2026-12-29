@@ -53,7 +53,6 @@ public class GetPnlLinesQueryHandlerTests
         response.Lines[0].EstimatedTax.Should().BeApproximately(6m, 0.0001m);
         response.Lines[0].Margin.Should().BeApproximately(80m, 0.0001m);
         response.Lines[0].TaxAdjustedMargin.Should().BeApproximately(74m, 0.0001m);
-        response.Lines[0].RoiPercent.Should().BeApproximately(800m, 0.0001m);
         response.Lines[0].ComponentsReconciled.Should().BeTrue();
     }
 
@@ -75,7 +74,6 @@ public class GetPnlLinesQueryHandlerTests
         response.Lines[0].Margin.Should().BeApproximately(80m, 0.0001m);
         response.Lines[0].ContributionMarginPercent.Should().BeApproximately(80m / 90m * 100m, 0.0001m);
         response.Lines[0].ReturnOnSoldCostPercent.Should().BeApproximately(800m, 0.0001m);
-        response.Lines[0].RoiPercent.Should().BeApproximately(800m, 0.0001m);
     }
 
     [Fact]
@@ -93,7 +91,6 @@ public class GetPnlLinesQueryHandlerTests
         response.Lines[0].TaxAdjustedMargin.Should().BeNull();
         response.Lines[0].ContributionMarginPercent.Should().BeNull();
         response.Lines[0].ReturnOnSoldCostPercent.Should().BeNull();
-        response.Lines[0].RoiPercent.Should().BeNull();
         response.Lines[0].CostComplete.Should().BeFalse();
         response.Lines[0].EstimatedTax.Should().BeApproximately(6m, 0.0001m);
     }
@@ -116,9 +113,7 @@ public class GetPnlLinesQueryHandlerTests
         response.Lines[0].TaxAdjustedMargin.Should().BeNull();
         response.Lines[0].ContributionMarginPercent.Should().BeNull();
         response.Lines[0].ReturnOnSoldCostPercent.Should().BeNull();
-        response.Lines[0].RoiPercent.Should().BeNull();
         response.Lines[0].TaxAdjustedContributionMarginPercent.Should().BeNull();
-        response.Lines[0].TaxAdjustedRoiPercent.Should().BeNull();
     }
 
     [Fact]
@@ -284,7 +279,6 @@ public class GetPnlLinesQueryHandlerTests
         response.Lines[0].Margin.Should().Be(-53.84m);
         response.Lines[0].PeriodDate.Should().Be(new DateOnly(2026, 8, 5));
         response.Lines[0].ContributionMarginPercent.Should().BeNull();
-        response.Lines[0].RoiPercent.Should().BeNull();
     }
 
     [Fact]
@@ -311,7 +305,6 @@ public class GetPnlLinesQueryHandlerTests
 
         // The tax-adjusted figures still need a positive base, which a delivery charge never gives.
         response.Lines[0].TaxAdjustedContributionMarginPercent.Should().BeNull();
-        response.Lines[0].TaxAdjustedRoiPercent.Should().BeNull();
     }
 
     [Fact]
@@ -330,59 +323,6 @@ public class GetPnlLinesQueryHandlerTests
         response.Lines[0].ContributionMarginPercent.Should().BeApproximately(400m / 700m * 100m, 0.0001m);
         response.Lines[0].TaxAdjustedContributionMarginPercent
             .Should().BeApproximately(340m / 700m * 100m, 0.0001m);
-        response.Lines[0].RoiPercent.Should().BeApproximately(400m / 300m * 100m, 0.0001m);
-        response.Lines[0].TaxAdjustedRoiPercent.Should().BeApproximately(340m / 300m * 100m, 0.0001m);
-    }
-
-    [Fact]
-    public async Task GetLines_LineTotalCost_IsProratedToTheOrderedQuantity()
-    {
-        // The cost fact was resolved for four units, the order carries three, and the fact has no
-        // unit price. The investment must be 200 * 3 / 4, not the whole line total.
-        PnlLineRow row = PnlTestData.Row(
-            saleDate: new DateOnly(2026, 8, 1),
-            revenue: 300m,
-            netRevenue: 210m,
-            cost: 150m,
-            quantity: 3,
-            costTotal: 200m,
-            costQuantity: 4);
-
-        GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
-            new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
-
-        PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
-
-        response.Lines[0].InvestedCostAmount.Should().Be(150m);
-        response.Lines[0].Margin.Should().Be(60m);
-        response.Lines[0].RoiPercent.Should().BeApproximately(40m, 0.0001m);
-        response.Lines[0].ReturnOnSoldCostPercent.Should().BeApproximately(40m, 0.0001m);
-    }
-
-    [Fact]
-    public async Task GetLines_LineWithoutSale_WithAKnownCost_CarriesAnInvestmentAndNoReturn()
-    {
-        // The unit came back, so no cost of goods is charged, but the money tied up in it is still
-        // known: the line shows an investment with a zero return rather than no investment at all.
-        PnlLineRow row = PnlTestData.Row(
-            saleDate: null,
-            revenue: null,
-            netRevenue: -100m,
-            cost: null,
-            periodDate: new DateOnly(2026, 8, 5),
-            unitCost: 300m);
-
-        GetPnlLinesQueryHandler handler = new GetPnlLinesQueryHandler(
-            new PnlReadStoreFake(new PnlLinePage { Rows = new List<PnlLineRow> { row } }),
-            PnlTestData.SettingsProvider().Object, PnlTestData.Lookup().Object);
-
-        PnlLinesResponse response = await handler.Handle(new GetPnlLinesQuery(), CancellationToken.None);
-
-        response.Lines[0].InvestedCostAmount.Should().Be(300m);
-        response.Lines[0].Margin.Should().Be(-100m);
-        response.Lines[0].RoiPercent.Should().BeApproximately(-100m / 300m * 100m, 0.0001m);
-        response.Lines[0].ReturnOnSoldCostPercent.Should().BeNull();
     }
 
     [Fact]

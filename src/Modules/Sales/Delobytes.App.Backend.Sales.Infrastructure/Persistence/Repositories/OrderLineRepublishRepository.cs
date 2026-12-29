@@ -86,6 +86,12 @@ public class OrderLineRepublishRepository : IOrderLineRepublishRepository
                 ExternalLineId = line.ExternalLineId,
                 ExternalProductId = line.ExternalProductId,
                 ChannelProductId = line.ChannelProductId,
+                ProductId = line.ChannelProductId == null
+                    ? null
+                    : _context.ChannelProductRefs
+                        .Where(reference => reference.ChannelProductId == line.ChannelProductId)
+                        .Select(reference => (Guid?)reference.ProductId)
+                        .FirstOrDefault(),
                 Quantity = line.Quantity,
                 OrderDate = line.Order.OrderDate,
                 Currency = line.Currency,

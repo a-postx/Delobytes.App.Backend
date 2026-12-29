@@ -104,10 +104,6 @@ public class GetPnlSummaryQueryHandlerTests
         // The contribution margin is a share of the net revenue the margin covers: 400 / 700.
         row.ContributionMarginPercent.Should().BeApproximately(400m / 700m * 100m, 0.0001m);
         row.ReturnOnSoldCostPercent.Should().BeApproximately(400m / 3m, 0.0001m);
-        row.InvestedCostAmount.Should().Be(300m);
-        row.LinesWithInvestedCost.Should().Be(1);
-        row.IsRoiComplete.Should().BeFalse();
-        row.RoiPercent.Should().BeApproximately(400m / 3m, 0.0001m);
     }
 
     [Fact]
@@ -156,9 +152,7 @@ public class GetPnlSummaryQueryHandlerTests
         row.RevenueWithTaxAdjustedMarginAmount.Should().Be(1000m);
         row.NetRevenueWithTaxAdjustedMarginAmount.Should().Be(700m);
         row.IsTaxAdjustedMarginComplete.Should().BeFalse();
-        row.IsTaxAdjustedRoiComplete.Should().BeFalse();
         row.TaxAdjustedContributionMarginPercent.Should().BeNull();
-        row.TaxAdjustedRoiPercent.Should().BeNull();
 
         // The covered tax base stays inside the margin-covered revenue: the coverage parts are disjoint.
         row.RevenueWithTaxAdjustedMarginAmount.Should().BeLessThan(row.RevenueWithMarginAmount);
@@ -182,46 +176,10 @@ public class GetPnlSummaryQueryHandlerTests
         row.Margin.Should().Be(600m);
         row.TaxAdjustedMargin.Should().Be(510m);
         row.IsTaxAdjustedMarginComplete.Should().BeTrue();
-        row.IsTaxAdjustedRoiComplete.Should().BeTrue();
         row.LinesWithTaxAdjustedMargin.Should().Be(2);
         row.RevenueWithTaxAdjustedMarginAmount.Should().Be(1500m);
         row.NetRevenueWithTaxAdjustedMarginAmount.Should().Be(1050m);
-        row.InvestedCostWithTaxAdjustedMarginAmount.Should().Be(450m);
         row.TaxAdjustedContributionMarginPercent.Should().BeApproximately(510m / 1050m * 100m, 0.0001m);
-        row.TaxAdjustedRoiPercent.Should().BeApproximately(510m / 450m * 100m, 0.0001m);
-    }
-
-    [Fact]
-    public async Task GetSummary_TaxAdjustedRoi_StaysUnknownWhenSomeLinesHaveNoInvestment()
-    {
-        // A non-buyout carries no cost fact: it has a taxed margin but no investment to divide by.
-        // The contribution share still describes the whole group; the return does not.
-        List<PnlLineRow> rows = new()
-        {
-            PnlTestData.Row(new DateOnly(2026, 8, 1), 1000m, 700m, 300m),
-            PnlTestData.Row(
-                saleDate: null,
-                revenue: null,
-                netRevenue: -100m,
-                cost: null,
-                periodDate: new DateOnly(2026, 8, 5)),
-        };
-
-        PnlSummaryResponse response = await PnlTestData.SummaryHandler(rows).Handle(
-            new GetPnlSummaryQuery { Granularity = PnlPeriodGranularity.Total },
-            CancellationToken.None);
-
-        PnlSummaryRowView row = response.Rows.Should().ContainSingle().Subject;
-
-        row.TaxAdjustedMargin.Should().Be(240m);
-        row.LinesWithTaxAdjustedMargin.Should().Be(2);
-        row.IsTaxAdjustedMarginComplete.Should().BeTrue();
-        row.TaxAdjustedContributionMarginPercent.Should().BeApproximately(240m / 600m * 100m, 0.0001m);
-
-        row.LinesWithTaxAdjustedInvestedCost.Should().Be(1);
-        row.InvestedCostWithTaxAdjustedMarginAmount.Should().Be(300m);
-        row.IsTaxAdjustedRoiComplete.Should().BeFalse();
-        row.TaxAdjustedRoiPercent.Should().BeNull();
     }
 
     [Fact]
@@ -253,10 +211,6 @@ public class GetPnlSummaryQueryHandlerTests
         row.MarginWithoutSaleAmount.Should().BeNull();
         row.ContributionMarginPercent.Should().BeApproximately(160m / 180m * 100m, 0.0001m);
         row.ReturnOnSoldCostPercent.Should().BeApproximately(800m, 0.0001m);
-        row.InvestedCostAmount.Should().Be(20m);
-        row.LinesWithInvestedCost.Should().Be(2);
-        row.IsRoiComplete.Should().BeTrue();
-        row.RoiPercent.Should().BeApproximately(800m, 0.0001m);
     }
 
     [Fact]
@@ -307,16 +261,12 @@ public class GetPnlSummaryQueryHandlerTests
 
         row.Margin.Should().BeNull();
         row.ContributionMarginPercent.Should().BeNull();
-        row.RoiPercent.Should().BeNull();
         row.LinesWithMargin.Should().Be(0);
         row.RevenueWithMarginAmount.Should().Be(0m);
         row.ProductionCostWithMarginAmount.Should().Be(0m);
         row.NetRevenueWithMarginAmount.Should().Be(0m);
         row.NetRevenueWithoutCostAmount.Should().Be(2100m);
         row.RevenueWithoutCostAmount.Should().Be(3000m);
-        row.InvestedCostAmount.Should().Be(0m);
-        row.LinesWithInvestedCost.Should().Be(0);
-        row.IsRoiComplete.Should().BeFalse();
         row.IsMarginComplete.Should().BeFalse();
     }
 
@@ -397,47 +347,6 @@ public class GetPnlSummaryQueryHandlerTests
 
         store.LastFilter.Should().NotBeNull();
         store.LastFilter!.CompletenessStates.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task GetSummary_NonBuyoutKeepsItsInvestmentInTheRoiBase()
-    {
-        // The returned unit earns nothing and its cost is not charged, but the money is still tied
-        // up: dropping it from the denominator would overstate the return on the whole group.
-        List<PnlLineRow> rows = new()
-        {
-            PnlTestData.Row(new DateOnly(2026, 8, 1), 1000m, 700m, 300m, unitCost: 300m),
-            PnlTestData.Row(
-                saleDate: null,
-                revenue: null,
-                netRevenue: -100m,
-                cost: null,
-                periodDate: new DateOnly(2026, 8, 5),
-                unitCost: 300m),
-        };
-
-        PnlSummaryResponse response = await PnlTestData.SummaryHandler(rows).Handle(
-            new GetPnlSummaryQuery { Granularity = PnlPeriodGranularity.Month },
-            CancellationToken.None);
-
-        PnlSummaryRowView row = response.Rows.Should().ContainSingle().Subject;
-
-        row.Margin.Should().Be(300m);
-        row.NetRevenueWithMarginAmount.Should().Be(600m);
-        row.InvestedCostAmount.Should().Be(600m);
-        row.LinesWithInvestedCost.Should().Be(2);
-        row.IsRoiComplete.Should().BeTrue();
-        row.RoiPercent.Should().BeApproximately(50m, 0.0001m);
-        row.ContributionMarginPercent.Should().BeApproximately(50m, 0.0001m);
-
-        // The non-buyout pays no tax on a sale it never made, so it does not block the tax layer:
-        // 340 - 100 on a net revenue of 600 and an investment of 600.
-        row.TaxAdjustedMargin.Should().Be(240m);
-        row.LinesWithTaxAdjustedMargin.Should().Be(2);
-        row.IsTaxAdjustedMarginComplete.Should().BeTrue();
-        row.TaxAdjustedContributionMarginPercent.Should().BeApproximately(40m, 0.0001m);
-        row.IsTaxAdjustedRoiComplete.Should().BeTrue();
-        row.TaxAdjustedRoiPercent.Should().BeApproximately(40m, 0.0001m);
     }
 
     [Fact]
@@ -979,9 +888,7 @@ public class GetPnlSummaryQueryHandlerTests
         september.ProductionCostAmount.Should().Be(0m);
         september.Margin.Should().BeNull();
         september.ContributionMarginPercent.Should().BeNull();
-        september.RoiPercent.Should().BeNull();
         september.IsMarginComplete.Should().BeFalse();
-        september.IsRoiComplete.Should().BeFalse();
     }
 
     [Fact]

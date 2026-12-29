@@ -106,6 +106,36 @@ public class PnlLineProjectorTests
     }
 
     [Fact]
+    public async Task RecomputeAsync_CostForAnotherSaleDate_IsIgnored()
+    {
+        // Arrange: an old order-date cost fact must not be charged to a sale with a different date.
+        InMemoryPnlJournalStore journal = new InMemoryPnlJournalStore();
+        journal.Entries.Add(SaleEntry(204m));
+
+        InMemoryOrderLineRefStore refs = new InMemoryOrderLineRefStore();
+        OrderLineRef line = Ref(Guid.NewGuid());
+        refs.Refs[line.OrderLineId] = line;
+
+        InMemoryOrderLineCostStore costs = new InMemoryOrderLineCostStore();
+        costs.Costs[line.OrderLineId] = ResolvedCost(
+            line.OrderLineId,
+            100m,
+            asOfDate: new DateOnly(2026, 7, 31));
+
+        InMemoryPnlLineStore lines = new InMemoryPnlLineStore();
+        PnlLineProjector projector = CreateProjector(journal, refs, costs, lines);
+
+        // Act
+        await projector.RecomputeAsync(new[] { line.OrderLineId }, CancellationToken.None);
+
+        // Assert
+        PnlLine stored = SingleLine(lines, line.OrderLineId);
+        stored.SaleDate.Should().Be(new DateOnly(2026, 8, 1));
+        stored.ProductionCostAmount.Should().BeNull();
+        stored.ProductionCostIsComplete.Should().BeNull();
+    }
+
+    [Fact]
     public async Task RecomputeAsync_ProductNotLinkedCost_DoesNotApplyCostOfGoods()
     {
         // Arrange
@@ -550,14 +580,18 @@ public class PnlLineProjectorTests
         return entry;
     }
 
-    private static OrderLineCost ResolvedCost(Guid orderLineId, decimal unitCost, int quantity = 1)
+    private static OrderLineCost ResolvedCost(
+        Guid orderLineId,
+        decimal unitCost,
+        int quantity = 1,
+        DateOnly? asOfDate = null)
     {
         return new OrderLineCost
         {
             OrderLineId = orderLineId,
             Status = OrderLineCostStatus.Resolved,
             ProductId = Guid.NewGuid(),
-            AsOfDate = new DateOnly(2026, 8, 1),
+            AsOfDate = asOfDate ?? new DateOnly(2026, 8, 1),
             Quantity = quantity,
             UnitTotalCost = unitCost,
             TotalCost = unitCost * quantity,

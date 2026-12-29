@@ -134,28 +134,6 @@ public sealed class PnlLineView : IPnlSkuLabelTarget
     public decimal? ReturnOnSoldCostPercent { get; set; }
 
     /// <summary>
-    /// Gets or sets the production cost of the ordered units: the investment the line ties up. It
-    /// covers the units that never sold, so it is known even when no cost of goods is charged.
-    /// Null when no complete cost fact exists.
-    /// </summary>
-    public decimal? InvestedCostAmount { get; set; }
-
-    /// <summary>
-    /// Gets or sets the return on <see cref="InvestedCostAmount"/>: 25 means 25% of the money tied up
-    /// in the ordered units. Null when the margin or the investment is unknown or the investment is
-    /// not positive.
-    /// </summary>
-    public decimal? RoiPercent { get; set; }
-
-    /// <summary>
-    /// Gets or sets the return on <see cref="InvestedCostAmount"/> computed from
-    /// <see cref="TaxAdjustedMargin"/>. The numerator and the denominator are both this line, so no
-    /// coverage rule applies. Null when the tax-adjusted margin or the investment is unknown or the
-    /// investment is not positive.
-    /// </summary>
-    public decimal? TaxAdjustedRoiPercent { get; set; }
-
-    /// <summary>
     /// Gets or sets the quantity of units the line was ordered with. A line that never sold still
     /// carries the units it was ordered with, so this figure includes the non-buyouts.
     /// </summary>

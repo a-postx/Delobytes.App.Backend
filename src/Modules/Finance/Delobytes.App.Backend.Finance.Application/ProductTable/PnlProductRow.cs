@@ -85,27 +85,11 @@ public sealed class PnlProductRow : IPnlSkuLabelTarget
 
     public decimal? BuyoutPercent { get; set; }
 
-    public decimal InvestedCostAmount { get; set; }
-
-    /// <summary>
-    /// Gets or sets the cost tied up in units that never sold. Known only when the invested-cost and
-    /// margin populations are the same lines.
-    /// </summary>
-    public decimal? FrozenCostAmount { get; set; }
-
-    public decimal? RoiPercent { get; set; }
-
-    public bool IsRoiComplete { get; set; }
-
     public decimal? EstimatedTax { get; set; }
 
     public decimal? TaxAdjustedMargin { get; set; }
 
-    public decimal? TaxAdjustedRoiPercent { get; set; }
-
     public bool IsTaxAdjustedMarginComplete { get; set; }
-
-    public bool IsTaxAdjustedRoiComplete { get; set; }
 
     public decimal ProvisionalRevenueAmount { get; set; }
 

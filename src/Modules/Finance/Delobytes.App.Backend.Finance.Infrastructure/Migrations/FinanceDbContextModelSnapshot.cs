@@ -146,6 +146,9 @@ namespace Delobytes.App.Backend.Finance.Infrastructure.Migrations
                     b.Property<Guid>("OrderId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ProductId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Quantity")
                         .HasColumnType("integer");
 
@@ -489,6 +492,9 @@ namespace Delobytes.App.Backend.Finance.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "OrderLineId")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "SaleDate")
+                        .HasFilter("\"SaleDate\" IS NOT NULL");
 
                     b.ToTable("PnlLines", "finance");
                 });

@@ -27,6 +27,9 @@ public sealed class RepublishOrderLine
     /// <summary>Gets or sets the resolved catalogue channel product.</summary>
     public Guid? ChannelProductId { get; set; }
 
+    /// <summary>Gets or sets the catalogue product the channel product resolves to.</summary>
+    public Guid? ProductId { get; set; }
+
     public int Quantity { get; set; }
 
     /// <summary>Gets or sets the order placement instant.</summary>

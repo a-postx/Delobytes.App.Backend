@@ -125,6 +125,7 @@ public class ChannelProductLinker
                 ExternalLineId = line.ExternalLineId,
                 ExternalProductId = line.ExternalProductId,
                 ChannelProductId = line.ChannelProductId,
+                ProductId = message.ProductId,
                 Quantity = line.Quantity,
                 OrderDate = line.Order.OrderDate,
                 Currency = line.Currency,

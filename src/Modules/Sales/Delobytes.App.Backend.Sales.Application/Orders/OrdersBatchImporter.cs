@@ -78,8 +78,11 @@ public class OrdersBatchImporter
 
         // Loaded once for the whole batch: a single round trip resolving every line's
         // ExternalProductId is cheaper than one query per line.
-        Dictionary<string, Guid> channelProductIdsByExternalProductId = await _store.LoadChannelProductIdsAsync(
-            message.ChannelId, CollectExternalProductIds(message.Orders), cancellationToken);
+        Dictionary<string, ChannelProductLink> channelProductLinksByExternalProductId =
+            await _store.LoadChannelProductLinksAsync(
+                message.ChannelId,
+                CollectExternalProductIds(message.Orders),
+                cancellationToken);
 
         foreach (ChannelOrderSnapshot orderSnapshot in message.Orders)
         {
@@ -90,7 +93,7 @@ public class OrdersBatchImporter
                         message.ChannelId,
                         message.ConnectionId,
                         orderSnapshot,
-                        channelProductIdsByExternalProductId,
+                        channelProductLinksByExternalProductId,
                         cancellationToken),
                     orderSnapshot.ExternalOrderId,
                     cancellationToken);
@@ -158,7 +161,7 @@ public class OrdersBatchImporter
         Guid channelId,
         Guid connectionId,
         ChannelOrderSnapshot snapshot,
-        Dictionary<string, Guid> channelProductIdsByExternalProductId,
+        Dictionary<string, ChannelProductLink> channelProductLinksByExternalProductId,
         CancellationToken cancellationToken)
     {
         DateTimeOffset now = _timeProvider.GetUtcNow();
@@ -192,7 +195,7 @@ public class OrdersBatchImporter
         // a tracked collection's navigation during DetectChanges, not at the moment it is appended.
         foreach (ChannelOrderLineSnapshot lineSnapshot in snapshot.Lines)
         {
-            UpsertOrderLine(order, lineSnapshot, channelProductIdsByExternalProductId, now);
+            UpsertOrderLine(order, lineSnapshot, channelProductLinksByExternalProductId, now);
         }
 
         // After the lines are upserted, because the status must cover every persisted line of the
@@ -210,14 +213,18 @@ public class OrdersBatchImporter
         if (isNew)
         {
             order.LastImportedAt = now;
-            return new OrderUpsertOutcome(OrderUpsertStatus.Created, DescribeChangedLines(order));
+            return new OrderUpsertOutcome(
+                OrderUpsertStatus.Created,
+                DescribeChangedLines(order, channelProductLinksByExternalProductId));
         }
 
         if (orderChanged || anyLineChanged)
         {
             order.LastImportedAt = now;
             order.UpdatedAt = now;
-            return new OrderUpsertOutcome(OrderUpsertStatus.Updated, DescribeChangedLines(order));
+            return new OrderUpsertOutcome(
+                OrderUpsertStatus.Updated,
+                DescribeChangedLines(order, channelProductLinksByExternalProductId));
         }
 
         // Everything matched: no UPDATE is issued, so LastImportedAt deliberately stays put.
@@ -228,7 +235,9 @@ public class OrdersBatchImporter
     /// Projects the tracked lines into the event payload. Derived from the change-tracking state, so
     /// it must run before the save resets it; a skipped order is never published.
     /// </summary>
-    private IReadOnlyList<ChangedOrderLine> DescribeChangedLines(Order order)
+    private IReadOnlyList<ChangedOrderLine> DescribeChangedLines(
+        Order order,
+        Dictionary<string, ChannelProductLink> channelProductLinksByExternalProductId)
     {
         IReadOnlyList<OrderLineChange> changes = _store.DescribeLineChanges(order);
         Dictionary<Guid, OrderLineChange> byLineId = changes.ToDictionary(c => c.OrderLineId);
@@ -239,6 +248,17 @@ public class OrdersBatchImporter
         {
             OrderLineChange change = byLineId[line.Id];
 
+            Guid? productId = null;
+
+            if (line.ChannelProductId.HasValue
+                && channelProductLinksByExternalProductId.TryGetValue(
+                    line.ExternalProductId,
+                    out ChannelProductLink? link)
+                && link.ChannelProductId == line.ChannelProductId.Value)
+            {
+                productId = link.ProductId;
+            }
+
             lines.Add(new ChangedOrderLine
             {
                 OrderLineId = line.Id,
@@ -248,6 +268,7 @@ public class OrdersBatchImporter
                 ExternalLineId = line.ExternalLineId,
                 ExternalProductId = line.ExternalProductId,
                 ChannelProductId = line.ChannelProductId,
+                ProductId = productId,
                 Quantity = line.Quantity,
                 OrderDate = order.OrderDate,
                 Currency = line.Currency,
@@ -359,7 +380,7 @@ public class OrdersBatchImporter
     private void UpsertOrderLine(
         Order order,
         ChannelOrderLineSnapshot snapshot,
-        Dictionary<string, Guid> channelProductIdsByExternalProductId,
+        Dictionary<string, ChannelProductLink> channelProductLinksByExternalProductId,
         DateTimeOffset now)
     {
         OrderLine? existingLine = order.Lines.FirstOrDefault(l => l.LineKey == snapshot.LineKey);
@@ -396,9 +417,14 @@ public class OrdersBatchImporter
             line = existingLine;
         }
 
-        Guid? channelProductId = channelProductIdsByExternalProductId.TryGetValue(snapshot.ExternalProductId, out Guid resolvedId)
-            ? resolvedId
-            : null;
+        Guid? channelProductId = null;
+
+        if (channelProductLinksByExternalProductId.TryGetValue(
+            snapshot.ExternalProductId,
+            out ChannelProductLink? link))
+        {
+            channelProductId = link.ChannelProductId;
+        }
 
         line.ExternalLineId = snapshot.ExternalLineId;
         line.ExternalProductId = snapshot.ExternalProductId;

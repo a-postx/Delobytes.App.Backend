@@ -45,6 +45,12 @@ public class OrderLineRef : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public Guid? ChannelProductId { get; set; }
 
+    /// <summary>
+    /// Gets or sets the catalogue product the channel product resolves to. Kept independently of the
+    /// cost fact so lines without a sale stay attributed to their product.
+    /// </summary>
+    public Guid? ProductId { get; set; }
+
     public int Quantity { get; set; }
 
     /// <summary>

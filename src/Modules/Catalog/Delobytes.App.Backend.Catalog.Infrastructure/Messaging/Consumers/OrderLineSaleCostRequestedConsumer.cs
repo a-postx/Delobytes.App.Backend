@@ -4,66 +4,57 @@ using Delobytes.App.Backend.Catalog.Application.Services.CostCalculation;
 using Delobytes.App.Backend.Catalog.Contracts.Events;
 using Delobytes.App.Backend.Catalog.Domain.Calculation;
 using Delobytes.App.Backend.Catalog.Domain.Enums;
-using Delobytes.App.Backend.Contracts.Accounting;
-using Delobytes.App.Backend.Sales.Contracts.Events;
+using Delobytes.App.Backend.Finance.Contracts.Events;
 using MassTransit;
 using Microsoft.Extensions.Logging;
 
 namespace Delobytes.App.Backend.Catalog.Infrastructure.Messaging.Consumers;
 
 /// <summary>
-/// Resolves the production cost of the order lines Sales reported and publishes the results for
-/// Finance. The cost is as of the tenant-local order date: Sales stores no shipment date, and the
-/// stock has no lot tracking, so any other date would be invented rather than observed.
+/// Resolves production costs for sold order lines as of the sale date Finance registered. Finance
+/// owns the sale fact, so the request arrives only after a sale exists; the answer travels back via
+/// <see cref="OrderLineCostsResolvedEvent"/>.
 /// </summary>
-public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
+public class OrderLineSaleCostRequestedConsumer : IConsumer<OrderLineSaleCostRequestedEvent>
 {
     private readonly IChannelProductRepository _channelProducts;
     private readonly ICostCalculator _costCalculator;
-    private readonly ITenantTimeService _tenantTimeService;
     private readonly IEventPublisher _eventPublisher;
     private readonly TimeProvider _timeProvider;
-    private readonly ILogger<OrderLinesChangedConsumer> _logger;
+    private readonly ILogger<OrderLineSaleCostRequestedConsumer> _logger;
 
     /// <param name="channelProducts">Channel product repository.</param>
     /// <param name="costCalculator">Cost calculator.</param>
-    /// <param name="tenantTimeService">Tenant time service.</param>
     /// <param name="eventPublisher">Event publisher.</param>
     /// <param name="timeProvider">Clock source.</param>
     /// <param name="logger">Logger instance.</param>
-    public OrderLinesChangedConsumer(
+    public OrderLineSaleCostRequestedConsumer(
         IChannelProductRepository channelProducts,
         ICostCalculator costCalculator,
-        ITenantTimeService tenantTimeService,
         IEventPublisher eventPublisher,
         TimeProvider timeProvider,
-        ILogger<OrderLinesChangedConsumer> logger)
+        ILogger<OrderLineSaleCostRequestedConsumer> logger)
     {
         _channelProducts = channelProducts;
         _costCalculator = costCalculator;
-        _tenantTimeService = tenantTimeService;
         _eventPublisher = eventPublisher;
         _timeProvider = timeProvider;
         _logger = logger;
     }
 
     /// <inheritdoc/>
-    public async Task Consume(ConsumeContext<OrderLinesChangedEvent> context)
+    public async Task Consume(ConsumeContext<OrderLineSaleCostRequestedEvent> context)
     {
-        List<ChangedOrderLine> lines = context.Message.Lines
-            .Where(line => line.CostRelevantChange)
-            .ToList();
+        List<SaleCostRequestLine> lines = context.Message.Lines;
 
         if (lines.Count == 0)
         {
             return;
         }
 
-        TimeZoneInfo timeZone = await _tenantTimeService.GetTimeZoneAsync(context.CancellationToken);
-
         DateTimeOffset now = _timeProvider.GetUtcNow();
 
-        List<OrderLineCostResult> results = new List<OrderLineCostResult>(lines.Count);
+        List<OrderLineCostResult> results = new(lines.Count);
         Dictionary<(Guid ProductId, DateOnly AsOfDate), CostBreakdown> calculations = new();
 
         List<Guid> channelProductIds = lines
@@ -75,10 +66,8 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
         IReadOnlyDictionary<Guid, Guid> productIdsByChannelProduct = await _channelProducts
             .GetProductIdsByChannelProductIdsAsync(channelProductIds, context.CancellationToken);
 
-        foreach (ChangedOrderLine line in lines)
+        foreach (SaleCostRequestLine line in lines)
         {
-            DateOnly asOf = TenantTimeZones.DateAt(line.OrderDate, timeZone);
-
             Guid? productId = null;
 
             if (line.ChannelProductId.HasValue
@@ -101,7 +90,7 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
                     OrderLineId = line.OrderLineId,
                     Status = OrderLineCostStatus.ProductNotLinked,
                     ProductId = null,
-                    AsOfDate = asOf,
+                    AsOfDate = line.SaleDate,
                     Quantity = line.Quantity,
                     IsComplete = false,
                     WarningTypes = new List<string>(),
@@ -111,11 +100,15 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
                 continue;
             }
 
-            (Guid ProductId, DateOnly AsOfDate) key = (productId.Value, asOf);
+            (Guid ProductId, DateOnly AsOfDate) key = (productId.Value, line.SaleDate);
 
             if (!calculations.TryGetValue(key, out CostBreakdown? breakdown))
             {
-                breakdown = await _costCalculator.CalculateAsync(productId.Value, asOf, context.CancellationToken);
+                breakdown = await _costCalculator.CalculateAsync(
+                    productId.Value,
+                    line.SaleDate,
+                    context.CancellationToken);
+
                 calculations.Add(key, breakdown);
             }
 
@@ -124,7 +117,7 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
                 OrderLineId = line.OrderLineId,
                 Status = OrderLineCostStatus.Resolved,
                 ProductId = productId.Value,
-                AsOfDate = asOf,
+                AsOfDate = line.SaleDate,
                 Quantity = line.Quantity,
                 UnitMaterialCost = breakdown.MaterialCost,
                 UnitLogisticsCost = breakdown.LogisticsCost,
@@ -147,7 +140,7 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
             context.CancellationToken);
 
         _logger.LogInformation(
-            "Resolved order line costs. LinesCount={LinesCount}, ProductsCalculated={ProductsCalculated}",
+            "Resolved sale-date order line costs. LinesCount={LinesCount}, ProductsCalculated={ProductsCalculated}",
             results.Count,
             calculations.Count);
     }

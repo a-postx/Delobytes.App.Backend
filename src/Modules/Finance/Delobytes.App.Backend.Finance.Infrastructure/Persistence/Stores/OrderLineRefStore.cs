@@ -124,6 +124,7 @@ public class OrderLineRefStore : IOrderLineRefStore
             stored.ExternalLineId = incoming.ExternalLineId;
             stored.ExternalProductId = incoming.ExternalProductId;
             stored.ChannelProductId = incoming.ChannelProductId;
+            stored.ProductId = incoming.ProductId ?? stored.ProductId;
             stored.Quantity = incoming.Quantity;
             stored.OrderDate = incoming.OrderDate;
             stored.Currency = incoming.Currency;

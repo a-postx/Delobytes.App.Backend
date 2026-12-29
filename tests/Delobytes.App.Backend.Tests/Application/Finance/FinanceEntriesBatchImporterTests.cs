@@ -2,6 +2,7 @@ using Delobytes.App.Backend.Finance.Application.Ingestion;
 using Delobytes.App.Backend.Finance.Application.Journal;
 using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Application.Projection;
+using Delobytes.App.Backend.Finance.Contracts.Events;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 using Delobytes.App.Backend.Finance.Domain.Enums;
 using Delobytes.App.Backend.Integrations.Contracts.Events;
@@ -171,6 +172,58 @@ public class FinanceEntriesBatchImporterTests
         publisher.Events.OfType<FinanceEntriesBatchImportCompletedEvent>()
             .Select(e => e.Appended)
             .Should().Equal(1, 0);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_SaleEntry_PublishesSaleDateCostRequest()
+    {
+        // Arrange
+        InMemoryPnlJournalStore journal = new InMemoryPnlJournalStore();
+        InMemoryOrderLineRefStore refs = new InMemoryOrderLineRefStore();
+        RecordingFinanceEventPublisher publisher = new RecordingFinanceEventPublisher();
+        FinanceEntriesBatchImporter importer = CreateImporter(journal, publisher, refs);
+
+        Guid orderLineId = Guid.NewGuid();
+        Guid channelProductId = Guid.NewGuid();
+        refs.Refs[orderLineId] = new OrderLineRef
+        {
+            OrderLineId = orderLineId,
+            OrderId = Guid.NewGuid(),
+            ChannelId = ChannelId,
+            ExternalOrderId = "order-1",
+            ExternalLineId = "srid-1",
+            ExternalProductId = "174371959",
+            ChannelProductId = channelProductId,
+            ProductId = Guid.NewGuid(),
+            Quantity = 2,
+            OrderDate = Now,
+            Currency = "RUB",
+            UpdatedAt = Now,
+        };
+
+        FinanceEntriesBatchImportRequestedEvent message = new FinanceEntriesBatchImportRequestedEvent
+        {
+            JobRunId = Guid.NewGuid(),
+            ChannelId = ChannelId,
+            BatchId = Guid.NewGuid(),
+            Entries = new List<ChannelFinanceEntrySnapshot> { Snapshot("799692300:2026-08-03", "rrd-1") },
+        };
+
+        // Act
+        await importer.ProcessAsync(message, CancellationToken.None);
+
+        // Assert
+        OrderLineSaleCostRequestedEvent request = publisher.Events
+            .OfType<OrderLineSaleCostRequestedEvent>()
+            .Should().ContainSingle().Subject;
+
+        request.Lines.Should().ContainSingle();
+        request.Lines[0].OrderLineId.Should().Be(orderLineId);
+        request.Lines[0].ChannelId.Should().Be(ChannelId);
+        request.Lines[0].ExternalProductId.Should().Be("174371959");
+        request.Lines[0].ChannelProductId.Should().Be(channelProductId);
+        request.Lines[0].Quantity.Should().Be(2);
+        request.Lines[0].SaleDate.Should().Be(new DateOnly(2026, 8, 1));
     }
 
     [Fact]
@@ -366,6 +419,8 @@ public class FinanceEntriesBatchImporterTests
     {
         FixedTimeProvider timeProvider = new FixedTimeProvider(Now);
         refs ??= new InMemoryOrderLineRefStore();
+        InMemoryOrderLineCostStore costs = new InMemoryOrderLineCostStore();
+        InMemoryPnlLineStore lines = new InMemoryPnlLineStore();
 
         JournalAppender appender = new JournalAppender(
             journal,
@@ -376,15 +431,22 @@ public class FinanceEntriesBatchImporterTests
         PnlLineProjector projector = new PnlLineProjector(
             journal,
             refs,
-            new InMemoryOrderLineCostStore(),
+            costs,
             new InMemoryPnlExpectationStore(),
-            new InMemoryPnlLineStore(),
+            lines,
             timeProvider,
             NullLogger<PnlLineProjector>.Instance);
+
+        SaleCostRequestPublisher saleCostRequests = new SaleCostRequestPublisher(
+            lines,
+            refs,
+            costs,
+            publisher);
 
         return new FinanceEntriesBatchImporter(
             appender,
             projector,
+            saleCostRequests,
             feedStore ?? new InMemoryPnlFeedStateStore(),
             publisher,
             new StubTenantContext(),

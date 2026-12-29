@@ -53,6 +53,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPnlFeedStateStore, PnlFeedStateStore>();
         services.AddScoped<JournalAppender>();
         services.AddScoped<PnlLineProjector>();
+        services.AddScoped<SaleCostRequestPublisher>();
         services.AddScoped<ExpectationStateUpdater>();
         services.AddScoped<FinanceEntriesBatchImporter>();
         services.AddScoped<IEventPublisher, MassTransitEventPublisher>();

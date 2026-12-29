@@ -65,14 +65,14 @@ public class OrdersImportStore : IOrdersImportStore
     }
 
     /// <inheritdoc/>
-    public async Task<Dictionary<string, Guid>> LoadChannelProductIdsAsync(
+    public async Task<Dictionary<string, ChannelProductLink>> LoadChannelProductLinksAsync(
         Guid channelId,
         IReadOnlyCollection<string> externalProductIds,
         CancellationToken cancellationToken)
     {
         if (externalProductIds.Count == 0)
         {
-            return new Dictionary<string, Guid>(StringComparer.Ordinal);
+            return new Dictionary<string, ChannelProductLink>(StringComparer.Ordinal);
         }
 
         List<string> ids = externalProductIds.ToList();
@@ -80,7 +80,11 @@ public class OrdersImportStore : IOrdersImportStore
         return await _context.ChannelProductRefs
             .AsNoTracking()
             .Where(r => r.ChannelId == channelId && ids.Contains(r.ExternalProductId))
-            .ToDictionaryAsync(r => r.ExternalProductId, r => r.ChannelProductId, StringComparer.Ordinal, cancellationToken);
+            .ToDictionaryAsync(
+                r => r.ExternalProductId,
+                r => new ChannelProductLink(r.ChannelProductId, r.ProductId),
+                StringComparer.Ordinal,
+                cancellationToken);
     }
 
     /// <inheritdoc/>

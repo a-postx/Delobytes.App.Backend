@@ -109,13 +109,15 @@ public class OzonProductOrderIdentifierCompatibilityTests
             BuildSalesContext(databaseName, tenantId),
             NullLogger<OrdersImportStore>.Instance);
 
-        Dictionary<string, Guid> ids = await store.LoadChannelProductIdsAsync(
-            channelId,
-            new[] { CardId },
-            CancellationToken.None);
+        Dictionary<string, Delobytes.App.Backend.Sales.Application.Models.ChannelProductLink> links =
+            await store.LoadChannelProductLinksAsync(
+                channelId,
+                new[] { CardId },
+                CancellationToken.None);
 
-        ids.Should().ContainKey(CardId);
-        ids[CardId].Should().Be(channelProductId);
+        links.Should().ContainKey(CardId);
+        links[CardId].ChannelProductId.Should().Be(channelProductId);
+        links[CardId].ProductId.Should().Be(productId);
     }
 
     [Fact]
@@ -363,12 +365,12 @@ public class OzonProductOrderIdentifierCompatibilityTests
     {
         public List<OrderLine> AddedLines { get; } = new();
 
-        public Task<Dictionary<string, Guid>> LoadChannelProductIdsAsync(
+        public Task<Dictionary<string, Delobytes.App.Backend.Sales.Application.Models.ChannelProductLink>> LoadChannelProductLinksAsync(
             Guid channelId,
             IReadOnlyCollection<string> externalProductIds,
             CancellationToken cancellationToken)
         {
-            return Task.FromResult(new Dictionary<string, Guid>());
+            return Task.FromResult(new Dictionary<string, Delobytes.App.Backend.Sales.Application.Models.ChannelProductLink>());
         }
 
         public Task<Order?> FindOrderAsync(

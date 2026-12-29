@@ -195,12 +195,12 @@ public class OrdersBatchImporterPublishingTests
 
         public Dictionary<string, OrderLineChange> Changes { get; } = new Dictionary<string, OrderLineChange>(StringComparer.Ordinal);
 
-        public Task<Dictionary<string, Guid>> LoadChannelProductIdsAsync(
+        public Task<Dictionary<string, ChannelProductLink>> LoadChannelProductLinksAsync(
             Guid channelId,
             IReadOnlyCollection<string> externalProductIds,
             CancellationToken cancellationToken)
         {
-            return Task.FromResult(new Dictionary<string, Guid>());
+            return Task.FromResult(new Dictionary<string, ChannelProductLink>());
         }
 
         public Task<Order?> FindOrderAsync(Guid channelId, string externalOrderId, CancellationToken cancellationToken)

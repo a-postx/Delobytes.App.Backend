@@ -17,21 +17,25 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
 {
     private readonly IOrderLineRefStore _orderLineRefs;
     private readonly PnlLineProjector _projector;
+    private readonly SaleCostRequestPublisher _saleCostRequests;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<OrderLinesChangedConsumer> _logger;
 
     /// <param name="orderLineRefs">Order line projection store.</param>
     /// <param name="projector">P&amp;L line projector.</param>
+    /// <param name="saleCostRequests">Publisher of sale-date cost requests.</param>
     /// <param name="timeProvider">Clock source.</param>
     /// <param name="logger">Logger instance.</param>
     public OrderLinesChangedConsumer(
         IOrderLineRefStore orderLineRefs,
         PnlLineProjector projector,
+        SaleCostRequestPublisher saleCostRequests,
         TimeProvider timeProvider,
         ILogger<OrderLinesChangedConsumer> logger)
     {
         _orderLineRefs = orderLineRefs;
         _projector = projector;
+        _saleCostRequests = saleCostRequests;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -50,6 +54,7 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
 
         List<OrderLineRef> refs = new(lines.Count);
         List<Guid> lineIds = new(lines.Count);
+        List<Guid> costRelevantLineIds = new();
 
         foreach (ChangedOrderLine line in lines)
         {
@@ -62,6 +67,7 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
                 ExternalLineId = line.ExternalLineId,
                 ExternalProductId = line.ExternalProductId,
                 ChannelProductId = line.ChannelProductId,
+                ProductId = line.ProductId,
                 Quantity = line.Quantity,
                 OrderDate = line.OrderDate,
                 Currency = line.Currency,
@@ -70,11 +76,21 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
             });
 
             lineIds.Add(line.OrderLineId);
+
+            if (line.IsNew || line.CostRelevantChange)
+            {
+                costRelevantLineIds.Add(line.OrderLineId);
+            }
         }
 
         await _orderLineRefs.UpsertAsync(refs, context.CancellationToken);
 
         PnlRecomputeResult result = await _projector.RecomputeAsync(lineIds, context.CancellationToken);
+
+        int costRequests = await _saleCostRequests.PublishAsync(
+            costRelevantLineIds,
+            force: false,
+            context.CancellationToken);
 
         if (result.Failed > 0)
         {
@@ -85,9 +101,10 @@ public class OrderLinesChangedConsumer : IConsumer<OrderLinesChangedEvent>
         }
 
         _logger.LogInformation(
-            "Upserted order line refs and recomputed P&L lines. LinesCount={LinesCount}, Succeeded={Succeeded}, Failed={Failed}",
+            "Upserted order line refs and recomputed P&L lines. LinesCount={LinesCount}, Succeeded={Succeeded}, Failed={Failed}, CostRequests={CostRequests}",
             lines.Count,
             result.Succeeded,
-            result.Failed);
+            result.Failed,
+            costRequests);
     }
 }

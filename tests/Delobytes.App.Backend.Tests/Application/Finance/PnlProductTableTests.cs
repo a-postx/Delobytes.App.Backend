@@ -23,19 +23,9 @@ public class PnlProductTableTests
         row.Margin.Should().Be(168400m);
         row.NonBuyoutQuantity.Should().Be(20);
         row.BuyoutPercent.Should().BeApproximately(94.0828m, 0.0001m);
-        row.FrozenCostAmount.Should().Be(10900m);
         row.FinalRevenuePercent.Should().BeApproximately(87.5969m, 0.0001m);
         row.MarginCoveragePercent.Should().Be(100m);
         row.CostCoverage.Should().Be(PnlProductCostCoverage.Complete);
-    }
-
-    [Fact]
-    public void Map_FrozenCost_IsUnknownWhenTheMarginAndTheInvestmentCoverDifferentLines()
-    {
-        PnlSummaryRowView summary = Summary();
-        summary.LinesWithInvestedCost = summary.LinesWithMargin - 1;
-
-        PnlProductTable.Map(summary).FrozenCostAmount.Should().BeNull();
     }
 
     [Fact]
@@ -468,8 +458,6 @@ public class PnlProductTableTests
             NetRevenueWithMarginAmount = 341200m,
             NetRevenueWithoutCostAmount = 0m,
             RevenueWithoutCostAmount = 0m,
-            InvestedCostAmount = 183700m,
-            LinesWithInvestedCost = 1,
             IsMarginComplete = true,
             ProvisionalRevenueAmount = 51200m,
             OverdueRevenueAmount = 12400m,

@@ -87,10 +87,6 @@ internal static class PnlTestData
             ProductionCostAmount = cost,
             ControlDifferenceAmount = 0m,
             ProductionCostIsComplete = cost.HasValue ? costComplete : null,
-            UnitTotalCost = resolvedUnitCost,
-            TotalCost = costTotal ?? cost,
-            CostQuantity = costQuantity ?? (cost.HasValue ? quantity : null),
-            CostIsComplete = hasCostFact ? costComplete : null,
             CostStatus = OrderLineCostStatus.Resolved,
             CompletenessState = completeness,
         };

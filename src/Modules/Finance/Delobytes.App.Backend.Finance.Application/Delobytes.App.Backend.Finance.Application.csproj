@@ -6,6 +6,7 @@
     <ProjectReference Include="..\..\Integrations\Delobytes.App.Backend.Integrations.Contracts\Delobytes.App.Backend.Integrations.Contracts.csproj" />
       <ProjectReference Include="..\..\Sales\Delobytes.App.Backend.Sales.Contracts\Delobytes.App.Backend.Sales.Contracts.csproj" />
       <ProjectReference Include="..\..\Catalog\Delobytes.App.Backend.Catalog.Contracts\Delobytes.App.Backend.Catalog.Contracts.csproj" />
+      <ProjectReference Include="..\Delobytes.App.Backend.Finance.Contracts\Delobytes.App.Backend.Finance.Contracts.csproj" />
 
   </ItemGroup>
 

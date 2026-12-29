@@ -51,11 +51,12 @@ public class PnlReadStoreSqlTests
             .Take(10)
             .ToQueryString();
 
-        // The product comes from the resolved cost fact and the channel product is a separate
-        // column: a CASE fallback would mix two identifier domains in one field. The projection
+        // The product comes from the order line projection with the cost fact as a legacy fallback,
+        // and the channel product is a separate column: the two identifiers never mix. The projection
         // carries exactly one conditional — the margin ordering key — and it is built from the
         // revenue and the cost, never from an identifier.
         sql.Should().Contain("\"ProductId\"");
+        sql.Should().Contain("COALESCE(o0.\"ProductId\", o2.\"ProductId\")");
         sql.Should().Contain("\"ChannelProductId\"");
 
         string[] conditionals = sql.Split("CASE").Skip(1).ToArray();
@@ -228,7 +229,7 @@ public class PnlReadStoreSqlTests
             .ToQueryString();
 
         sql.Should().Contain("\"ChannelId\" = @");
-        sql.Should().Contain("\"ProductId\" = @");
+        sql.Should().Contain("COALESCE(o0.\"ProductId\", o2.\"ProductId\") = @productId");
         sql.Should().Contain("\"ChannelProductId\" = @");
 
         // The period date is the sale date when the line sold and the financial period otherwise, so

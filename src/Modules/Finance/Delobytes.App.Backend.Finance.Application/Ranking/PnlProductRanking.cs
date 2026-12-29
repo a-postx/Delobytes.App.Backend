@@ -6,7 +6,6 @@ namespace Delobytes.App.Backend.Finance.Application.Ranking;
 public enum PnlRankingSortKey
 {
     Margin = 0,
-    Roi = 1,
     ContributionMarginPercent = 2,
     Revenue = 3,
     NetRevenue = 4,
@@ -101,7 +100,6 @@ public static class PnlProductRanking
         return sortKey switch
         {
             PnlRankingSortKey.Margin => row.Margin,
-            PnlRankingSortKey.Roi => row.RoiPercent,
             PnlRankingSortKey.ContributionMarginPercent => row.ContributionMarginPercent,
             PnlRankingSortKey.Revenue => row.RevenueAmount,
             PnlRankingSortKey.NetRevenue => row.NetRevenueAmount,
@@ -125,7 +123,6 @@ public static class PnlProductRanking
         {
             PnlRankingSortKey.Margin or PnlRankingSortKey.ContributionMarginPercent =>
                 rows.Where(row => row.IsMarginComplete),
-            PnlRankingSortKey.Roi => rows.Where(row => row.IsRoiComplete),
             _ => rows,
         };
     }

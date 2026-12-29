@@ -131,14 +131,6 @@ public sealed class PnlSummaryRowView : IPnlSkuLabelTarget
     public decimal? TaxAdjustedContributionMarginPercent { get; set; }
 
     /// <summary>
-    /// Gets or sets the return on <see cref="InvestedCostWithTaxAdjustedMarginAmount"/> computed from
-    /// <see cref="TaxAdjustedMargin"/>: 25 means 25% of the money tied up in the taxed lines whose
-    /// investment is known. Null while that population is not the whole group, for the same reason
-    /// as <see cref="TaxAdjustedContributionMarginPercent"/>.
-    /// </summary>
-    public decimal? TaxAdjustedRoiPercent { get; set; }
-
-    /// <summary>
     /// Gets or sets the contribution margin as a percentage of <see cref="NetRevenueWithMarginAmount"/>:
     /// 40 means 40%. The margin is earned after the channel fees, so the gross sale is not its base.
     /// Null when the margin is unknown or the covered net revenue is not positive.
@@ -152,14 +144,6 @@ public sealed class PnlSummaryRowView : IPnlSkuLabelTarget
     /// not positive.
     /// </summary>
     public decimal? ReturnOnSoldCostPercent { get; set; }
-
-    /// <summary>
-    /// Gets or sets the return on <see cref="InvestedCostAmount"/>: 25 means 25% of the money tied up
-    /// in the ordered units. The numerator is the margin of the same lines, so a non-buyout lowers
-    /// the percentage instead of dropping out of the base. Null when the margin is unknown or the
-    /// covered investment is not positive.
-    /// </summary>
-    public decimal? RoiPercent { get; set; }
 
     /// <summary>
     /// Gets or sets the quantity of units the group was ordered with, including the non-buyouts: a
@@ -197,27 +181,11 @@ public sealed class PnlSummaryRowView : IPnlSkuLabelTarget
     public decimal NetRevenueWithTaxAdjustedMarginAmount { get; set; }
 
     /// <summary>
-    /// Gets or sets the production cost of the ordered units of the lines whose tax-adjusted margin
-    /// and investment are both known: the base of <see cref="TaxAdjustedRoiPercent"/>.
-    /// </summary>
-    public decimal InvestedCostWithTaxAdjustedMarginAmount { get; set; }
-
-    /// <summary>Gets or sets the number of lines the tax-adjusted invested cost is known for.</summary>
-    public int LinesWithTaxAdjustedInvestedCost { get; set; }
-
-    /// <summary>
     /// Gets or sets a value indicating whether every line of the group has a known tax-adjusted
     /// margin. Only then does <see cref="TaxAdjustedContributionMarginPercent"/> describe the whole
     /// group, so the query reports the percentage only in that case.
     /// </summary>
     public bool IsTaxAdjustedMarginComplete { get; set; }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether every line of the group has a known tax-adjusted
-    /// margin and a known investment. Only then does <see cref="TaxAdjustedRoiPercent"/> describe the
-    /// whole group.
-    /// </summary>
-    public bool IsTaxAdjustedRoiComplete { get; set; }
 
     /// <summary>
     /// Gets or sets the revenue of the lines whose margin is known, on the same basis as
@@ -240,22 +208,6 @@ public sealed class PnlSummaryRowView : IPnlSkuLabelTarget
     /// <see cref="NetRevenueAmount"/> no margin figure can be attributed to.
     /// </summary>
     public decimal NetRevenueWithoutCostAmount { get; set; }
-
-    /// <summary>
-    /// Gets or sets the production cost of the ordered units of the lines whose margin and cost are
-    /// both known: the base of <see cref="RoiPercent"/>. It covers the units that never sold, so it
-    /// can exceed <see cref="ProductionCostWithMarginAmount"/>.
-    /// </summary>
-    public decimal InvestedCostAmount { get; set; }
-
-    /// <summary>Gets or sets the number of lines the invested cost is known for.</summary>
-    public int LinesWithInvestedCost { get; set; }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether every line of the group has a known invested cost.
-    /// Only then does <see cref="RoiPercent"/> describe the whole group.
-    /// </summary>
-    public bool IsRoiComplete { get; set; }
 
     /// <summary>
     /// Gets or sets the revenue of the lines whose margin is unknown: no cost fact yet, an

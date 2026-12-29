@@ -35,6 +35,8 @@ public class OrderLineRefConfiguration : IEntityTypeConfiguration<OrderLineRef>
 
         builder.Property(r => r.ChannelProductId);
 
+        builder.Property(r => r.ProductId);
+
         builder.Property(r => r.Quantity)
             .IsRequired();
 

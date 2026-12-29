@@ -23,6 +23,7 @@ public class FinanceEntriesBatchImporter
 {
     private readonly JournalAppender _appender;
     private readonly PnlLineProjector _projector;
+    private readonly SaleCostRequestPublisher _saleCostRequests;
     private readonly IPnlFeedStateStore _feedStateStore;
     private readonly IEventPublisher _eventPublisher;
     private readonly ITenantContext _tenantContext;
@@ -31,6 +32,7 @@ public class FinanceEntriesBatchImporter
 
     /// <param name="appender">Journal appender.</param>
     /// <param name="projector">P&amp;L line projector.</param>
+    /// <param name="saleCostRequests">Publisher of sale-date cost requests.</param>
     /// <param name="feedStateStore">Per-channel feed checkpoint store.</param>
     /// <param name="eventPublisher">Event publisher.</param>
     /// <param name="tenantContext">Tenant context, used for diagnostics.</param>
@@ -39,6 +41,7 @@ public class FinanceEntriesBatchImporter
     public FinanceEntriesBatchImporter(
         JournalAppender appender,
         PnlLineProjector projector,
+        SaleCostRequestPublisher saleCostRequests,
         IPnlFeedStateStore feedStateStore,
         IEventPublisher eventPublisher,
         ITenantContext tenantContext,
@@ -47,6 +50,7 @@ public class FinanceEntriesBatchImporter
     {
         _appender = appender;
         _projector = projector;
+        _saleCostRequests = saleCostRequests;
         _feedStateStore = feedStateStore;
         _eventPublisher = eventPublisher;
         _tenantContext = tenantContext;
@@ -102,6 +106,11 @@ public class FinanceEntriesBatchImporter
         PnlRecomputeResult recomputeResult = await _projector.RecomputeAsync(
             result.AffectedOrderLineIds, cancellationToken);
 
+        int costRequests = await _saleCostRequests.PublishAsync(
+            result.AffectedOrderLineIds,
+            force: false,
+            cancellationToken);
+
         // Stamped after the work, not with the instant the batch was mapped: the heading shows when
         // the figures became available, and the projection is a part of that. Recorded for every
         // batch, including one that only produced duplicates вЂ” "arrived, nothing new" and "never
@@ -133,7 +142,7 @@ public class FinanceEntriesBatchImporter
         await _eventPublisher.PublishAsync(completedEvent, cancellationToken);
 
         _logger.LogInformation(
-            "FinanceEntriesBatchImporter completed batch. JobRunId={JobRunId}, BatchId={BatchId}, Appended={Appended}, Duplicates={Duplicates}, Superseded={Superseded}, Rejected={Rejected}, Failed={Failed}, RecomputeFailed={RecomputeFailed}, Unattributed={Unattributed}, UnmatchedInstanceRows={UnmatchedInstanceRows}",
+            "FinanceEntriesBatchImporter completed batch. JobRunId={JobRunId}, BatchId={BatchId}, Appended={Appended}, Duplicates={Duplicates}, Superseded={Superseded}, Rejected={Rejected}, Failed={Failed}, RecomputeFailed={RecomputeFailed}, CostRequests={CostRequests}, Unattributed={Unattributed}, UnmatchedInstanceRows={UnmatchedInstanceRows}",
             message.JobRunId,
             message.BatchId,
             result.Appended,
@@ -142,6 +151,7 @@ public class FinanceEntriesBatchImporter
             result.Rejected,
             failed,
             recomputeResult.Failed,
+            costRequests,
             result.Unattributed,
             result.UnmatchedInstanceRows);
     }

@@ -37,16 +37,6 @@ public static class PnlProductTable
             ? null
             : (decimal)row.QuantitySold / row.QuantityOrdered * 100m;
 
-        decimal? frozen = null;
-
-        // The frozen part is the invested cost minus the sold cost. The two describe the same lines
-        // only when every line with a margin also carries an investment, so a mixed group reports
-        // the figure as unknown rather than as a difference between different populations.
-        if (row.LinesWithMargin > 0 && row.LinesWithInvestedCost == row.LinesWithMargin)
-        {
-            frozen = row.InvestedCostAmount - row.ProductionCostWithMarginAmount;
-        }
-
         return new PnlProductRow
         {
             ProductId = row.ProductId,
@@ -71,15 +61,9 @@ public static class PnlProductTable
             QuantitySold = row.QuantitySold,
             NonBuyoutQuantity = nonBuyout,
             BuyoutPercent = buyout,
-            InvestedCostAmount = row.InvestedCostAmount,
-            FrozenCostAmount = frozen,
-            RoiPercent = row.RoiPercent,
-            IsRoiComplete = row.IsRoiComplete,
             EstimatedTax = row.EstimatedTax,
             TaxAdjustedMargin = row.TaxAdjustedMargin,
-            TaxAdjustedRoiPercent = row.TaxAdjustedRoiPercent,
             IsTaxAdjustedMarginComplete = row.IsTaxAdjustedMarginComplete,
-            IsTaxAdjustedRoiComplete = row.IsTaxAdjustedRoiComplete,
             ProvisionalRevenueAmount = row.ProvisionalRevenueAmount,
             OverdueRevenueAmount = row.OverdueRevenueAmount,
             FinalRevenuePercent = finalRevenue,

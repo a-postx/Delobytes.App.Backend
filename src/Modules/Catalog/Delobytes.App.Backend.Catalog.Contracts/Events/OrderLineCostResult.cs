@@ -13,7 +13,7 @@ public enum OrderLineCostStatus
 }
 
 /// <summary>
-/// The production cost Catalog resolved for one order line, as of the tenant-local order date.
+/// The production cost Catalog resolved for one order line, as of the tenant-local sale date.
 /// </summary>
 public record OrderLineCostResult
 {

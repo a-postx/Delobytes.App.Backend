@@ -209,6 +209,23 @@ internal sealed class InMemoryPnlLineStore : IPnlLineStore
         return Task.FromResult(result);
     }
 
+    public Task<IReadOnlyList<PnlLineSaleFact>> LoadSaleFactsAsync(
+        IReadOnlyCollection<Guid> orderLineIds,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<PnlLineSaleFact> result = Lines.Values
+            .Where(l => orderLineIds.Contains(l.OrderLineId))
+            .Select(l => new PnlLineSaleFact
+            {
+                OrderLineId = l.OrderLineId,
+                SaleDate = l.SaleDate,
+                ReturnedQuantity = l.ReturnedQuantity,
+            })
+            .ToList();
+
+        return Task.FromResult(result);
+    }
+
     public void Add(PnlLine line)
     {
         Lines[line.OrderLineId] = line;
@@ -224,6 +241,20 @@ internal sealed class InMemoryPnlLineStore : IPnlLineStore
                 (l.SaleDate == null && l.FinancialPeriodFrom == null)
                 || ((l.SaleDate ?? l.FinancialPeriodFrom) >= from
                     && (l.SaleDate ?? l.FinancialPeriodFrom) <= to))
+            .Select(l => l.OrderLineId)
+            .ToList();
+
+        return Task.FromResult(result);
+    }
+
+    public Task<IReadOnlyList<Guid>> LoadSoldOrderLineIdsAsync(
+        Guid? channelId,
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<Guid> result = Lines.Values
+            .Where(l => l.SaleDate.HasValue && l.SaleDate >= from && l.SaleDate <= to)
             .Select(l => l.OrderLineId)
             .ToList();
 

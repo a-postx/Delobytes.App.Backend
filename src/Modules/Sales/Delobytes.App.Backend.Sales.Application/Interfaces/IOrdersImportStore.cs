@@ -11,9 +11,9 @@ namespace Delobytes.App.Backend.Sales.Application.Interfaces;
 public interface IOrdersImportStore
 {
     /// <summary>
-    /// Resolves the Catalog channels product ids for the external product ids the batch mentions.
+    /// Resolves the catalogue links for the external product ids the batch mentions.
     /// </summary>
-    public Task<Dictionary<string, Guid>> LoadChannelProductIdsAsync(
+    public Task<Dictionary<string, ChannelProductLink>> LoadChannelProductLinksAsync(
         Guid channelId,
         IReadOnlyCollection<string> externalProductIds,
         CancellationToken cancellationToken);

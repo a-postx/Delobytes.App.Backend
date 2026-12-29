@@ -4,10 +4,10 @@ using Delobytes.App.Backend.Finance.Domain.Enums;
 namespace Delobytes.App.Backend.Finance.Domain.Entities;
 
 /// <summary>
-/// The production cost resolved by Catalog for one Sales order line, as of the tenant-local order
+/// The production cost resolved by Catalog for one Sales order line, as of the tenant-local sale
 /// date. A separate row from <see cref="PnlLine"/> because it arrives independently of the journal:
-/// a cost can be known before the money and can be re-resolved after it, and the P&amp;L line must be
-/// rebuildable from both facts.
+/// a cost can be requested after the sale fact arrives, and the P&amp;L line must be rebuildable from
+/// both facts.
 /// </summary>
 public class OrderLineCost : ITenantScoped, IRowVersionedEntity
 {
