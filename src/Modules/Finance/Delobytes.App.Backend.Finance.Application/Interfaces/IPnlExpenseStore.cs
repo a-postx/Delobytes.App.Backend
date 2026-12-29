@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 
 namespace Delobytes.App.Backend.Finance.Application.Interfaces;
@@ -38,4 +39,12 @@ public interface IPnlExpenseStore
     public Task UpdateEntryAsync(PnlExpenseEntry entry, CancellationToken cancellationToken);
 
     public Task DeleteEntryAsync(PnlExpenseEntry entry, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Imports channel-reported periodic expenses. An expense already present with the same report
+    /// instance is a duplicate; a newer report instance replaces the current row.
+    /// </summary>
+    public Task<PnlExpenseImportResult> ImportEntriesAsync(
+        IReadOnlyCollection<PnlExpenseEntry> entries,
+        CancellationToken cancellationToken);
 }

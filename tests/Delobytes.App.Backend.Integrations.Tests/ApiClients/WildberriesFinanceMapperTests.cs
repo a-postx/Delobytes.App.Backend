@@ -146,10 +146,59 @@ public class WildberriesFinanceMapperTests
     }
 
     [Fact]
+    public void Map_StorageOperation_ProducesPeriodExpense()
+    {
+        string json = """
+        [
+          {
+            "reportId": 897771968,
+            "dateFrom": "2026-11-02",
+            "dateTo": "2026-11-08",
+            "createDate": "2026-11-09",
+            "currency": "RUB",
+            "rrdId": 3137942088537,
+            "nmId": 0,
+            "srid": "a8f10fc48bc195201884ee12ef48ef343632164a",
+            "sellerOperName": "Хранение",
+            "saleDt": "2026-11-07T21:00:00Z",
+            "rrDate": "2026-11-08",
+            "retailAmount": "0",
+            "acquiringFee": "0",
+            "vw": "0",
+            "vwNds": "0",
+            "ppvzReward": "0",
+            "forPay": "0",
+            "deliveryService": "0",
+            "paidStorage": "135.42"
+          }
+        ]
+        """;
+
+        WildberriesFinanceMappingResult result = Map(json);
+
+        result.Diagnostics.SkippedOperations.Should().Be(0);
+        result.Entries.Should().BeEmpty();
+        result.PeriodExpenses.Should().ContainSingle();
+
+        ChannelPeriodExpenseSnapshot expense = result.PeriodExpenses[0];
+        expense.Source.Should().Be(FinanceEntrySource.WbReport);
+        expense.ReportInstanceKey.Should().Be("897771968:2026-11-09");
+        expense.ExternalEntryId.Should().Be("3137942088537");
+        expense.CategoryCode.Should().Be(FinanceExpenseCategoryCodes.Storage);
+        expense.Amount.Should().Be(135.42m);
+        expense.Direction.Should().Be(FinanceEntryDirection.Expense);
+        expense.Currency.Should().Be("RUB");
+        expense.DocumentDate.Should().Be(new DateOnly(2026, 11, 8));
+        expense.PeriodFrom.Should().Be(new DateOnly(2026, 11, 2));
+        expense.PeriodTo.Should().Be(new DateOnly(2026, 11, 8));
+    }
+
+    [Fact]
     public void Fields_RequestTheSellerPriceAndTheCommissionRate()
     {
         WildberriesFinanceMapper.Fields.Should().Contain("retailPriceWithDisc");
         WildberriesFinanceMapper.Fields.Should().Contain("commissionPercent");
+        WildberriesFinanceMapper.Fields.Should().Contain("paidStorage");
     }
 
     [Fact]

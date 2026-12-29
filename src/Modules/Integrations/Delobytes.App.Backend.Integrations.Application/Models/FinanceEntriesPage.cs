@@ -9,6 +9,9 @@ public sealed class FinanceEntriesPage
 {
     public IReadOnlyList<ChannelFinanceEntrySnapshot> Entries { get; set; } = Array.Empty<ChannelFinanceEntrySnapshot>();
 
+    /// <summary>Gets or sets the periodic expenses of the page, not attributed to order lines.</summary>
+    public IReadOnlyList<ChannelPeriodExpenseSnapshot> PeriodExpenses { get; set; } = Array.Empty<ChannelPeriodExpenseSnapshot>();
+
     /// <summary>Gets or sets the cursor of the next page, or null when the document ended.</summary>
     public string? NextCursor { get; set; }
 

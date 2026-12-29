@@ -85,4 +85,8 @@ internal sealed class WildberriesFinanceReportRow
     [JsonPropertyName("deliveryService")]
     [JsonConverter(typeof(JsonNumberOrStringDecimalConverter))]
     public decimal? DeliveryService { get; set; }
+
+    [JsonPropertyName("paidStorage")]
+    [JsonConverter(typeof(JsonNumberOrStringDecimalConverter))]
+    public decimal? PaidStorage { get; set; }
 }

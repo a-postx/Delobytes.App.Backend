@@ -423,6 +423,11 @@ namespace Delobytes.App.Backend.Finance.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "PeriodFrom", "PeriodTo");
 
+                    b.HasIndex("TenantId", "Source", "ChannelId", "ReportInstanceKey", "ExternalEntryId", "CategoryId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PnlExpenseEntries_ImportIdentity")
+                        .HasFilter("\"ExternalEntryId\" IS NOT NULL");
+
                     b.ToTable("PnlExpenseEntries", "finance", t =>
                         {
                             t.HasCheckConstraint("CK_PnlExpenseEntries_AmountNonNegative", "\"Amount\" >= 0");

@@ -149,6 +149,7 @@ internal sealed class WildberriesFinanceClient : IFinanceEntriesSource
         return new FinanceEntriesPage
         {
             Entries = mappingResult.Entries,
+            PeriodExpenses = mappingResult.PeriodExpenses,
             NextCursor = nextCursor,
             Diagnostics = mappingResult.Diagnostics,
             IsComplete = isLastPage,

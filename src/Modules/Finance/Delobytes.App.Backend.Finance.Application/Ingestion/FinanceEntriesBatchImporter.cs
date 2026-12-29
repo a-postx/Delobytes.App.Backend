@@ -24,6 +24,7 @@ public class FinanceEntriesBatchImporter
     private readonly JournalAppender _appender;
     private readonly PnlLineProjector _projector;
     private readonly SaleCostRequestPublisher _saleCostRequests;
+    private readonly PeriodExpenseImporter _periodExpenseImporter;
     private readonly IPnlFeedStateStore _feedStateStore;
     private readonly IEventPublisher _eventPublisher;
     private readonly ITenantContext _tenantContext;
@@ -33,6 +34,7 @@ public class FinanceEntriesBatchImporter
     /// <param name="appender">Journal appender.</param>
     /// <param name="projector">P&amp;L line projector.</param>
     /// <param name="saleCostRequests">Publisher of sale-date cost requests.</param>
+    /// <param name="periodExpenseImporter">Importer of periodic channel expenses.</param>
     /// <param name="feedStateStore">Per-channel feed checkpoint store.</param>
     /// <param name="eventPublisher">Event publisher.</param>
     /// <param name="tenantContext">Tenant context, used for diagnostics.</param>
@@ -42,6 +44,7 @@ public class FinanceEntriesBatchImporter
         JournalAppender appender,
         PnlLineProjector projector,
         SaleCostRequestPublisher saleCostRequests,
+        PeriodExpenseImporter periodExpenseImporter,
         IPnlFeedStateStore feedStateStore,
         IEventPublisher eventPublisher,
         ITenantContext tenantContext,
@@ -51,6 +54,7 @@ public class FinanceEntriesBatchImporter
         _appender = appender;
         _projector = projector;
         _saleCostRequests = saleCostRequests;
+        _periodExpenseImporter = periodExpenseImporter;
         _feedStateStore = feedStateStore;
         _eventPublisher = eventPublisher;
         _tenantContext = tenantContext;
@@ -103,6 +107,16 @@ public class FinanceEntriesBatchImporter
 
         JournalAppendResult result = await _appender.AppendAsync(entries, cancellationToken);
 
+        PnlExpenseImportResult expenseResult = await _periodExpenseImporter.ProcessAsync(
+            message.ChannelId,
+            message.PeriodExpenses ?? new List<ChannelPeriodExpenseSnapshot>(),
+            cancellationToken);
+
+        int appended = result.Appended + expenseResult.Appended;
+        int duplicates = result.Duplicates + expenseResult.Duplicates;
+        int superseded = result.Superseded + expenseResult.Superseded;
+        int failedTotal = failed + expenseResult.Failed;
+
         PnlRecomputeResult recomputeResult = await _projector.RecomputeAsync(
             result.AffectedOrderLineIds, cancellationToken);
 
@@ -120,20 +134,20 @@ public class FinanceEntriesBatchImporter
                 message.ChannelId,
                 message.JobRunId,
                 _timeProvider.GetUtcNow(),
-                result.Appended,
-                result.Duplicates,
-                failed + recomputeResult.Failed),
+                appended,
+                duplicates,
+                failedTotal + recomputeResult.Failed),
             cancellationToken);
 
         FinanceEntriesBatchImportCompletedEvent completedEvent = new FinanceEntriesBatchImportCompletedEvent
         {
             JobRunId = message.JobRunId,
             BatchId = message.BatchId,
-            Appended = result.Appended,
-            Duplicates = result.Duplicates,
-            Superseded = result.Superseded,
+            Appended = appended,
+            Duplicates = duplicates,
+            Superseded = superseded,
             Rejected = result.Rejected,
-            Failed = failed,
+            Failed = failedTotal,
             RecomputeFailed = recomputeResult.Failed,
             Unattributed = result.Unattributed,
             UnmatchedInstanceRows = result.UnmatchedInstanceRows,
@@ -145,11 +159,11 @@ public class FinanceEntriesBatchImporter
             "FinanceEntriesBatchImporter completed batch. JobRunId={JobRunId}, BatchId={BatchId}, Appended={Appended}, Duplicates={Duplicates}, Superseded={Superseded}, Rejected={Rejected}, Failed={Failed}, RecomputeFailed={RecomputeFailed}, CostRequests={CostRequests}, Unattributed={Unattributed}, UnmatchedInstanceRows={UnmatchedInstanceRows}",
             message.JobRunId,
             message.BatchId,
-            result.Appended,
-            result.Duplicates,
-            result.Superseded,
+            appended,
+            duplicates,
+            superseded,
             result.Rejected,
-            failed,
+            failedTotal,
             recomputeResult.Failed,
             costRequests,
             result.Unattributed,

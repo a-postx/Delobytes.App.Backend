@@ -80,5 +80,16 @@ public class PnlExpenseEntryConfiguration : IEntityTypeConfiguration<PnlExpenseE
         builder.HasIndex("TenantId", nameof(PnlExpenseEntry.PeriodFrom), nameof(PnlExpenseEntry.PeriodTo));
         builder.HasIndex("TenantId", nameof(PnlExpenseEntry.CategoryId));
         builder.HasIndex("TenantId", nameof(PnlExpenseEntry.ChannelId));
+
+        builder.HasIndex(
+                "TenantId",
+                nameof(PnlExpenseEntry.Source),
+                nameof(PnlExpenseEntry.ChannelId),
+                nameof(PnlExpenseEntry.ReportInstanceKey),
+                nameof(PnlExpenseEntry.ExternalEntryId),
+                nameof(PnlExpenseEntry.CategoryId))
+            .HasDatabaseName("UX_PnlExpenseEntries_ImportIdentity")
+            .IsUnique()
+            .HasFilter("\"ExternalEntryId\" IS NOT NULL");
     }
 }

@@ -29,4 +29,10 @@ public record FinanceEntriesBatchImportRequestedEvent
     public Guid BatchId { get; init; }
 
     public List<ChannelFinanceEntrySnapshot> Entries { get; init; } = new();
+
+    /// <summary>
+    /// Gets the periodic expenses of the same page, if any. They are imported apart from the
+    /// order-attributed entries because they carry no order line.
+    /// </summary>
+    public List<ChannelPeriodExpenseSnapshot> PeriodExpenses { get; init; } = new();
 }

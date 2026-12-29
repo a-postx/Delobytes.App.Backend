@@ -411,11 +411,77 @@ public class FinanceEntriesBatchImporterTests
         checkpoint.Failed.Should().Be(1);
     }
 
+    [Fact]
+    public async Task ProcessAsync_PeriodExpenseBatch_StoresStorageAndIsIdempotent()
+    {
+        InMemoryPnlJournalStore journal = new InMemoryPnlJournalStore();
+        InMemoryPnlExpenseStore expenses = new InMemoryPnlExpenseStore();
+        RecordingFinanceEventPublisher publisher = new RecordingFinanceEventPublisher();
+        FinanceEntriesBatchImporter importer = CreateImporter(journal, publisher, expenseStore: expenses);
+
+        FinanceEntriesBatchImportRequestedEvent message = new FinanceEntriesBatchImportRequestedEvent
+        {
+            JobRunId = Guid.NewGuid(),
+            ChannelId = ChannelId,
+            BatchId = Guid.NewGuid(),
+            PeriodExpenses = new List<ChannelPeriodExpenseSnapshot>
+            {
+                new ChannelPeriodExpenseSnapshot
+                {
+                    Source = FinanceEntrySource.WbReport,
+                    ReportInstanceKey = "897771968:2026-11-09",
+                    ExternalEntryId = "3137942088537",
+                    CategoryCode = "storage",
+                    Amount = 135.42m,
+                    Direction = FinanceEntryDirection.Expense,
+                    Currency = "RUB",
+                    DocumentDate = new DateOnly(2026, 11, 8),
+                    PeriodFrom = new DateOnly(2026, 11, 2),
+                    PeriodTo = new DateOnly(2026, 11, 8),
+                },
+            },
+        };
+
+        await importer.ProcessAsync(message, CancellationToken.None);
+
+        expenses.Entries.Should().ContainSingle();
+        PnlExpenseEntry stored = expenses.Entries[0];
+        stored.Source.Should().Be(PnlExpenseSource.WbReport);
+        stored.ChannelId.Should().Be(ChannelId);
+        stored.Amount.Should().Be(135.42m);
+        stored.Direction.Should().Be(PnlEntryDirection.Expense);
+        stored.ExternalEntryId.Should().Be("3137942088537");
+        stored.ReportInstanceKey.Should().Be("897771968:2026-11-09");
+        stored.PeriodFrom.Should().Be(new DateOnly(2026, 11, 2));
+        stored.PeriodTo.Should().Be(new DateOnly(2026, 11, 8));
+
+        PnlExpenseCategory category = expenses.Categories.Should().ContainSingle(c => c.Id == stored.CategoryId).Subject;
+        category.Code.Should().Be("storage");
+        category.Name.Should().Be("Хранение");
+
+        FinanceEntriesBatchImportCompletedEvent first = publisher.Events
+            .OfType<FinanceEntriesBatchImportCompletedEvent>()
+            .Should().ContainSingle().Subject;
+        first.Appended.Should().Be(1);
+        first.Duplicates.Should().Be(0);
+        first.Failed.Should().Be(0);
+
+        await importer.ProcessAsync(message, CancellationToken.None);
+
+        expenses.Entries.Should().ContainSingle();
+        FinanceEntriesBatchImportCompletedEvent second = publisher.Events
+            .OfType<FinanceEntriesBatchImportCompletedEvent>()
+            .Last();
+        second.Appended.Should().Be(0);
+        second.Duplicates.Should().Be(1);
+    }
+
     private static FinanceEntriesBatchImporter CreateImporter(
         InMemoryPnlJournalStore journal,
         RecordingFinanceEventPublisher publisher,
         InMemoryOrderLineRefStore? refs = null,
-        InMemoryPnlFeedStateStore? feedStore = null)
+        InMemoryPnlFeedStateStore? feedStore = null,
+        InMemoryPnlExpenseStore? expenseStore = null)
     {
         FixedTimeProvider timeProvider = new FixedTimeProvider(Now);
         refs ??= new InMemoryOrderLineRefStore();
@@ -443,10 +509,16 @@ public class FinanceEntriesBatchImporterTests
             costs,
             publisher);
 
+        PeriodExpenseImporter periodExpenseImporter = new PeriodExpenseImporter(
+            expenseStore ?? new InMemoryPnlExpenseStore(),
+            timeProvider,
+            NullLogger<PeriodExpenseImporter>.Instance);
+
         return new FinanceEntriesBatchImporter(
             appender,
             projector,
             saleCostRequests,
+            periodExpenseImporter,
             feedStore ?? new InMemoryPnlFeedStateStore(),
             publisher,
             new StubTenantContext(),

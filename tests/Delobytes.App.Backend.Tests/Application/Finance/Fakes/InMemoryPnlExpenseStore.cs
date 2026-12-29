@@ -1,6 +1,9 @@
+using System.Globalization;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
+using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Domain;
 using Delobytes.App.Backend.Finance.Domain.Entities;
+using Delobytes.App.Backend.Finance.Domain.Enums;
 
 namespace Delobytes.App.Backend.Tests.Application.Finance.Fakes;
 
@@ -111,5 +114,108 @@ internal sealed class InMemoryPnlExpenseStore : IPnlExpenseStore
     {
         Entries.RemoveAll(existing => existing.Id == entry.Id);
         return Task.CompletedTask;
+    }
+
+    public Task<PnlExpenseImportResult> ImportEntriesAsync(
+        IReadOnlyCollection<PnlExpenseEntry> entries,
+        CancellationToken cancellationToken)
+    {
+        if (entries.Count == 0)
+        {
+            return Task.FromResult(new PnlExpenseImportResult(0, 0, 0, 0));
+        }
+
+        int appended = 0;
+        int duplicates = 0;
+        int superseded = 0;
+        int failed = 0;
+        HashSet<(PnlExpenseSource Source, Guid ChannelId, Guid CategoryId, string ReportInstanceKey, string ExternalEntryId)> identities = new();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        foreach (PnlExpenseEntry incoming in entries)
+        {
+            if (incoming.Amount < 0m
+                || incoming.ChannelId == null
+                || incoming.Source == PnlExpenseSource.Manual
+                || string.IsNullOrWhiteSpace(incoming.ReportInstanceKey)
+                || string.IsNullOrWhiteSpace(incoming.ExternalEntryId)
+                || incoming.PeriodFrom > incoming.PeriodTo)
+            {
+                failed++;
+                continue;
+            }
+
+            (PnlExpenseSource, Guid, Guid, string, string) identity = (
+                incoming.Source,
+                incoming.ChannelId.Value,
+                incoming.CategoryId,
+                incoming.ReportInstanceKey,
+                incoming.ExternalEntryId);
+
+            if (!identities.Add(identity))
+            {
+                duplicates++;
+                continue;
+            }
+
+            PnlExpenseEntry? existing = Entries.FirstOrDefault(entry =>
+                entry.Source == incoming.Source
+                && entry.ChannelId == incoming.ChannelId
+                && entry.CategoryId == incoming.CategoryId
+                && string.Equals(entry.ExternalEntryId, incoming.ExternalEntryId, StringComparison.Ordinal));
+
+            if (existing != null)
+            {
+                if (string.Equals(existing.ReportInstanceKey, incoming.ReportInstanceKey, StringComparison.Ordinal)
+                    || InstanceOrdering(existing.ReportInstanceKey) >= InstanceOrdering(incoming.ReportInstanceKey))
+                {
+                    duplicates++;
+                    continue;
+                }
+
+                existing.ReportInstanceKey = incoming.ReportInstanceKey;
+                existing.Amount = incoming.Amount;
+                existing.Direction = incoming.Direction;
+                existing.Currency = incoming.Currency;
+                existing.DocumentDate = incoming.DocumentDate;
+                existing.PeriodFrom = incoming.PeriodFrom;
+                existing.PeriodTo = incoming.PeriodTo;
+                existing.UpdatedAt = now;
+                superseded++;
+                continue;
+            }
+
+            if (incoming.Id == Guid.Empty)
+            {
+                incoming.Id = Guid.NewGuid();
+            }
+
+            Entries.Add(incoming);
+            appended++;
+        }
+
+        return Task.FromResult(new PnlExpenseImportResult(appended, duplicates, superseded, failed));
+    }
+
+    private static DateOnly InstanceOrdering(string? reportInstanceKey)
+    {
+        if (string.IsNullOrEmpty(reportInstanceKey))
+        {
+            return DateOnly.MinValue;
+        }
+
+        int separator = reportInstanceKey.IndexOf(':', StringComparison.Ordinal);
+
+        if (separator >= 0
+            && DateOnly.TryParse(
+                reportInstanceKey[(separator + 1)..],
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out DateOnly parsed))
+        {
+            return parsed;
+        }
+
+        return DateOnly.MinValue;
     }
 }

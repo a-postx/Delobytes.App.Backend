@@ -56,6 +56,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PnlLineProjector>();
         services.AddScoped<SaleCostRequestPublisher>();
         services.AddScoped<ExpectationStateUpdater>();
+        services.AddScoped<PeriodExpenseImporter>();
         services.AddScoped<FinanceEntriesBatchImporter>();
         services.AddScoped<IEventPublisher, MassTransitEventPublisher>();
 

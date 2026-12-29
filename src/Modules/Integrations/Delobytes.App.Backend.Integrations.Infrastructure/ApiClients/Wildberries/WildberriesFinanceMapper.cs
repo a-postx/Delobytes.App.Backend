@@ -15,6 +15,7 @@ internal static class WildberriesFinanceMapper
     private const string ReturnOperation = "Возврат";
     private const string LogisticsOperation = "Логистика";
     private const string DeliveryOperation = "Доставка";
+    private const string StorageOperation = "Хранение";
     private const decimal ControlTolerance = 0.01m;
 
     private static readonly string[] RequestedFields =
@@ -39,6 +40,7 @@ internal static class WildberriesFinanceMapper
         "ppvzReward",
         "forPay",
         "deliveryService",
+        "paidStorage",
     };
 
     /// <summary>
@@ -56,12 +58,19 @@ internal static class WildberriesFinanceMapper
         ArgumentNullException.ThrowIfNull(rows);
 
         List<ChannelFinanceEntrySnapshot> entries = new();
+        List<ChannelPeriodExpenseSnapshot> periodExpenses = new();
         FinanceMappingDiagnostics diagnostics = new();
 
         foreach (WildberriesFinanceReportRow row in rows)
         {
             bool isSale = string.Equals(row.SellerOperName, SaleOperation, StringComparison.Ordinal);
             bool isReturn = string.Equals(row.SellerOperName, ReturnOperation, StringComparison.Ordinal);
+
+            if (string.Equals(row.SellerOperName, StorageOperation, StringComparison.Ordinal))
+            {
+                MapStorage(row, diagnostics, periodExpenses);
+                continue;
+            }
 
             if (!isSale
                 && !isReturn
@@ -337,7 +346,46 @@ internal static class WildberriesFinanceMapper
                 direction);
         }
 
-        return new WildberriesFinanceMappingResult(entries, diagnostics);
+        return new WildberriesFinanceMappingResult(entries, periodExpenses, diagnostics);
+    }
+
+    private static void MapStorage(
+        WildberriesFinanceReportRow row,
+        FinanceMappingDiagnostics diagnostics,
+        List<ChannelPeriodExpenseSnapshot> periodExpenses)
+    {
+        if (!TryResolveDocumentDate(row, diagnostics, out DateOnly documentDate))
+        {
+            return;
+        }
+
+        decimal paidStorage = row.PaidStorage ?? 0m;
+
+        if (paidStorage == 0m)
+        {
+            return;
+        }
+
+        DateOnly periodFrom = TryParseDate(row.DateFrom, out DateOnly parsedFrom) ? parsedFrom : documentDate;
+        DateOnly periodTo = TryParseDate(row.DateTo, out DateOnly parsedTo) ? parsedTo : documentDate;
+
+        periodExpenses.Add(new ChannelPeriodExpenseSnapshot
+        {
+            Source = FinanceEntrySource.WbReport,
+            ReportInstanceKey = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{row.ReportId}:{row.CreateDate}"),
+            ExternalEntryId = row.RrdId.ToString(CultureInfo.InvariantCulture),
+            CategoryCode = FinanceExpenseCategoryCodes.Storage,
+            Amount = Math.Abs(paidStorage),
+            Direction = paidStorage >= 0m
+                ? FinanceEntryDirection.Expense
+                : FinanceEntryDirection.Income,
+            Currency = string.IsNullOrWhiteSpace(row.Currency) ? "RUB" : row.Currency,
+            DocumentDate = documentDate,
+            PeriodFrom = periodFrom,
+            PeriodTo = periodTo,
+        });
     }
 
     private static bool TryResolveDocumentDate(
@@ -491,7 +539,9 @@ internal static class WildberriesFinanceMapper
 /// The result of mapping one page of the Wildberries report.
 /// </summary>
 /// <param name="Entries">The finance entries of the page.</param>
+/// <param name="PeriodExpenses">The period expenses of the page.</param>
 /// <param name="Diagnostics">What the mapper skipped or had to fall back on.</param>
 internal sealed record WildberriesFinanceMappingResult(
     IReadOnlyList<ChannelFinanceEntrySnapshot> Entries,
+    IReadOnlyList<ChannelPeriodExpenseSnapshot> PeriodExpenses,
     FinanceMappingDiagnostics Diagnostics);

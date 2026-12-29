@@ -307,6 +307,8 @@ public class FinanceImportOrchestrator
 
             IReadOnlyList<IReadOnlyList<ChannelFinanceEntrySnapshot>> pageBatches =
                 FinanceBatchSplitter.Split(page.Entries, _options.BatchSize);
+            IReadOnlyList<IReadOnlyList<ChannelPeriodExpenseSnapshot>> periodExpenseBatches =
+                FinanceBatchSplitter.Split(page.PeriodExpenses, _options.BatchSize);
 
             foreach (IReadOnlyList<ChannelFinanceEntrySnapshot> batch in pageBatches)
             {
@@ -322,7 +324,21 @@ public class FinanceImportOrchestrator
                     cancellationToken);
             }
 
-            publishedBatches += pageBatches.Count;
+            foreach (IReadOnlyList<ChannelPeriodExpenseSnapshot> batch in periodExpenseBatches)
+            {
+                await _eventPublisher.PublishAsync(
+                    new FinanceEntriesBatchImportRequestedEvent
+                    {
+                        JobRunId = run.Id,
+                        ConnectionId = connection.Id,
+                        ChannelId = connection.ChannelId,
+                        BatchId = EntityId.New(),
+                        PeriodExpenses = batch.ToList(),
+                    },
+                    cancellationToken);
+            }
+
+            publishedBatches += pageBatches.Count + periodExpenseBatches.Count;
             diagnostics.Add(page.Diagnostics);
 
             cursor = page.NextCursor;
