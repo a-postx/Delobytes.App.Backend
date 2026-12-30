@@ -1,4 +1,5 @@
 using System.Globalization;
+using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Integrations.Application.Models;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Ozon.Dtos;
@@ -14,7 +15,14 @@ internal static class OzonFinanceMapper
 {
     private const string ItemCategory = "ITEM";
     private const string PostingCategory = "POSTING";
+    private const string NonItemCategory = "NON_ITEM";
+    private const string AccrualReportInstanceKey = "ozon";
     private const int AcquiringFeeTypeId = 1;
+    private const int PlacementStorageTypeId = 46;
+    private const int ReturnStorageTypeId = 60;
+    private const int TemporaryPlacementStorageTypeId = 78;
+    private const int TemporaryPlacementAgentStorageTypeId = 79;
+    private const int B2CTemporaryPlacementStorageTypeId = 102;
 
     /// <summary>
     /// Maps one page of accruals.
@@ -26,6 +34,8 @@ internal static class OzonFinanceMapper
         ArgumentNullException.ThrowIfNull(accruals);
 
         List<ChannelFinanceEntrySnapshot> entries = new();
+        List<ChannelPeriodExpenseSnapshot> periodExpenses = new();
+        List<OzonAmountMismatch> amountMismatches = new();
         FinanceMappingDiagnostics diagnostics = new();
 
         foreach (OzonAccrual accrual in accruals)
@@ -42,10 +52,73 @@ internal static class OzonFinanceMapper
                 continue;
             }
 
+            if (string.Equals(accrual.AccruedCategory, NonItemCategory, StringComparison.Ordinal))
+            {
+                MapNonItemFee(accrual, periodExpenses, amountMismatches, diagnostics);
+                continue;
+            }
+
             diagnostics.SkippedOperations++;
         }
 
-        return new OzonFinanceMappingResult(entries, diagnostics);
+        return new OzonFinanceMappingResult(entries, periodExpenses, diagnostics, amountMismatches);
+    }
+
+    private static void MapNonItemFee(
+        OzonAccrual accrual,
+        List<ChannelPeriodExpenseSnapshot> periodExpenses,
+        List<OzonAmountMismatch> amountMismatches,
+        FinanceMappingDiagnostics diagnostics)
+    {
+        OzonAccrualNonItemFee? fee = accrual.NonItemFee;
+
+        if (fee == null || !IsStorageTypeId(fee.TypeId))
+        {
+            diagnostics.SkippedOperations++;
+            return;
+        }
+
+        decimal totalAmount = accrual.TotalAmount?.Amount ?? 0m;
+
+        if (totalAmount == 0m)
+        {
+            return;
+        }
+
+        decimal? feeAmount = fee.Accrued?.Amount;
+
+        if (feeAmount != totalAmount)
+        {
+            diagnostics.TotalAmountMismatches++;
+            amountMismatches.Add(new OzonAmountMismatch(accrual.AccrualId, fee.TypeId, totalAmount, feeAmount));
+        }
+
+        Context context = BuildContext(accrual);
+
+        periodExpenses.Add(new ChannelPeriodExpenseSnapshot
+        {
+            Source = FinanceEntrySource.OzonAccrual,
+            ReportInstanceKey = AccrualReportInstanceKey,
+            ExternalEntryId = context.ExternalEntryId,
+            CategoryCode = FinanceExpenseCategoryCodes.Storage,
+            Amount = Math.Abs(totalAmount),
+            Direction = totalAmount >= 0m
+                ? FinanceEntryDirection.Income
+                : FinanceEntryDirection.Expense,
+            Currency = context.Currency,
+            DocumentDate = context.DocumentDate,
+            PeriodFrom = context.DocumentDate,
+            PeriodTo = context.DocumentDate,
+        });
+    }
+
+    private static bool IsStorageTypeId(int typeId)
+    {
+        return typeId is PlacementStorageTypeId
+            or ReturnStorageTypeId
+            or TemporaryPlacementStorageTypeId
+            or TemporaryPlacementAgentStorageTypeId
+            or B2CTemporaryPlacementStorageTypeId;
     }
 
     private static void MapItem(
@@ -343,7 +416,11 @@ internal static class OzonFinanceMapper
 /// The result of mapping one page of Ozon accruals.
 /// </summary>
 /// <param name="Entries">The finance entries of the page.</param>
+/// <param name="PeriodExpenses">The periodic expenses of the page.</param>
 /// <param name="Diagnostics">What the mapper skipped or had to fall back on.</param>
+/// <param name="AmountMismatches">Non-item storage accruals whose total differed from the fee.</param>
 internal sealed record OzonFinanceMappingResult(
     IReadOnlyList<ChannelFinanceEntrySnapshot> Entries,
-    FinanceMappingDiagnostics Diagnostics);
+    IReadOnlyList<ChannelPeriodExpenseSnapshot> PeriodExpenses,
+    FinanceMappingDiagnostics Diagnostics,
+    IReadOnlyList<OzonAmountMismatch> AmountMismatches);

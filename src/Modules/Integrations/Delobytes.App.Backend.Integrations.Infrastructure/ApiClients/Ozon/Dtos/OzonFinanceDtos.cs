@@ -37,6 +37,9 @@ internal sealed class OzonAccrual
 
     [JsonPropertyName("item_fees")]
     public OzonAccrualItemFees? ItemFees { get; set; }
+
+    [JsonPropertyName("non_item_fee")]
+    public OzonAccrualNonItemFee? NonItemFee { get; set; }
 }
 
 internal sealed class OzonAccrualPosting
@@ -97,6 +100,15 @@ internal sealed class OzonAccrualCommission
 
     [JsonPropertyName("bonus")]
     public OzonMoney? Bonus { get; set; }
+}
+
+internal sealed class OzonAccrualNonItemFee
+{
+    [JsonPropertyName("type_id")]
+    public int TypeId { get; set; }
+
+    [JsonPropertyName("accrued")]
+    public OzonMoney? Accrued { get; set; }
 }
 
 internal sealed class OzonAccrualItemFees

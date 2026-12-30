@@ -104,6 +104,17 @@ internal sealed class OzonFinanceClient
 
         OzonFinanceMappingResult mappingResult = OzonFinanceMapper.Map(accruals);
 
+        foreach (OzonAmountMismatch mismatch in mappingResult.AmountMismatches)
+        {
+            _logger.LogWarning(
+                "Ozon accrual {AccrualId} (type_id {TypeId}) has total_amount {TotalAmount} " +
+                "but non_item_fee.accrued {FeeAmount}; importing total_amount.",
+                mismatch.AccrualId,
+                mismatch.TypeId,
+                mismatch.TotalAmount,
+                mismatch.FeeAmount);
+        }
+
         string? nextLastId = string.IsNullOrEmpty(result.Body?.LastId) ? null : result.Body.LastId;
 
         if (nextLastId != null && string.Equals(nextLastId, cursor, StringComparison.Ordinal))
@@ -121,6 +132,7 @@ internal sealed class OzonFinanceClient
             return new FinanceEntriesPage
             {
                 Entries = mappingResult.Entries,
+                PeriodExpenses = mappingResult.PeriodExpenses,
                 NextCursor = new OzonFinanceCursor(day, nextLastId).ToString(),
                 Diagnostics = mappingResult.Diagnostics,
                 IsComplete = false,
@@ -135,6 +147,7 @@ internal sealed class OzonFinanceClient
         return new FinanceEntriesPage
         {
             Entries = mappingResult.Entries,
+            PeriodExpenses = mappingResult.PeriodExpenses,
             NextCursor = windowCompleted
                 ? null
                 : new OzonFinanceCursor(nextDay, string.Empty).ToString(),

@@ -31,6 +31,9 @@ public sealed class FinanceMappingDiagnostics
     /// <summary>Gets or sets accruals where the commission had to fall back to the sale commission.</summary>
     public int CommissionFallbacks { get; set; }
 
+    /// <summary>Gets or sets non-item storage accruals whose total differed from the reported fee.</summary>
+    public int TotalAmountMismatches { get; set; }
+
     /// <summary>
     /// Gets or sets sale rows where the seller-price split did not reproduce the reported payout, so
     /// the row was booked as the channel's composite instead.
@@ -58,6 +61,7 @@ public sealed class FinanceMappingDiagnostics
         Returns += other.Returns;
         SaleAmountMismatches += other.SaleAmountMismatches;
         CommissionFallbacks += other.CommissionFallbacks;
+        TotalAmountMismatches += other.TotalAmountMismatches;
         SplitFallbacks += other.SplitFallbacks;
         Unattributed += other.Unattributed;
         UnmatchedInstanceRows += other.UnmatchedInstanceRows;

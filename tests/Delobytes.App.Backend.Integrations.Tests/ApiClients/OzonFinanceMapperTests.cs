@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
 using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Ozon;
 using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Ozon.Dtos;
@@ -263,6 +264,102 @@ public class OzonFinanceMapperTests
 
         result.Diagnostics.CommissionFallbacks.Should().Be(1);
         AssertEntry(result, "3", FinanceEntryKind.Component, FinanceEntryType.Commission, 100m, FinanceEntryDirection.Expense);
+    }
+
+    [Theory]
+    [InlineData(46)]
+    [InlineData(60)]
+    [InlineData(78)]
+    [InlineData(79)]
+    [InlineData(102)]
+    public void Map_StorageNonItemFee_ProducesPeriodExpense(int typeId)
+    {
+        OzonFinanceMappingResult result = Map(NonItemJson(54000586962, typeId, "-105.9", "-105.9"));
+
+        result.Entries.Should().BeEmpty();
+        result.PeriodExpenses.Should().ContainSingle();
+        ChannelPeriodExpenseSnapshot expense = result.PeriodExpenses[0];
+        expense.Source.Should().Be(FinanceEntrySource.OzonAccrual);
+        expense.ReportInstanceKey.Should().Be("ozon");
+        expense.ExternalEntryId.Should().Be("54000586962");
+        expense.CategoryCode.Should().Be(FinanceExpenseCategoryCodes.Storage);
+        expense.Amount.Should().Be(105.9m);
+        expense.Direction.Should().Be(FinanceEntryDirection.Expense);
+        expense.Currency.Should().Be("RUB");
+        expense.DocumentDate.Should().Be(new DateOnly(2026, 6, 16));
+        expense.PeriodFrom.Should().Be(new DateOnly(2026, 6, 16));
+        expense.PeriodTo.Should().Be(new DateOnly(2026, 6, 16));
+        result.Diagnostics.SkippedOperations.Should().Be(0);
+        result.Diagnostics.TotalAmountMismatches.Should().Be(0);
+        result.AmountMismatches.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Map_PositiveStorageNonItemFee_IsIncome()
+    {
+        OzonFinanceMappingResult result = Map(NonItemJson(54000586962, 46, "105.9", "105.9"));
+
+        result.PeriodExpenses.Should().ContainSingle();
+        ChannelPeriodExpenseSnapshot expense = result.PeriodExpenses[0];
+        expense.Amount.Should().Be(105.9m);
+        expense.Direction.Should().Be(FinanceEntryDirection.Income);
+    }
+
+    [Fact]
+    public void Map_ZeroStorageNonItemFee_IsSkipped()
+    {
+        OzonFinanceMappingResult result = Map(NonItemJson(54000586962, 46, "0", "0"));
+
+        result.Entries.Should().BeEmpty();
+        result.PeriodExpenses.Should().BeEmpty();
+        result.Diagnostics.SkippedOperations.Should().Be(0);
+        result.Diagnostics.TotalAmountMismatches.Should().Be(0);
+    }
+
+    [Fact]
+    public void Map_UnsupportedNonItemType_IsSkipped()
+    {
+        OzonFinanceMappingResult result = Map(NonItemJson(54000586962, 47, "-105.9", "-105.9"));
+
+        result.PeriodExpenses.Should().BeEmpty();
+        result.Diagnostics.SkippedOperations.Should().Be(1);
+    }
+
+    [Fact]
+    public void Map_StorageNonItemFeeAmountMismatch_UsesTotalAmountAndRecordsMismatch()
+    {
+        OzonFinanceMappingResult result = Map(NonItemJson(54000586962, 46, "-105.9", "-100"));
+
+        result.PeriodExpenses.Should().ContainSingle();
+        result.PeriodExpenses[0].Amount.Should().Be(105.9m);
+        result.Diagnostics.TotalAmountMismatches.Should().Be(1);
+
+        OzonAmountMismatch mismatch = result.AmountMismatches.Should().ContainSingle().Subject;
+        mismatch.AccrualId.Should().Be(54000586962);
+        mismatch.TypeId.Should().Be(46);
+        mismatch.TotalAmount.Should().Be(-105.9m);
+        mismatch.FeeAmount.Should().Be(-100m);
+    }
+
+    private static string NonItemJson(long accrualId, int typeId, string totalAmount, string feeAmount)
+    {
+        return $$"""
+        {
+          "accruals": [
+            {
+              "accrual_id": {{accrualId}},
+              "date": "2026-06-16",
+              "total_amount": { "amount": "{{totalAmount}}", "currency": "RUB" },
+              "accrued_category": "NON_ITEM",
+              "non_item_fee": {
+                "type_id": {{typeId}},
+                "accrued": { "amount": "{{feeAmount}}", "currency": "RUB" }
+              }
+            }
+          ],
+          "last_id": ""
+        }
+        """;
     }
 
     private static void AssertEntry(

@@ -1,9 +1,11 @@
 using System.Net;
 using Delobytes.App.Backend.Integrations.Application.Interfaces;
 using Delobytes.App.Backend.Integrations.Application.Models;
+using Delobytes.App.Backend.Integrations.Contracts.Models;
 using Delobytes.App.Backend.Integrations.Domain.Entities;
 using Delobytes.App.Backend.Integrations.Infrastructure.ApiClients.Ozon;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using RichardSzalay.MockHttp;
@@ -199,6 +201,90 @@ public class OzonApiClientFinanceAccrualsTests
         page.IsComplete.Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("next-page")]
+    public async Task GetEntriesAsync_NonItemStorageFee_IsReturnedInPeriodExpenses(string lastId)
+    {
+        string json = $$"""
+        {
+          "accruals": [
+            {
+              "accrual_id": 54000586962,
+              "date": "2026-06-16",
+              "total_amount": { "amount": "-105.9", "currency": "RUB" },
+              "accrued_category": "NON_ITEM",
+              "non_item_fee": {
+                "type_id": 46,
+                "accrued": { "amount": "-105.9", "currency": "RUB" }
+              }
+            }
+          ],
+          "last_id": "{{lastId}}"
+        }
+        """;
+
+        MockHttpMessageHandler mockHttp = new MockHttpMessageHandler();
+        mockHttp.When(HttpMethod.Post, AccrualsUrl).Respond("application/json", json);
+
+        OzonApiClient client = BuildClient(mockHttp);
+
+        FinanceEntriesPage page = await client.GetFinanceEntriesAsync(
+            Guid.NewGuid(),
+            new FinanceEntriesRequest { From = new DateOnly(2026, 6, 16), To = new DateOnly(2026, 6, 16) },
+            CancellationToken.None);
+
+        page.PeriodExpenses.Should().ContainSingle();
+        ChannelPeriodExpenseSnapshot expense = page.PeriodExpenses[0];
+        expense.Source.Should().Be(FinanceEntrySource.OzonAccrual);
+        expense.ReportInstanceKey.Should().Be("ozon");
+        expense.ExternalEntryId.Should().Be("54000586962");
+        expense.Amount.Should().Be(105.9m);
+        expense.Direction.Should().Be(FinanceEntryDirection.Expense);
+        expense.DocumentDate.Should().Be(new DateOnly(2026, 6, 16));
+    }
+
+    [Fact]
+    public async Task GetEntriesAsync_NonItemStorageFeeMismatch_LogsWarning()
+    {
+        List<(LogLevel Level, string Message)> logEntries = CaptureLogs(out Mock<ILogger<OzonApiClient>> loggerMock);
+
+        string json = """
+        {
+          "accruals": [
+            {
+              "accrual_id": 54000586962,
+              "date": "2026-06-16",
+              "total_amount": { "amount": "-105.9", "currency": "RUB" },
+              "accrued_category": "NON_ITEM",
+              "non_item_fee": {
+                "type_id": 46,
+                "accrued": { "amount": "-100", "currency": "RUB" }
+              }
+            }
+          ],
+          "last_id": ""
+        }
+        """;
+
+        MockHttpMessageHandler mockHttp = new MockHttpMessageHandler();
+        mockHttp.When(HttpMethod.Post, AccrualsUrl).Respond("application/json", json);
+
+        OzonApiClient client = BuildClient(mockHttp, logger: loggerMock.Object);
+
+        FinanceEntriesPage page = await client.GetFinanceEntriesAsync(
+            Guid.NewGuid(),
+            new FinanceEntriesRequest { From = new DateOnly(2026, 6, 16), To = new DateOnly(2026, 6, 16) },
+            CancellationToken.None);
+
+        page.PeriodExpenses.Should().ContainSingle();
+        logEntries.Should().Contain(entry =>
+            entry.Level == LogLevel.Warning
+            && entry.Message.Contains("54000586962", StringComparison.Ordinal)
+            && entry.Message.Contains("105.9", StringComparison.Ordinal)
+            && entry.Message.Contains("100", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task GetEntriesAsync_ServerError_IsNotReportedToTheLimiterAsASuccess()
     {
@@ -238,15 +324,44 @@ public class OzonApiClientFinanceAccrualsTests
         limiter.SuccessReports.Should().Be(1);
     }
 
+    private static List<(LogLevel Level, string Message)> CaptureLogs(
+        out Mock<ILogger<OzonApiClient>> loggerMock)
+    {
+        List<(LogLevel Level, string Message)> logEntries = new();
+        loggerMock = new Mock<ILogger<OzonApiClient>>();
+
+        loggerMock
+            .Setup(x => x.Log(
+                It.IsAny<LogLevel>(),
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((v, t) => true),
+                It.IsAny<Exception>(),
+                It.Is<Func<It.IsAnyType, Exception?, string>>((v, t) => true)))
+            .Callback(new InvocationAction(invocation =>
+            {
+                LogLevel level = (LogLevel)invocation.Arguments[0];
+                object state = invocation.Arguments[2];
+                Exception? exception = (Exception?)invocation.Arguments[3];
+                Delegate formatter = (Delegate)invocation.Arguments[4];
+
+                string message = formatter.DynamicInvoke(state, exception)?.ToString() ?? string.Empty;
+                logEntries.Add((level, message));
+            }));
+
+        return logEntries;
+    }
+
     private static OzonApiClient BuildClient(
-        MockHttpMessageHandler mockHttp, IChannelRateLimiter? rateLimiter = null)
+        MockHttpMessageHandler mockHttp,
+        IChannelRateLimiter? rateLimiter = null,
+        ILogger<OzonApiClient>? logger = null)
     {
         OzonApiClient client = new OzonApiClient(
             mockHttp.ToHttpClient(),
             Mock.Of<IHttpClientFactory>(),
             new FixedConnectionResolver(),
             rateLimiter ?? new AlwaysAllowRateLimiter(),
-            NullLogger<OzonApiClient>.Instance,
+            logger ?? NullLogger<OzonApiClient>.Instance,
             TimeProvider.System);
 
         client.SetTemplate(new SystemChannelTemplate

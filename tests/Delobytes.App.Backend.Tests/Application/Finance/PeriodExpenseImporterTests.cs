@@ -41,6 +41,67 @@ public class PeriodExpenseImporterTests
     }
 
     [Fact]
+    public async Task ProcessAsync_OzonStorageSnapshot_MapsSourceAndReportKey()
+    {
+        InMemoryPnlExpenseStore store = new InMemoryPnlExpenseStore();
+        PeriodExpenseImporter importer = CreateImporter(store);
+
+        PnlExpenseImportResult result = await importer.ProcessAsync(
+            ChannelId,
+            new List<ChannelPeriodExpenseSnapshot>
+            {
+                new ChannelPeriodExpenseSnapshot
+                {
+                    Source = FinanceEntrySource.OzonAccrual,
+                    ReportInstanceKey = "ozon",
+                    ExternalEntryId = "54000586962",
+                    CategoryCode = FinanceExpenseCategoryCodes.Storage,
+                    Amount = 105.9m,
+                    Direction = FinanceEntryDirection.Expense,
+                    Currency = "RUB",
+                    DocumentDate = new DateOnly(2026, 6, 16),
+                    PeriodFrom = new DateOnly(2026, 6, 16),
+                    PeriodTo = new DateOnly(2026, 6, 16),
+                },
+            },
+            CancellationToken.None);
+
+        result.Appended.Should().Be(1);
+        store.Entries.Should().ContainSingle();
+        PnlExpenseEntry stored = store.Entries[0];
+        stored.Source.Should().Be(PnlExpenseSource.OzonAccrual);
+        stored.ReportInstanceKey.Should().Be("ozon");
+        stored.ExternalEntryId.Should().Be("54000586962");
+        stored.DocumentDate.Should().Be(new DateOnly(2026, 6, 16));
+        stored.PeriodFrom.Should().Be(new DateOnly(2026, 6, 16));
+        stored.PeriodTo.Should().Be(new DateOnly(2026, 6, 16));
+
+        PnlExpenseImportResult repeated = await importer.ProcessAsync(
+            ChannelId,
+            new List<ChannelPeriodExpenseSnapshot>
+            {
+                new ChannelPeriodExpenseSnapshot
+                {
+                    Source = FinanceEntrySource.OzonAccrual,
+                    ReportInstanceKey = "ozon",
+                    ExternalEntryId = "54000586962",
+                    CategoryCode = FinanceExpenseCategoryCodes.Storage,
+                    Amount = 105.9m,
+                    Direction = FinanceEntryDirection.Expense,
+                    Currency = "RUB",
+                    DocumentDate = new DateOnly(2026, 6, 16),
+                    PeriodFrom = new DateOnly(2026, 6, 16),
+                    PeriodTo = new DateOnly(2026, 6, 16),
+                },
+            },
+            CancellationToken.None);
+
+        repeated.Duplicates.Should().Be(1);
+        repeated.Appended.Should().Be(0);
+        store.Entries.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task ProcessAsync_NewerReportInstance_SupersedesOldRowAndKeepsBoth()
     {
         InMemoryPnlExpenseStore store = new InMemoryPnlExpenseStore();
