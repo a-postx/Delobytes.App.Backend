@@ -87,6 +87,31 @@ public class GetJobsQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_DeferredPendingJob_MapsNotBefore()
+    {
+        DateTimeOffset createdAt = DateTimeOffset.UtcNow.AddMinutes(-5);
+        DateTimeOffset notBefore = DateTimeOffset.UtcNow.AddMinutes(1);
+
+        JobRun jobRun = new JobRun
+        {
+            Id = Guid.NewGuid(),
+            ConnectionId = Guid.NewGuid(),
+            JobType = JobType.WbFinanceReportImport,
+            Status = JobStatus.Pending,
+            CreatedAt = createdAt,
+            NotBefore = notBefore,
+        };
+
+        SetupPage(1, new List<JobRun> { jobRun });
+
+        GetJobsResponse result = await CreateHandler().Handle(new GetJobsQuery(), CancellationToken.None);
+
+        JobDto dto = result.Jobs.Should().ContainSingle().Which;
+        dto.Status.Should().Be(JobStatus.Pending);
+        dto.NotBefore.Should().Be(notBefore);
+    }
+
+    [Fact]
     public async Task Handle_TypeFilter_IsParsedFromApiToken()
     {
         SetupPage(0, new List<JobRun>());

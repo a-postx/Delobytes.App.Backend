@@ -38,6 +38,8 @@ public class JobDto
 
     public DateTimeOffset? StartedAt { get; set; }
 
+    public DateTimeOffset? NotBefore { get; set; }
+
     public DateTimeOffset? CompletedAt { get; set; }
 
     public string? Error { get; set; }

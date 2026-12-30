@@ -158,6 +158,7 @@ public class GetJobsQueryHandler : IRequestHandler<GetJobsQuery, GetJobsResponse
             RecordsFailed = jobRun.RecordsFailed,
             CreatedAt = jobRun.CreatedAt,
             StartedAt = jobRun.StartedAt,
+            NotBefore = jobRun.NotBefore,
             CompletedAt = jobRun.CompletedAt,
             Error = jobRun.Error,
         };
