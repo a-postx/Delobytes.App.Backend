@@ -85,6 +85,60 @@ public sealed class PnlExpenseStoreTests : PostgresTestBase
     }
 
     [Fact]
+    public async Task ImportEntries_SameReportInstanceWithCorrectedPeriod_UpdatesCurrentRow()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Guid tenantId = Guid.NewGuid();
+        Guid channelId = Guid.NewGuid();
+        Guid categoryId;
+
+        await using (FinanceDbContext seedContext = PostgresContextFactory.Finance(ConnectionString, tenantId))
+        {
+            PnlExpenseStore store = new PnlExpenseStore(seedContext, TimeProvider.System);
+            categoryId = (await store.GetCategoriesAsync(true, cancellationToken))
+                .Single(category => category.Code == FinanceExpenseCategoryCodes.Storage).Id;
+
+            PnlExpenseImportResult first = await store.ImportEntriesAsync(
+                new[] { ImportedEntry(channelId, categoryId, "rrd-1", "1:2026-11-09", 100m) },
+                cancellationToken);
+
+            first.Appended.Should().Be(1);
+        }
+
+        await using (FinanceDbContext updateContext = PostgresContextFactory.Finance(ConnectionString, tenantId))
+        {
+            PnlExpenseStore store = new PnlExpenseStore(updateContext, TimeProvider.System);
+            PnlExpenseEntry corrected = ImportedEntry(channelId, categoryId, "rrd-1", "1:2026-11-09", 100m);
+            corrected.DocumentDate = new DateOnly(2026, 11, 8);
+            corrected.PeriodFrom = new DateOnly(2026, 11, 8);
+            corrected.PeriodTo = new DateOnly(2026, 11, 8);
+
+            PnlExpenseImportResult second = await store.ImportEntriesAsync(
+                new[] { corrected },
+                cancellationToken);
+
+            second.Appended.Should().Be(0);
+            second.Superseded.Should().Be(1);
+            second.Duplicates.Should().Be(0);
+        }
+
+        await using (FinanceDbContext verifyContext = PostgresContextFactory.Finance(ConnectionString, tenantId))
+        {
+            List<PnlExpenseEntry> rows = await verifyContext.PnlExpenseEntries
+                .Where(entry => entry.ExternalEntryId == "rrd-1")
+                .ToListAsync(cancellationToken);
+
+            rows.Should().ContainSingle();
+            PnlExpenseEntry current = rows[0];
+            current.PeriodFrom.Should().Be(new DateOnly(2026, 11, 8));
+            current.PeriodTo.Should().Be(new DateOnly(2026, 11, 8));
+            current.DocumentDate.Should().Be(new DateOnly(2026, 11, 8));
+            current.SupersededByEntryId.Should().BeNull();
+            current.UpdatedAt.Should().NotBeNull();
+        }
+    }
+
+    [Fact]
     public async Task UniqueCurrentImportIdentityIndex_RejectsSecondCurrentRow()
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;

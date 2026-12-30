@@ -367,9 +367,8 @@ internal static class WildberriesFinanceMapper
             return;
         }
 
-        DateOnly periodFrom = TryParseDate(row.DateFrom, out DateOnly parsedFrom) ? parsedFrom : documentDate;
-        DateOnly periodTo = TryParseDate(row.DateTo, out DateOnly parsedTo) ? parsedTo : documentDate;
-
+        // WB reports storage as one row per charged day: dateFrom/dateTo describe the whole
+        // weekly report, while rrDate (resolved as documentDate) is the day of this charge.
         periodExpenses.Add(new ChannelPeriodExpenseSnapshot
         {
             Source = FinanceEntrySource.WbReport,
@@ -384,8 +383,8 @@ internal static class WildberriesFinanceMapper
                 : FinanceEntryDirection.Income,
             Currency = string.IsNullOrWhiteSpace(row.Currency) ? "RUB" : row.Currency,
             DocumentDate = documentDate,
-            PeriodFrom = periodFrom,
-            PeriodTo = periodTo,
+            PeriodFrom = documentDate,
+            PeriodTo = documentDate,
         });
     }
 

@@ -249,6 +249,7 @@ public class PnlExpenseStore : IPnlExpenseStore
         DateTimeOffset now = _timeProvider.GetUtcNow();
         List<PnlExpenseEntry> appended = new();
         int supersededCount = 0;
+        bool hasInPlaceUpdates = false;
 
         foreach (PnlExpenseEntry incoming in valid)
         {
@@ -256,10 +257,25 @@ public class PnlExpenseStore : IPnlExpenseStore
 
             if (current.TryGetValue(key, out PnlExpenseEntry? stored))
             {
-                if (string.Equals(stored.ReportInstanceKey, incoming.ReportInstanceKey, StringComparison.Ordinal)
-                    || CompareInstanceKeys(stored.ReportInstanceKey, incoming.ReportInstanceKey) >= 0)
+                int ordering = CompareInstanceKeys(stored.ReportInstanceKey, incoming.ReportInstanceKey);
+
+                if (ordering > 0 || (ordering == 0 && HasSameImportedValues(stored, incoming)))
                 {
                     duplicates++;
+                    continue;
+                }
+
+                if (ordering == 0)
+                {
+                    stored.Amount = incoming.Amount;
+                    stored.Direction = incoming.Direction;
+                    stored.Currency = incoming.Currency;
+                    stored.DocumentDate = incoming.DocumentDate;
+                    stored.PeriodFrom = incoming.PeriodFrom;
+                    stored.PeriodTo = incoming.PeriodTo;
+                    stored.UpdatedAt = now;
+                    supersededCount++;
+                    hasInPlaceUpdates = true;
                     continue;
                 }
 
@@ -288,6 +304,10 @@ public class PnlExpenseStore : IPnlExpenseStore
                 _context.PnlExpenseEntries.AddRange(appended);
                 await _context.SaveChangesAsync(cancellationToken);
             }
+        }
+        else if (hasInPlaceUpdates)
+        {
+            await _context.SaveChangesAsync(cancellationToken);
         }
 
         return new PnlExpenseImportResult(appended.Count, duplicates, supersededCount, failed);
@@ -493,6 +513,16 @@ public class PnlExpenseStore : IPnlExpenseStore
     private static int CompareInstanceKeys(string? storedKey, string? incomingKey)
     {
         return InstanceOrdering(storedKey).CompareTo(InstanceOrdering(incomingKey));
+    }
+
+    private static bool HasSameImportedValues(PnlExpenseEntry stored, PnlExpenseEntry incoming)
+    {
+        return stored.Amount == incoming.Amount
+            && stored.Direction == incoming.Direction
+            && string.Equals(stored.Currency, incoming.Currency, StringComparison.Ordinal)
+            && stored.DocumentDate == incoming.DocumentDate
+            && stored.PeriodFrom == incoming.PeriodFrom
+            && stored.PeriodTo == incoming.PeriodTo;
     }
 
     private static (DateOnly Date, long ReportId) InstanceOrdering(string? reportInstanceKey)

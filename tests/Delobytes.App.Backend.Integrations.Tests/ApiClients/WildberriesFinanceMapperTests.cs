@@ -190,7 +190,7 @@ public class WildberriesFinanceMapperTests
         expense.Direction.Should().Be(FinanceEntryDirection.Expense);
         expense.Currency.Should().Be("RUB");
         expense.DocumentDate.Should().Be(new DateOnly(2026, 11, 8));
-        expense.PeriodFrom.Should().Be(new DateOnly(2026, 11, 2));
+        expense.PeriodFrom.Should().Be(new DateOnly(2026, 11, 8));
         expense.PeriodTo.Should().Be(new DateOnly(2026, 11, 8));
     }
 
