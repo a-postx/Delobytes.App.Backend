@@ -162,6 +162,18 @@ public sealed class PnlOverviewPeriodExpensesView
     public decimal? DeltaPercent { get; set; }
 
     public List<PnlOverviewExpenseCategoryView> Categories { get; set; } = new();
+
+    /// <summary>Gets or sets Contribution Margin minus periodic expenses (OPEX).</summary>
+    public decimal? OperatingProfitAmount { get; set; }
+
+    /// <summary>Gets or sets the same operating profit for the comparison range.</summary>
+    public decimal? PreviousOperatingProfitAmount { get; set; }
+
+    /// <summary>
+    /// Gets or sets the change of operating profit against the comparison range. Null when the
+    /// margin populations are not comparable or there is no comparable base.
+    /// </summary>
+    public decimal? OperatingProfitDeltaPercent { get; set; }
 }
 
 public sealed class PnlOverviewResponse
@@ -328,6 +340,8 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             request.ComparisonFrom,
             request.ComparisonTo,
             cancellationToken);
+        PnlOverviewMarginView margin = BuildMargin(totals, previous);
+        ApplyOperatingProfit(periodExpenses, margin, previous);
 
         return new PnlOverviewResponse
         {
@@ -339,7 +353,7 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             Totals = totals,
             PreviousTotals = previous,
             Kpis = BuildKpis(totals, previous),
-            Margin = BuildMargin(totals, previous),
+            Margin = margin,
             Channels = BuildChannels(channels),
             Attention = BuildAttention(totals, products, current.ExcludedCurrencies),
             PeriodExpenses = periodExpenses,
@@ -415,6 +429,40 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
                 })
                 .ToList(),
         };
+    }
+
+    private static void ApplyOperatingProfit(
+        PnlOverviewPeriodExpensesView periodExpenses,
+        PnlOverviewMarginView margin,
+        PnlSummaryRowView? previous)
+    {
+        if (margin.Amount is not decimal contributionMargin)
+        {
+            return;
+        }
+
+        periodExpenses.OperatingProfitAmount = Math.Round(
+            contributionMargin - periodExpenses.TotalAmount,
+            2,
+            MidpointRounding.AwayFromZero);
+
+        if (previous?.Margin is not decimal previousMargin
+            || periodExpenses.PreviousTotalAmount is not decimal previousExpenses)
+        {
+            return;
+        }
+
+        periodExpenses.PreviousOperatingProfitAmount = Math.Round(
+            previousMargin - previousExpenses,
+            2,
+            MidpointRounding.AwayFromZero);
+
+        if (margin.DeltaPercent.HasValue)
+        {
+            periodExpenses.OperatingProfitDeltaPercent = PercentDelta(
+                periodExpenses.OperatingProfitAmount,
+                periodExpenses.PreviousOperatingProfitAmount);
+        }
     }
 
     private static Dictionary<Guid, decimal> ToAmountDictionary(IReadOnlyList<PnlExpenseCategoryAmount> amounts)

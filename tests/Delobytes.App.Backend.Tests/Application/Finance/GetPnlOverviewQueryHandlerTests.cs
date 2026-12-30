@@ -238,6 +238,79 @@ public class GetPnlOverviewQueryHandlerTests
         // The line margin of the overview does not absorb a periodic expense.
         response.Totals!.Margin.Should().NotBeNull();
         response.Margin.Amount.Should().Be(response.Totals.Margin);
+        response.PeriodExpenses.OperatingProfitAmount.Should().Be(
+            response.Margin.Amount!.Value - response.PeriodExpenses.TotalAmount);
+        response.PeriodExpenses.PreviousOperatingProfitAmount.Should().BeNull();
+        response.PeriodExpenses.OperatingProfitDeltaPercent.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetOverview_OperatingProfit_IsContributionMarginMinusPeriodExpenses()
+    {
+        Guid categoryId = Guid.NewGuid();
+        InMemoryPnlExpenseStore expenses = new InMemoryPnlExpenseStore();
+
+        expenses.Categories.Add(new PnlExpenseCategory
+        {
+            Id = categoryId,
+            Code = "storage",
+            Name = "Хранение",
+            IsSystem = true,
+            SortOrder = 10,
+        });
+
+        expenses.Entries.Add(new PnlExpenseEntry
+        {
+            Id = Guid.NewGuid(),
+            CategoryId = categoryId,
+            Amount = 620m,
+            Direction = PnlEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = new DateOnly(2026, 8, 1),
+            PeriodFrom = new DateOnly(2026, 8, 1),
+            PeriodTo = new DateOnly(2026, 8, 31),
+            Source = PnlExpenseSource.Manual,
+        });
+
+        expenses.Entries.Add(new PnlExpenseEntry
+        {
+            Id = Guid.NewGuid(),
+            CategoryId = categoryId,
+            Amount = 310m,
+            Direction = PnlEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = new DateOnly(2026, 7, 1),
+            PeriodFrom = new DateOnly(2026, 7, 1),
+            PeriodTo = new DateOnly(2026, 7, 31),
+            Source = PnlExpenseSource.Manual,
+        });
+
+        List<PnlLineRow> rows = new()
+        {
+            Row(new DateOnly(2026, 8, 5), revenue: 2000m, netRevenue: 1800m, cost: 500m, ChannelOne),
+            Row(new DateOnly(2026, 7, 5), revenue: 1000m, netRevenue: 900m, cost: 500m, ChannelOne),
+        };
+
+        PnlOverviewResponse response = await BuildHandler(
+                new PnlReadStoreFake(rows) { AppliesPeriodFilter = true },
+                expenses)
+            .Handle(
+                new GetPnlOverviewQuery
+                {
+                    Filter = BuildFilter(),
+                    ComparisonFrom = new DateOnly(2026, 7, 1),
+                    ComparisonTo = new DateOnly(2026, 7, 31),
+                },
+                CancellationToken.None);
+
+        response.Margin.Amount.Should().Be(1300m);
+        response.PeriodExpenses.TotalAmount.Should().Be(620m);
+        response.PeriodExpenses.OperatingProfitAmount.Should().Be(680m);
+
+        response.PreviousTotals!.Margin.Should().Be(400m);
+        response.PeriodExpenses.PreviousTotalAmount.Should().Be(310m);
+        response.PeriodExpenses.PreviousOperatingProfitAmount.Should().Be(90m);
+        response.PeriodExpenses.OperatingProfitDeltaPercent.Should().Be(655.6m);
     }
 
     private static GetPnlOverviewQueryHandler BuildHandler(
