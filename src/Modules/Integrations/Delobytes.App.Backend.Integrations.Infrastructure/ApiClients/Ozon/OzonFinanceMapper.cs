@@ -23,6 +23,7 @@ internal static class OzonFinanceMapper
     private const int TemporaryPlacementStorageTypeId = 78;
     private const int TemporaryPlacementAgentStorageTypeId = 79;
     private const int B2CTemporaryPlacementStorageTypeId = 102;
+    private const int PayPerClickTypeId = 41;
 
     /// <summary>
     /// Maps one page of accruals.
@@ -72,7 +73,15 @@ internal static class OzonFinanceMapper
     {
         OzonAccrualNonItemFee? fee = accrual.NonItemFee;
 
-        if (fee == null || !IsStorageTypeId(fee.TypeId))
+        if (fee == null)
+        {
+            diagnostics.SkippedOperations++;
+            return;
+        }
+
+        string? categoryCode = ResolveNonItemCategoryCode(fee.TypeId);
+
+        if (categoryCode == null)
         {
             diagnostics.SkippedOperations++;
             return;
@@ -100,7 +109,8 @@ internal static class OzonFinanceMapper
             Source = FinanceEntrySource.OzonAccrual,
             ReportInstanceKey = AccrualReportInstanceKey,
             ExternalEntryId = context.ExternalEntryId,
-            CategoryCode = FinanceExpenseCategoryCodes.Storage,
+            UnitNumber = string.IsNullOrWhiteSpace(accrual.UnitNumber) ? null : accrual.UnitNumber,
+            CategoryCode = categoryCode,
             Amount = Math.Abs(totalAmount),
             Direction = totalAmount >= 0m
                 ? FinanceEntryDirection.Income
@@ -112,13 +122,18 @@ internal static class OzonFinanceMapper
         });
     }
 
-    private static bool IsStorageTypeId(int typeId)
+    private static string? ResolveNonItemCategoryCode(int typeId)
     {
-        return typeId is PlacementStorageTypeId
-            or ReturnStorageTypeId
-            or TemporaryPlacementStorageTypeId
-            or TemporaryPlacementAgentStorageTypeId
-            or B2CTemporaryPlacementStorageTypeId;
+        return typeId switch
+        {
+            PlacementStorageTypeId
+                or ReturnStorageTypeId
+                or TemporaryPlacementStorageTypeId
+                or TemporaryPlacementAgentStorageTypeId
+                or B2CTemporaryPlacementStorageTypeId => FinanceExpenseCategoryCodes.Storage,
+            PayPerClickTypeId => FinanceExpenseCategoryCodes.Advertising,
+            _ => null,
+        };
     }
 
     private static void MapItem(

@@ -37,6 +37,7 @@ internal static class PnlExpenseViewFactory
             PeriodFrom = entry.PeriodFrom,
             PeriodTo = entry.PeriodTo,
             Source = entry.Source,
+            UnitNumber = entry.UnitNumber,
             Description = entry.Description,
             AmountInRange = amountInRange ?? (entry.Direction == PnlEntryDirection.Expense
                 ? entry.Amount

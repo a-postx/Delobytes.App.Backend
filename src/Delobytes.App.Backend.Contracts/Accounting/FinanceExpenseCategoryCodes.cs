@@ -7,4 +7,7 @@ public static class FinanceExpenseCategoryCodes
 {
     /// <summary>Storage of goods at the marketplace.</summary>
     public const string Storage = "storage";
+
+    /// <summary>Advertising expenses at the marketplace.</summary>
+    public const string Advertising = "advertising";
 }

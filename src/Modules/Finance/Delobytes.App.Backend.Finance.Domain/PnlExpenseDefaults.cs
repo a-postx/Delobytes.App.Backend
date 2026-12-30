@@ -14,6 +14,7 @@ public static class PnlExpenseDefaults
     public static IReadOnlyList<PnlExpenseCategorySeed> Categories { get; } = new[]
     {
         new PnlExpenseCategorySeed(FinanceExpenseCategoryCodes.Storage, "Хранение", 10),
+        new PnlExpenseCategorySeed(FinanceExpenseCategoryCodes.Advertising, "Реклама", 20),
     };
 }
 

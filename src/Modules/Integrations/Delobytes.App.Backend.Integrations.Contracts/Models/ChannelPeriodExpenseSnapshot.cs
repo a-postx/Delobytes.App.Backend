@@ -15,6 +15,9 @@ public record ChannelPeriodExpenseSnapshot
     /// <summary>Gets the channel-side identity of the row.</summary>
     public string ExternalEntryId { get; init; } = default!;
 
+    /// <summary>Gets the channel-side unit or campaign identifier, when the channel provides one.</summary>
+    public string? UnitNumber { get; init; }
+
     /// <summary>Gets the stable code of the expense category.</summary>
     public string CategoryCode { get; init; } = default!;
 

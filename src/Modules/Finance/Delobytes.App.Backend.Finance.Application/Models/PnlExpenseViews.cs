@@ -53,6 +53,8 @@ public sealed class PnlExpenseEntryView
 
     public PnlExpenseSource Source { get; set; }
 
+    public string? UnitNumber { get; set; }
+
     public string? Description { get; set; }
 
     /// <summary>

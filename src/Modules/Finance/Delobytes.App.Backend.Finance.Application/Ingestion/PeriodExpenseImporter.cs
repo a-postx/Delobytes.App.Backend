@@ -134,6 +134,7 @@ public sealed class PeriodExpenseImporter
             Source = MapSource(snapshot.Source),
             ExternalEntryId = snapshot.ExternalEntryId,
             ReportInstanceKey = snapshot.ReportInstanceKey,
+            UnitNumber = string.IsNullOrWhiteSpace(snapshot.UnitNumber) ? null : snapshot.UnitNumber,
             CreatedAt = _timeProvider.GetUtcNow(),
         };
     }

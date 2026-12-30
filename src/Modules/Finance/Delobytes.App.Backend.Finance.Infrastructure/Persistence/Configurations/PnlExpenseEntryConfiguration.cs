@@ -61,6 +61,9 @@ public class PnlExpenseEntryConfiguration : IEntityTypeConfiguration<PnlExpenseE
         builder.Property(entry => entry.ReportInstanceKey)
             .HasMaxLength(64);
 
+        builder.Property(entry => entry.UnitNumber)
+            .HasMaxLength(64);
+
         builder.Property(entry => entry.Description)
             .HasMaxLength(500);
 

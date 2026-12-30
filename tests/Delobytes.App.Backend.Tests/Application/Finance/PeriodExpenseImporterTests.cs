@@ -102,6 +102,48 @@ public class PeriodExpenseImporterTests
     }
 
     [Fact]
+    public async Task ProcessAsync_OzonAdvertisingSnapshot_PreservesCampaignAndSeedsCategory()
+    {
+        InMemoryPnlExpenseStore store = new InMemoryPnlExpenseStore();
+        PeriodExpenseImporter importer = CreateImporter(store);
+
+        PnlExpenseImportResult result = await importer.ProcessAsync(
+            ChannelId,
+            new List<ChannelPeriodExpenseSnapshot>
+            {
+                new ChannelPeriodExpenseSnapshot
+                {
+                    Source = FinanceEntrySource.OzonAccrual,
+                    ReportInstanceKey = "ozon",
+                    ExternalEntryId = "73795820501",
+                    UnitNumber = "49136715",
+                    CategoryCode = FinanceExpenseCategoryCodes.Advertising,
+                    Amount = 288.46m,
+                    Direction = FinanceEntryDirection.Expense,
+                    Currency = "RUB",
+                    DocumentDate = new DateOnly(2026, 12, 16),
+                    PeriodFrom = new DateOnly(2026, 12, 16),
+                    PeriodTo = new DateOnly(2026, 12, 16),
+                },
+            },
+            CancellationToken.None);
+
+        result.Appended.Should().Be(1);
+        store.Entries.Should().ContainSingle();
+        PnlExpenseEntry stored = store.Entries[0];
+        stored.Source.Should().Be(PnlExpenseSource.OzonAccrual);
+        stored.UnitNumber.Should().Be("49136715");
+        stored.ExternalEntryId.Should().Be("73795820501");
+        stored.CategoryId.Should().NotBeEmpty();
+
+        PnlExpenseCategory category = store.Categories.Should()
+            .ContainSingle(existing => existing.Id == stored.CategoryId).Subject;
+        category.Code.Should().Be(FinanceExpenseCategoryCodes.Advertising);
+        category.Name.Should().Be("Реклама");
+        category.IsSystem.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task ProcessAsync_NewerReportInstance_SupersedesOldRowAndKeepsBoth()
     {
         InMemoryPnlExpenseStore store = new InMemoryPnlExpenseStore();

@@ -260,6 +260,7 @@ public class PnlExpenseCommandsTests
             PeriodFrom = new DateOnly(2026, 8, 1),
             PeriodTo = new DateOnly(2026, 8, 31),
             Source = PnlExpenseSource.Manual,
+            UnitNumber = "49136715",
         });
 
         GetPnlExpensesQueryHandler handler = new GetPnlExpensesQueryHandler(
@@ -275,6 +276,7 @@ public class PnlExpenseCommandsTests
             CancellationToken.None);
 
         response.Items.Should().ContainSingle();
+        response.Items[0].UnitNumber.Should().Be("49136715");
         response.Items[0].Amount.Should().Be(310m);
         response.Items[0].AmountInRange.Should().Be(100m);
         response.TotalAmount.Should().Be(100m);
@@ -418,9 +420,14 @@ public class PnlExpenseCommandsTests
         PnlExpenseCategoryListResponse response = await handler.Handle(new GetPnlExpenseCategoriesQuery(), CancellationToken.None);
 
         store.DefaultsSeeded.Should().BeTrue();
-        response.Items.Should().ContainSingle();
-        response.Items[0].IsSystem.Should().BeTrue();
-        response.Items[0].Code.Should().Be(FinanceExpenseCategoryCodes.Storage);
+        response.Items.Should().HaveCount(2);
+        response.Items.Should().OnlyContain(category => category.IsSystem);
+        response.Items.Select(category => category.Code).Should().Equal(
+            FinanceExpenseCategoryCodes.Storage,
+            FinanceExpenseCategoryCodes.Advertising);
+        response.Items[0].Name.Should().Be("Хранение");
+        response.Items[1].Name.Should().Be("Реклама");
+        response.Items[1].SortOrder.Should().Be(20);
     }
 
     [Fact]

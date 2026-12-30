@@ -112,6 +112,7 @@ public sealed class PnlExpenseStoreTests : PostgresTestBase
             corrected.DocumentDate = new DateOnly(2026, 11, 8);
             corrected.PeriodFrom = new DateOnly(2026, 11, 8);
             corrected.PeriodTo = new DateOnly(2026, 11, 8);
+            corrected.UnitNumber = "49136715";
 
             PnlExpenseImportResult second = await store.ImportEntriesAsync(
                 new[] { corrected },
@@ -133,6 +134,7 @@ public sealed class PnlExpenseStoreTests : PostgresTestBase
             current.PeriodFrom.Should().Be(new DateOnly(2026, 11, 8));
             current.PeriodTo.Should().Be(new DateOnly(2026, 11, 8));
             current.DocumentDate.Should().Be(new DateOnly(2026, 11, 8));
+            current.UnitNumber.Should().Be("49136715");
             current.SupersededByEntryId.Should().BeNull();
             current.UpdatedAt.Should().NotBeNull();
         }
@@ -149,7 +151,8 @@ public sealed class PnlExpenseStoreTests : PostgresTestBase
         await using (FinanceDbContext seedContext = PostgresContextFactory.Finance(ConnectionString, tenantId))
         {
             PnlExpenseStore store = new PnlExpenseStore(seedContext, TimeProvider.System);
-            categoryId = (await store.GetCategoriesAsync(true, cancellationToken)).Single().Id;
+            categoryId = (await store.GetCategoriesAsync(true, cancellationToken))
+                .Single(category => category.Code == FinanceExpenseCategoryCodes.Storage).Id;
             seedContext.PnlExpenseEntries.Add(ImportedEntry(channelId, categoryId, "rrd-1", "1:2026-11-09", 100m));
             await seedContext.SaveChangesAsync(cancellationToken);
         }

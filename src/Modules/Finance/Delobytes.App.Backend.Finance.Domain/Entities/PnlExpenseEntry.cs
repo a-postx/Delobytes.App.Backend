@@ -57,6 +57,11 @@ public class PnlExpenseEntry : ITenantScoped, IRowVersionedEntity
     /// </summary>
     public string? ReportInstanceKey { get; set; }
 
+    /// <summary>
+    /// Gets or sets the channel-side unit number, such as an Ozon advertising campaign identifier.
+    /// </summary>
+    public string? UnitNumber { get; set; }
+
     public string? Description { get; set; }
 
     public Guid? CreatedByUserId { get; set; }

@@ -273,6 +273,7 @@ public class PnlExpenseStore : IPnlExpenseStore
                     stored.DocumentDate = incoming.DocumentDate;
                     stored.PeriodFrom = incoming.PeriodFrom;
                     stored.PeriodTo = incoming.PeriodTo;
+                    stored.UnitNumber = incoming.UnitNumber;
                     stored.UpdatedAt = now;
                     supersededCount++;
                     hasInPlaceUpdates = true;
@@ -522,7 +523,8 @@ public class PnlExpenseStore : IPnlExpenseStore
             && string.Equals(stored.Currency, incoming.Currency, StringComparison.Ordinal)
             && stored.DocumentDate == incoming.DocumentDate
             && stored.PeriodFrom == incoming.PeriodFrom
-            && stored.PeriodTo == incoming.PeriodTo;
+            && stored.PeriodTo == incoming.PeriodTo
+            && string.Equals(stored.UnitNumber, incoming.UnitNumber, StringComparison.Ordinal);
     }
 
     private static (DateOnly Date, long ReportId) InstanceOrdering(string? reportInstanceKey)

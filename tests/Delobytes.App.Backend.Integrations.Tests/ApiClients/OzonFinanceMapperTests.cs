@@ -295,6 +295,30 @@ public class OzonFinanceMapperTests
     }
 
     [Fact]
+    public void Map_PayPerClickNonItemFee_ProducesAdvertisingPeriodExpenseWithCampaign()
+    {
+        OzonFinanceMappingResult result = Map(
+            NonItemJson(73795820501, 41, "-288.46", "-288.46", unitNumber: "49136715"));
+
+        result.Entries.Should().BeEmpty();
+        result.PeriodExpenses.Should().ContainSingle();
+        ChannelPeriodExpenseSnapshot expense = result.PeriodExpenses[0];
+        expense.Source.Should().Be(FinanceEntrySource.OzonAccrual);
+        expense.ReportInstanceKey.Should().Be("ozon");
+        expense.ExternalEntryId.Should().Be("73795820501");
+        expense.UnitNumber.Should().Be("49136715");
+        expense.CategoryCode.Should().Be(FinanceExpenseCategoryCodes.Advertising);
+        expense.Amount.Should().Be(288.46m);
+        expense.Direction.Should().Be(FinanceEntryDirection.Expense);
+        expense.Currency.Should().Be("RUB");
+        expense.DocumentDate.Should().Be(new DateOnly(2026, 6, 16));
+        expense.PeriodFrom.Should().Be(new DateOnly(2026, 6, 16));
+        expense.PeriodTo.Should().Be(new DateOnly(2026, 6, 16));
+        result.Diagnostics.SkippedOperations.Should().Be(0);
+        result.Diagnostics.TotalAmountMismatches.Should().Be(0);
+    }
+
+    [Fact]
     public void Map_PositiveStorageNonItemFee_IsIncome()
     {
         OzonFinanceMappingResult result = Map(NonItemJson(54000586962, 46, "105.9", "105.9"));
@@ -341,8 +365,15 @@ public class OzonFinanceMapperTests
         mismatch.FeeAmount.Should().Be(-100m);
     }
 
-    private static string NonItemJson(long accrualId, int typeId, string totalAmount, string feeAmount)
+    private static string NonItemJson(
+        long accrualId,
+        int typeId,
+        string totalAmount,
+        string feeAmount,
+        string? unitNumber = null)
     {
+        string unitNumberJson = unitNumber == null ? "null" : $"\"{unitNumber}\"";
+
         return $$"""
         {
           "accruals": [
@@ -350,6 +381,7 @@ public class OzonFinanceMapperTests
               "accrual_id": {{accrualId}},
               "date": "2026-06-16",
               "total_amount": { "amount": "{{totalAmount}}", "currency": "RUB" },
+              "unit_number": {{unitNumberJson}},
               "accrued_category": "NON_ITEM",
               "non_item_fee": {
                 "type_id": {{typeId}},
