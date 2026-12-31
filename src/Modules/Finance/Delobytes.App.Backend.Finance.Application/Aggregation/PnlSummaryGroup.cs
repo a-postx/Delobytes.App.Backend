@@ -196,6 +196,29 @@ public sealed class PnlSummaryGroup
         }
     }
 
+    /// <summary>
+    /// Folds a product-level adjustment into the group. It carries money but is not a line, so it
+    /// must not change the line count, completeness or tax coverage of the group.
+    /// </summary>
+    public void AddAdjustment(PnlProductAdjustment adjustment)
+    {
+        _penalty = Accumulate(_penalty, adjustment.PenaltyAmount);
+        _netRevenue = Accumulate(_netRevenue, adjustment.PenaltyAmount);
+        _margin = Accumulate(_margin, adjustment.PenaltyAmount);
+        _marginWithoutSale = Accumulate(_marginWithoutSale, adjustment.PenaltyAmount);
+        _netRevenueWithMargin += adjustment.PenaltyAmount;
+
+        if (!EarliestPeriodDate.HasValue || adjustment.PeriodDate < EarliestPeriodDate.Value)
+        {
+            EarliestPeriodDate = adjustment.PeriodDate;
+        }
+
+        if (!LatestPeriodDate.HasValue || adjustment.PeriodDate > LatestPeriodDate.Value)
+        {
+            LatestPeriodDate = adjustment.PeriodDate;
+        }
+    }
+
     public PnlSummaryRowView Build(
         PnlSummaryGroupBy groupBy,
         DateOnly periodStart,

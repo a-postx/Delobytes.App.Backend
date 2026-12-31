@@ -684,7 +684,7 @@ public class PnlReadStoreTests
     }
 
     [Fact]
-    public async Task StreamForSummaryAsync_UnattributedPenalty_IsFoldedIntoItsProduct()
+    public async Task GetProductAdjustmentsAsync_UnattributedPenalty_IsFoldedIntoItsProduct()
     {
         string database = NewDatabaseName();
         Guid productOrderLine = Guid.Parse("00000011-0000-0000-0000-000000000011");
@@ -717,7 +717,7 @@ public class PnlReadStoreTests
             matchedPenalty.Direction = PnlEntryDirection.Expense;
 
             // An Ozon fine carries no product identity: it stays in the journal as suspense and
-            // must not become a product-level row.
+            // must not become a product-level adjustment.
             PnlEntry productlessPenalty = Entry(ChannelId, "unmatched-srid", null, string.Empty, Day1);
             productlessPenalty.Type = PnlEntryType.Penalty;
             productlessPenalty.Amount = 500m;
@@ -734,6 +734,9 @@ public class PnlReadStoreTests
         using FinanceDbContext context = CreateContext(database, TenantId);
         PnlReadStore store = new PnlReadStore(context, CreateTenantContext(TenantId));
 
+        IReadOnlyList<PnlProductAdjustment> adjustments = await store.GetProductAdjustmentsAsync(
+            new PnlLineFilter { ChannelId = ChannelId },
+            CancellationToken.None);
         List<PnlLineRow> rows = new();
 
         await foreach (PnlLineRow row in store.StreamForSummaryAsync(
@@ -744,14 +747,14 @@ public class PnlReadStoreTests
             rows.Add(row);
         }
 
-        // The fine of an order line that exists is left to that line; only the fine matching no
-        // line becomes a product-level row.
-        rows.Should().ContainSingle();
-        rows[0].ProductId.Should().Be(ProductId);
-        rows[0].PenaltyAmount.Should().Be(-7509m);
-        rows[0].NetRevenueAmount.Should().Be(-7509m);
-        rows[0].PeriodDate.Should().Be(Day1);
-        rows[0].OrderLineId.Should().Be(Guid.Empty);
+        // The fine of an order line that exists is left to that line and the product adjustment is
+        // not a P&L line; only the fine matching no line becomes a product-level adjustment.
+        rows.Should().BeEmpty();
+        adjustments.Should().ContainSingle();
+        adjustments[0].ProductId.Should().Be(ProductId);
+        adjustments[0].PenaltyAmount.Should().Be(-7509m);
+        adjustments[0].PeriodDate.Should().Be(Day1);
+        adjustments[0].Currency.Should().Be("RUB");
     }
 
     [Fact]

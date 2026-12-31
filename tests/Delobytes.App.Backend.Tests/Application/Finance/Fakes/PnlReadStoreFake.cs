@@ -47,6 +47,13 @@ internal sealed class PnlReadStoreFake : IPnlReadStore
     public IReadOnlyList<PnlCurrencyExclusion> CurrencyExclusions { get; set; } =
         Array.Empty<PnlCurrencyExclusion>();
 
+    /// <summary>Gets or sets the product adjustments the summary handler folds into its groups.</summary>
+    public IReadOnlyList<PnlProductAdjustment> ProductAdjustments { get; set; } =
+        Array.Empty<PnlProductAdjustment>();
+
+    /// <summary>Gets the filter the handler used to read product adjustments.</summary>
+    public PnlLineFilter? LastProductAdjustmentFilter { get; private set; }
+
     /// <summary>Gets the number of times the summary stream was opened.</summary>
     public int StreamCount { get; private set; }
 
@@ -111,6 +118,15 @@ internal sealed class PnlReadStoreFake : IPnlReadStore
         }
 
         await Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<PnlProductAdjustment>> GetProductAdjustmentsAsync(
+        PnlLineFilter filter,
+        CancellationToken cancellationToken)
+    {
+        LastProductAdjustmentFilter = filter;
+
+        return Task.FromResult(ProductAdjustments);
     }
 
     public Task<PnlDiagnosticsResult> GetDiagnosticsAsync(

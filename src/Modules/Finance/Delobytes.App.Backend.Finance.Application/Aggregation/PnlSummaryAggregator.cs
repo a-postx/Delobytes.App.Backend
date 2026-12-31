@@ -105,6 +105,10 @@ public static class PnlSummaryAggregator
                     axis => axis,
                     axis => new Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroup>());
 
+        IReadOnlyList<PnlProductAdjustment> adjustments = await store.GetProductAdjustmentsAsync(
+            filter,
+            cancellationToken);
+
         await foreach (PnlLineRow row in store
             .StreamForSummaryAsync(currency, filter, cancellationToken)
             .WithCancellation(cancellationToken))
@@ -130,35 +134,33 @@ public static class PnlSummaryAggregator
                     },
                     periodStart);
 
-                if (!groups.TryGetValue(key, out PnlSummaryGroup? group))
-                {
-                    if (groups.Count >= MaxSummaryRows)
-                    {
-                        throw new ValidationException(new[]
-                        {
-                            new ValidationFailure(
-                                nameof(GetPnlSummaryQuery.Filter),
-                                $"Сводка получилась слишком большой: сузьте диапазон, гранулярность или фильтры. Строк больше {MaxSummaryRows}."),
-                        });
-                    }
-
-                    // A response budget, unlike the OOM ceiling above: stop as soon as the payload is
-                    // known to be too large, instead of folding the whole history first.
-                    if (maxGroups.HasValue && groups.Count >= maxGroups.Value)
-                    {
-                        throw new ValidationException(new[]
-                        {
-                            new ValidationFailure(
-                                nameof(GetPnlSummaryQuery.Filter),
-                                $"Сводка превышает лимит {maxGroups.Value} строк ответа. Сузьте диапазон, выберите гранулярность week или month либо ограничьте товары через productIds (до {PnlQueryFilter.MaxProductIds})."),
-                        });
-                    }
-
-                    group = new PnlSummaryGroup(key.GroupId, key.PeriodStart);
-                    groups.Add(key, group);
-                }
-
+                PnlSummaryGroup group = GetOrCreateGroup(groups, key.GroupId, key.PeriodStart, maxGroups);
                 group.Add(view, row.ControlDifferenceAmount);
+            }
+        }
+
+        foreach (PnlProductAdjustment adjustment in adjustments)
+        {
+            if (!string.Equals(adjustment.Currency, currency, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            DateOnly periodStart = PnlPeriodBuckets.StartOf(adjustment.PeriodDate, granularity);
+
+            foreach ((PnlSummaryGroupBy axis, Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroup> groups) in folds)
+            {
+                (Guid? GroupId, DateOnly PeriodStart) key = (
+                    axis switch
+                    {
+                        PnlSummaryGroupBy.Channel => adjustment.ChannelId,
+                        PnlSummaryGroupBy.None => null,
+                        _ => adjustment.ProductId,
+                    },
+                    periodStart);
+
+                PnlSummaryGroup group = GetOrCreateGroup(groups, key.GroupId, key.PeriodStart, maxGroups);
+                group.AddAdjustment(adjustment);
             }
         }
 
@@ -180,12 +182,57 @@ public static class PnlSummaryAggregator
             currency,
             filter,
             cancellationToken);
+        List<PnlCurrencyExclusion> mergedExclusions = PnlProductAdjustmentExclusions.Merge(
+            excludedCurrencies,
+            adjustments,
+            currency);
 
         return new PnlSummaryAggregationSet
         {
             Groups = folds.ToDictionary(axis => axis.Key, axis => axis.Value.Values.ToList()),
-            ExcludedCurrencies = excludedCurrencies.ToList(),
+            ExcludedCurrencies = mergedExclusions,
         };
+    }
+
+    private static PnlSummaryGroup GetOrCreateGroup(
+        Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroup> groups,
+        Guid? groupId,
+        DateOnly periodStart,
+        int? maxGroups)
+    {
+        (Guid? GroupId, DateOnly PeriodStart) key = (groupId, periodStart);
+
+        if (groups.TryGetValue(key, out PnlSummaryGroup? group))
+        {
+            return group;
+        }
+
+        if (groups.Count >= MaxSummaryRows)
+        {
+            throw new ValidationException(new[]
+            {
+                new ValidationFailure(
+                    nameof(GetPnlSummaryQuery.Filter),
+                    $"Сводка получилась слишком большой: сузьте диапазон, гранулярность или фильтры. Строк больше {MaxSummaryRows}."),
+            });
+        }
+
+        // A response budget, unlike the OOM ceiling above: stop as soon as the payload is
+        // known to be too large, instead of folding the whole history first.
+        if (maxGroups.HasValue && groups.Count >= maxGroups.Value)
+        {
+            throw new ValidationException(new[]
+            {
+                new ValidationFailure(
+                    nameof(GetPnlSummaryQuery.Filter),
+                    $"Сводка превышает лимит {maxGroups.Value} строк ответа. Сузьте диапазон, выберите гранулярность week или month либо ограничьте товары через productIds (до {PnlQueryFilter.MaxProductIds})."),
+            });
+        }
+
+        group = new PnlSummaryGroup(groupId, periodStart);
+        groups.Add(key, group);
+
+        return group;
     }
 
     // Adds a zero row for every period of the dimensionless series that has no lines, so a chart

@@ -411,14 +411,6 @@ internal static class WildberriesFinanceMapper
         FinanceMappingDiagnostics diagnostics,
         List<ChannelFinanceEntrySnapshot> entries)
     {
-        // A fine without a unit identity could not be attributed to an order line at all: the
-        // journal rejects a row that carries neither a line nor an order identity.
-        if (string.IsNullOrWhiteSpace(row.Srid))
-        {
-            diagnostics.RowsWithoutSrid++;
-            return;
-        }
-
         if (!TryResolveDocumentDate(row, diagnostics, out DateOnly documentDate))
         {
             return;
@@ -431,6 +423,15 @@ internal static class WildberriesFinanceMapper
             return;
         }
 
+        // A fine without a unit identity is still a money fact: the journal keeps it as suspense
+        // and attribution decides later whether it belongs to a sale or to the account. The product
+        // identity is optional too: a zero NmId names no product.
+        if (string.IsNullOrWhiteSpace(row.Srid))
+        {
+            diagnostics.PenaltiesWithoutIdentity++;
+            diagnostics.PenaltiesWithoutIdentityAmount += Math.Abs(penalty);
+        }
+
         DateOnly periodFrom = TryParseDate(row.DateFrom, out DateOnly parsedFrom) ? parsedFrom : documentDate;
         DateOnly periodTo = TryParseDate(row.DateTo, out DateOnly parsedTo) ? parsedTo : documentDate;
 
@@ -439,7 +440,9 @@ internal static class WildberriesFinanceMapper
             $"{row.ReportId}:{row.CreateDate}");
 
         string currency = string.IsNullOrWhiteSpace(row.Currency) ? "RUB" : row.Currency;
-        string externalProductId = row.NmId.ToString(CultureInfo.InvariantCulture);
+        string externalProductId = row.NmId > 0
+            ? row.NmId.ToString(CultureInfo.InvariantCulture)
+            : string.Empty;
         string externalEntryId = row.RrdId.ToString(CultureInfo.InvariantCulture);
 
         // The report states a fine as a positive figure. Only a negative one reverses an earlier
@@ -547,7 +550,7 @@ internal static class WildberriesFinanceMapper
             ReportInstanceKey = reportInstanceKey,
             ExternalEntryId = externalEntryId,
             ExternalOrderId = null,
-            ExternalLineId = row.Srid,
+            ExternalLineId = string.IsNullOrWhiteSpace(row.Srid) ? null : row.Srid,
             ExternalProductId = externalProductId,
             Kind = kind,
             Type = type,

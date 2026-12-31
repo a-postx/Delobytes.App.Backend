@@ -17,4 +17,10 @@ public sealed class PnlCurrencyExclusion
 
     /// <summary>Gets or sets the revenue of those lines, in their own currency.</summary>
     public decimal RevenueAmount { get; set; }
+
+    /// <summary>Gets or sets the number of product adjustments of this currency the filter excluded.</summary>
+    public int Adjustments { get; set; }
+
+    /// <summary>Gets or sets the signed penalty amount of those adjustments, in their own currency.</summary>
+    public decimal AdjustmentAmount { get; set; }
 }

@@ -228,7 +228,8 @@ public class GetPnlOverviewQueryHandlerTests
                 },
                 CancellationToken.None);
 
-        response.PeriodExpenses.TotalAmount.Should().Be(620m);
+        response.PeriodExpenses.Should().NotBeNull();
+        response.PeriodExpenses!.TotalAmount.Should().Be(620m);
         response.PeriodExpenses.PreviousTotalAmount.Should().Be(310m);
         response.PeriodExpenses.DeltaPercent.Should().Be(100m);
         response.PeriodExpenses.Categories.Should().ContainSingle();
@@ -304,13 +305,109 @@ public class GetPnlOverviewQueryHandlerTests
                 CancellationToken.None);
 
         response.Margin.Amount.Should().Be(1300m);
-        response.PeriodExpenses.TotalAmount.Should().Be(620m);
+        response.PeriodExpenses.Should().NotBeNull();
+        response.PeriodExpenses!.TotalAmount.Should().Be(620m);
         response.PeriodExpenses.OperatingProfitAmount.Should().Be(680m);
 
         response.PreviousTotals!.Margin.Should().Be(400m);
         response.PeriodExpenses.PreviousTotalAmount.Should().Be(310m);
         response.PeriodExpenses.PreviousOperatingProfitAmount.Should().Be(90m);
         response.PeriodExpenses.OperatingProfitDeltaPercent.Should().Be(655.6m);
+    }
+
+    [Fact]
+    public async Task GetOverview_ProductScope_HidesPeriodExpensesAndOperatingProfit()
+    {
+        InMemoryPnlExpenseStore expenses = new InMemoryPnlExpenseStore();
+        Guid categoryId = Guid.NewGuid();
+
+        expenses.Categories.Add(new PnlExpenseCategory
+        {
+            Id = categoryId,
+            Code = "storage",
+            Name = "Хранение",
+            IsSystem = true,
+            SortOrder = 10,
+        });
+
+        expenses.Entries.Add(new PnlExpenseEntry
+        {
+            Id = Guid.NewGuid(),
+            CategoryId = categoryId,
+            Amount = 620m,
+            Direction = PnlEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = new DateOnly(2026, 8, 1),
+            PeriodFrom = new DateOnly(2026, 8, 1),
+            PeriodTo = new DateOnly(2026, 8, 31),
+            Source = PnlExpenseSource.Manual,
+        });
+
+        PnlQueryFilter[] filters =
+        {
+            new() { From = new DateOnly(2026, 8, 1), To = new DateOnly(2026, 8, 31), ProductId = ProductA },
+            new() { From = new DateOnly(2026, 8, 1), To = new DateOnly(2026, 8, 31), ProductIds = new[] { ProductA } },
+            new()
+            {
+                From = new DateOnly(2026, 8, 1),
+                To = new DateOnly(2026, 8, 31),
+                ChannelProductId = Guid.NewGuid(),
+            },
+        };
+
+        foreach (PnlQueryFilter filter in filters)
+        {
+            PnlOverviewResponse response = await BuildHandler(
+                    new PnlReadStoreFake(BuildRows()) { AppliesPeriodFilter = true },
+                    expenses)
+                .Handle(new GetPnlOverviewQuery { Filter = filter }, CancellationToken.None);
+
+            response.PeriodExpenses.Should().BeNull();
+        }
+    }
+
+    [Fact]
+    public async Task GetOverview_EmptyProductIds_IsNotAProductScope()
+    {
+        InMemoryPnlExpenseStore expenses = new InMemoryPnlExpenseStore();
+        Guid categoryId = Guid.NewGuid();
+
+        expenses.Categories.Add(new PnlExpenseCategory
+        {
+            Id = categoryId,
+            Code = "storage",
+            Name = "Хранение",
+            IsSystem = true,
+            SortOrder = 10,
+        });
+
+        expenses.Entries.Add(new PnlExpenseEntry
+        {
+            Id = Guid.NewGuid(),
+            CategoryId = categoryId,
+            Amount = 620m,
+            Direction = PnlEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = new DateOnly(2026, 8, 1),
+            PeriodFrom = new DateOnly(2026, 8, 1),
+            PeriodTo = new DateOnly(2026, 8, 31),
+            Source = PnlExpenseSource.Manual,
+        });
+
+        PnlQueryFilter filter = new()
+        {
+            From = new DateOnly(2026, 8, 1),
+            To = new DateOnly(2026, 8, 31),
+            ProductIds = Array.Empty<Guid>(),
+        };
+
+        PnlOverviewResponse response = await BuildHandler(
+                new PnlReadStoreFake(BuildRows()) { AppliesPeriodFilter = true },
+                expenses)
+            .Handle(new GetPnlOverviewQuery { Filter = filter }, CancellationToken.None);
+
+        response.PeriodExpenses.Should().NotBeNull();
+        response.PeriodExpenses!.TotalAmount.Should().Be(620m);
     }
 
     private static GetPnlOverviewQueryHandler BuildHandler(

@@ -13,6 +13,15 @@ public sealed class FinanceMappingDiagnostics
     /// <summary>Gets or sets rows skipped because they carry no unit identity.</summary>
     public int RowsWithoutSrid { get; set; }
 
+    /// <summary>
+    /// Gets or sets fines kept in the journal without a unit or order identity: they stay as
+    /// suspense because the channel charged them against the account rather than a sale.
+    /// </summary>
+    public int PenaltiesWithoutIdentity { get; set; }
+
+    /// <summary>Gets or sets the total absolute amount of fines kept without an identity.</summary>
+    public decimal PenaltiesWithoutIdentityAmount { get; set; }
+
     /// <summary>Gets or sets rows whose document date had to fall back to the sale date.</summary>
     public int RowsWithoutRrDate { get; set; }
 
@@ -55,6 +64,8 @@ public sealed class FinanceMappingDiagnostics
 
         SkippedOperations += other.SkippedOperations;
         RowsWithoutSrid += other.RowsWithoutSrid;
+        PenaltiesWithoutIdentity += other.PenaltiesWithoutIdentity;
+        PenaltiesWithoutIdentityAmount += other.PenaltiesWithoutIdentityAmount;
         RowsWithoutRrDate += other.RowsWithoutRrDate;
         AccrualsWithoutControlTotal += other.AccrualsWithoutControlTotal;
         Reversals += other.Reversals;

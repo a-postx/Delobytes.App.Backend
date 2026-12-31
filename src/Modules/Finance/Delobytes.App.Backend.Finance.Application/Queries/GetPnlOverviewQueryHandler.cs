@@ -205,10 +205,12 @@ public sealed class PnlOverviewResponse
     public List<PnlOverviewAttentionView> Attention { get; set; } = new();
 
     /// <summary>
-    /// Gets or sets the periodic expenses of the period. They are not attributed to SKUs and stay
-    /// outside the line margin of the overview.
+    /// Gets or sets the periodic expenses of the period and the operating profit derived from
+    /// them. They are not attributed to SKUs and stay outside the line margin of the overview.
+    /// Null when the request is scoped to products: operating expenses cannot be attributed to a
+    /// product, so reporting them against the selected items would produce a misleading figure.
     /// </summary>
-    public PnlOverviewPeriodExpensesView PeriodExpenses { get; set; } = new();
+    public PnlOverviewPeriodExpensesView? PeriodExpenses { get; set; }
 
     /// <summary>
     /// Gets or sets the number of catalogue products the period holds. The rows themselves are not
@@ -334,14 +336,20 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
         List<PnlSummaryRowView> channels = Project(current, PnlSummaryGroupBy.Channel, filter);
         List<PnlSummaryRowView> products = Project(current, PnlSummaryGroupBy.Product, filter);
 
-        PnlOverviewPeriodExpensesView periodExpenses = await BuildPeriodExpensesAsync(
-            filter,
-            settings.Currency,
-            request.ComparisonFrom,
-            request.ComparisonTo,
-            cancellationToken);
+        PnlOverviewPeriodExpensesView? periodExpenses = HasProductScope(request.Filter)
+            ? null
+            : await BuildPeriodExpensesAsync(
+                filter,
+                settings.Currency,
+                request.ComparisonFrom,
+                request.ComparisonTo,
+                cancellationToken);
         PnlOverviewMarginView margin = BuildMargin(totals, previous);
-        ApplyOperatingProfit(periodExpenses, margin, previous);
+
+        if (periodExpenses != null)
+        {
+            ApplyOperatingProfit(periodExpenses, margin, previous);
+        }
 
         return new PnlOverviewResponse
         {
@@ -361,6 +369,13 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             ExcludedByCurrency = current.ExcludedCurrencies.Sum(exclusion => exclusion.Lines),
             ExcludedCurrencies = current.ExcludedCurrencies,
         };
+    }
+
+    private static bool HasProductScope(PnlQueryFilter filter)
+    {
+        return filter.ProductId.HasValue
+            || filter.ProductIds is { Length: > 0 }
+            || filter.ChannelProductId.HasValue;
     }
 
     private async Task<PnlOverviewPeriodExpensesView> BuildPeriodExpensesAsync(

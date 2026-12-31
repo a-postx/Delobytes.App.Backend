@@ -151,6 +151,12 @@ internal static class OzonFinanceMapper
             return;
         }
 
+        if (string.IsNullOrWhiteSpace(accrual.UnitNumber))
+        {
+            diagnostics.PenaltiesWithoutIdentity++;
+            diagnostics.PenaltiesWithoutIdentityAmount += Math.Abs(totalAmount);
+        }
+
         decimal? feeAmount = fee.Accrued?.Amount;
 
         if (feeAmount != totalAmount)

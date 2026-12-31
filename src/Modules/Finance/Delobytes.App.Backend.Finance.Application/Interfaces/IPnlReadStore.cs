@@ -38,6 +38,15 @@ public interface IPnlReadStore
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Reads the product-level adjustments of every currency the filter covers: journal facts that
+    /// name a product but match no order line, such as a fine for a product without a sale line.
+    /// They are not P&amp;L lines and never enter the line stream or the line page.
+    /// </summary>
+    public Task<IReadOnlyList<PnlProductAdjustment>> GetProductAdjustmentsAsync(
+        PnlLineFilter filter,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Reads the lines the report currency keeps out, grouped by their own currency.
     /// </summary>
     /// <remarks>

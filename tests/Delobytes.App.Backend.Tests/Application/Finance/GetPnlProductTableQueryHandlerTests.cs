@@ -70,6 +70,57 @@ public class GetPnlProductTableQueryHandlerTests
     }
 
     [Fact]
+    public async Task GetProductTable_ProductAdjustment_ReducesMarginWithoutAddingLines()
+    {
+        Guid productId = Guid.NewGuid();
+        Guid channelId = Guid.NewGuid();
+
+        PnlReadStoreFake store = new PnlReadStoreFake(
+            new PnlLinePage(),
+            new List<PnlLineRow>
+            {
+                PnlTestData.Row(new DateOnly(2026, 8, 1), 1000m, 700m, 300m, productId, channelId: channelId),
+            })
+        {
+            ProductAdjustments = new List<PnlProductAdjustment>
+            {
+                new()
+                {
+                    ChannelId = channelId,
+                    ProductId = productId,
+                    ExternalProductId = "sku-1",
+                    Currency = "RUB",
+                    PeriodDate = new DateOnly(2026, 8, 1),
+                    PenaltyAmount = -100m,
+                },
+            },
+        };
+
+        GetPnlProductTableQueryHandler handler = new GetPnlProductTableQueryHandler(
+            store,
+            PnlTestData.SettingsProvider().Object,
+            PnlTestData.Lookup().Object);
+
+        PnlProductTableResponse response = await handler.Handle(
+            new GetPnlProductTableQuery
+            {
+                Filter = new PnlQueryFilter
+                {
+                    From = new DateOnly(2026, 8, 1),
+                    To = new DateOnly(2026, 8, 31),
+                },
+            },
+            CancellationToken.None);
+
+        PnlProductRow row = response.Items.Should().ContainSingle().Subject;
+        row.Lines.Should().Be(1);
+        row.PenaltyAmount.Should().Be(-100m);
+        row.NetRevenueAmount.Should().Be(600m);
+        row.Margin.Should().Be(300m);
+        row.ContributionMarginPercent.Should().BeApproximately(50m, 0.0001m);
+    }
+
+    [Fact]
     public async Task GetProductTable_NoSearchAndMetricSort_LabelsOnlyTheServedPage()
     {
         // Arrange: three products, one row per page. A product outside the page costs no lookup.

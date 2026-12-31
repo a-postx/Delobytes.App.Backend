@@ -385,6 +385,8 @@ public class OzonFinanceMapperTests
         result.Entries[0].ExternalLineId.Should().BeNull();
         result.Entries[0].ExternalProductId.Should().Be(string.Empty);
         result.Entries[0].Type.Should().Be(FinanceEntryType.Penalty);
+        result.Diagnostics.PenaltiesWithoutIdentity.Should().Be(1);
+        result.Diagnostics.PenaltiesWithoutIdentityAmount.Should().Be(72m);
     }
 
     [Fact]

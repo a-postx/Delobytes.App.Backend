@@ -86,54 +86,34 @@ public class PnlReadStore : IPnlReadStore
         {
             yield return row;
         }
-
-        // Fines whose unit identity matches no order line have no P&L line to be attributed to.
-        // They are still product money: the product-level rows below put them into the economics
-        // of the product they name, without inventing an order they do not belong to. A later
-        // arrival of the matching order line moves the entry into its line automatically, because
-        // the entry then stops being unmatched.
-        IReadOnlyList<PnlLineRow> productPenalties = await LoadProductPenaltyRowsAsync(
-            currency,
-            filter,
-            cancellationToken);
-
-        foreach (PnlLineRow row in productPenalties)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            yield return row;
-        }
     }
 
-    /// <summary>
-    /// Builds the product-level rows of the fines that matched no order line. The row carries the
-    /// channel product and the catalogue product resolved from an order line of the same product;
-    /// without such a line the product stays unknown and the money lands in the unlinked group.
-    /// </summary>
-    private async Task<IReadOnlyList<PnlLineRow>> LoadProductPenaltyRowsAsync(
-        string currency,
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<PnlProductAdjustment>> GetProductAdjustmentsAsync(
         PnlLineFilter filter,
         CancellationToken cancellationToken)
     {
+        EnsureTenant();
+
         if (filter.State.HasValue && filter.State.Value != PnlLineState.Calculated)
         {
-            return Array.Empty<PnlLineRow>();
+            return Array.Empty<PnlProductAdjustment>();
         }
 
         if (filter.CompletenessStates is { Count: > 0 }
             && !filter.CompletenessStates.Contains(PnlLineCompleteness.Complete))
         {
-            return Array.Empty<PnlLineRow>();
+            return Array.Empty<PnlProductAdjustment>();
         }
 
-        // A product-level row needs a product identity; a fine without one has no product to be
-        // attributed to and stays in the journal as suspense.
+        // A product-level adjustment needs a product identity; a fine without one has no product
+        // to be attributed to and stays in the journal as suspense.
         IQueryable<PnlEntry> query = _context.PnlEntries
             .AsNoTracking()
             .Where(e =>
                 e.SupersededByEntryId == null
                 && e.Type == PnlEntryType.Penalty
-                && e.ExternalProductId != string.Empty
-                && e.Currency == currency);
+                && e.ExternalProductId != string.Empty);
 
         if (filter.ChannelId.HasValue)
         {
@@ -157,7 +137,7 @@ public class PnlReadStore : IPnlReadStore
 
         if (entries.Count == 0)
         {
-            return Array.Empty<PnlLineRow>();
+            return Array.Empty<PnlProductAdjustment>();
         }
 
         List<AttributionCandidate> candidates = await BuildAttributionCandidatesQuery(entries)
@@ -168,13 +148,15 @@ public class PnlReadStore : IPnlReadStore
 
         if (unmatched.Count == 0)
         {
-            return Array.Empty<PnlLineRow>();
+            return Array.Empty<PnlProductAdjustment>();
         }
 
         Dictionary<(Guid ChannelId, string ExternalProductId), (Guid? ProductId, Guid? ChannelProductId)> links =
             await LoadProductLinksAsync(unmatched, cancellationToken);
 
-        Dictionary<(Guid ChannelId, Guid? ProductId, Guid? ChannelProductId, DateOnly DocumentDate), (decimal Amount, PnlEntry First)> groups = new();
+        Dictionary<
+            (Guid ChannelId, string Currency, Guid? ProductId, Guid? ChannelProductId, DateOnly PeriodDate),
+            (decimal Amount, PnlEntry First)> groups = new();
 
         foreach (PnlEntry entry in unmatched)
         {
@@ -202,8 +184,9 @@ public class PnlReadStore : IPnlReadStore
             }
 
             decimal signed = entry.Direction == PnlEntryDirection.Expense ? -entry.Amount : entry.Amount;
-            (Guid ChannelId, Guid? ProductId, Guid? ChannelProductId, DateOnly DocumentDate) key = (
+            (Guid ChannelId, string Currency, Guid? ProductId, Guid? ChannelProductId, DateOnly PeriodDate) key = (
                 entry.ChannelId,
+                entry.Currency,
                 productId,
                 channelProductId,
                 entry.DocumentDate);
@@ -219,32 +202,18 @@ public class PnlReadStore : IPnlReadStore
         }
 
         return groups
-            .OrderBy(pair => pair.Key.DocumentDate)
+            .OrderBy(pair => pair.Key.PeriodDate)
             .ThenBy(pair => pair.Key.ChannelId)
-            .Select(pair => new PnlLineRow
+            .ThenBy(pair => pair.Key.Currency, StringComparer.Ordinal)
+            .Select(pair => new PnlProductAdjustment
             {
-                Id = pair.Value.First.Id,
-                OrderLineId = Guid.Empty,
-                ExternalOrderId = string.Empty,
-                ExternalLineId = null,
-                ExternalProductId = pair.Value.First.ExternalProductId,
-                OrderDate = pair.Value.First.CreatedAt,
                 ChannelId = pair.Key.ChannelId,
                 ProductId = pair.Key.ProductId,
                 ChannelProductId = pair.Key.ChannelProductId,
-                Currency = currency,
-                SaleDate = null,
-                PeriodDate = pair.Key.DocumentDate,
-                State = PnlLineState.Calculated,
-                Quantity = 0,
-                ReturnedQuantity = 0,
-                CostStatus = null,
+                ExternalProductId = pair.Value.First.ExternalProductId,
+                Currency = pair.Key.Currency,
+                PeriodDate = pair.Key.PeriodDate,
                 PenaltyAmount = pair.Value.Amount,
-                NetRevenueAmount = pair.Value.Amount,
-                MarginAmount = pair.Value.Amount,
-                CompletenessState = PnlLineCompleteness.Complete,
-                MissingDocumentTypes = new List<string>(),
-                ExpectedBy = null,
             })
             .ToList();
     }
@@ -396,6 +365,13 @@ public class PnlReadStore : IPnlReadStore
             currency,
             periodFilter,
             cancellationToken);
+        IReadOnlyList<PnlProductAdjustment> productAdjustments = await GetProductAdjustmentsAsync(
+            periodFilter,
+            cancellationToken);
+        List<PnlCurrencyExclusion> mergedExclusions = PnlProductAdjustmentExclusions.Merge(
+            excludedCurrencies,
+            productAdjustments,
+            currency);
 
         return new PnlDiagnosticsResult
         {
@@ -410,8 +386,8 @@ public class PnlReadStore : IPnlReadStore
             OverdueLines = overdueLines,
             ClosedWithExceptionLines = closedWithExceptionLines,
             EstimatedMissingAmount = estimates.Sum(),
-            ExcludedByCurrency = excludedCurrencies.Sum(exclusion => exclusion.Lines),
-            ExcludedCurrencies = excludedCurrencies.ToList(),
+            ExcludedByCurrency = mergedExclusions.Sum(exclusion => exclusion.Lines),
+            ExcludedCurrencies = mergedExclusions,
         };
     }
 

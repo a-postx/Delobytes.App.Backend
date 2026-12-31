@@ -1065,6 +1065,46 @@ public class GetPnlSummaryQueryHandlerTests
     }
 
     [Fact]
+    public async Task GetSummary_MergesProductAdjustmentIntoForeignCurrencyExclusions()
+    {
+        PnlReadStoreFake store = new PnlReadStoreFake(
+            new PnlLinePage(),
+            new List<PnlLineRow> { PnlTestData.Row(new DateOnly(2026, 8, 1), 100m, 90m, 10m) })
+        {
+            CurrencyExclusions = new List<PnlCurrencyExclusion>
+            {
+                new() { Currency = "USD", Lines = 1, RevenueAmount = 40m },
+            },
+            ProductAdjustments = new List<PnlProductAdjustment>
+            {
+                new()
+                {
+                    ChannelId = Guid.NewGuid(),
+                    ProductId = Guid.NewGuid(),
+                    ExternalProductId = "sku-1",
+                    Currency = "EUR",
+                    PeriodDate = new DateOnly(2026, 8, 1),
+                    PenaltyAmount = -90m,
+                },
+            },
+        };
+
+        GetPnlSummaryQueryHandler handler = new GetPnlSummaryQueryHandler(
+            store,
+            PnlTestData.SettingsProvider().Object,
+            PnlTestData.Lookup().Object);
+
+        PnlSummaryResponse response = await handler.Handle(
+            new GetPnlSummaryQuery { Filter = new PnlQueryFilter { From = new DateOnly(2026, 8, 1) } },
+            CancellationToken.None);
+
+        response.ExcludedCurrencies.Should().Contain(exclusion =>
+            exclusion.Currency == "USD" && exclusion.Lines == 1 && exclusion.RevenueAmount == 40m);
+        response.ExcludedCurrencies.Should().Contain(exclusion =>
+            exclusion.Currency == "EUR" && exclusion.Adjustments == 1 && exclusion.AdjustmentAmount == -90m);
+    }
+
+    [Fact]
     public async Task GetSummary_ProductRowsCarryTheSkuOfTheLinkedProduct()
     {
         // Arrange: two periods of the same product, so the lookup must be asked for one identifier.
