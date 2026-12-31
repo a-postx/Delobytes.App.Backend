@@ -99,6 +99,7 @@ public class PeriodExpenseImporterTests
         repeated.Duplicates.Should().Be(1);
         repeated.Appended.Should().Be(0);
         store.Entries.Should().ContainSingle();
+        store.EnsureSystemDefaultsCalls.Should().Be(1);
     }
 
     [Fact]
@@ -188,6 +189,64 @@ public class PeriodExpenseImporterTests
 
         third.Duplicates.Should().Be(1);
         store.Entries.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_SameReportInstanceWithChangedValues_UpdatesRowInPlace()
+    {
+        InMemoryPnlExpenseStore store = new InMemoryPnlExpenseStore();
+        PeriodExpenseImporter importer = CreateImporter(store);
+
+        PnlExpenseImportResult first = await importer.ProcessAsync(
+            ChannelId,
+            new List<ChannelPeriodExpenseSnapshot>
+            {
+                Snapshot("1:2026-11-09", "rrd-1", FinanceExpenseCategoryCodes.Storage, 100m, new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 8)),
+            },
+            CancellationToken.None);
+
+        first.Appended.Should().Be(1);
+
+        PnlExpenseImportResult second = await importer.ProcessAsync(
+            ChannelId,
+            new List<ChannelPeriodExpenseSnapshot>
+            {
+                Snapshot("1:2026-11-09", "rrd-1", FinanceExpenseCategoryCodes.Storage, 120m, new DateOnly(2026, 11, 8), new DateOnly(2026, 11, 8)) with
+                {
+                    UnitNumber = "49136715",
+                },
+            },
+            CancellationToken.None);
+
+        second.Appended.Should().Be(0);
+        second.Superseded.Should().Be(0);
+        second.Updated.Should().Be(1);
+        second.Duplicates.Should().Be(0);
+        store.Entries.Should().ContainSingle();
+
+        PnlExpenseEntry current = store.Entries[0];
+        current.Amount.Should().Be(120m);
+        current.PeriodFrom.Should().Be(new DateOnly(2026, 11, 8));
+        current.PeriodTo.Should().Be(new DateOnly(2026, 11, 8));
+        current.UnitNumber.Should().Be("49136715");
+        current.SupersededByEntryId.Should().BeNull();
+        current.UpdatedAt.Should().NotBeNull();
+
+        PnlExpenseImportResult repeated = await importer.ProcessAsync(
+            ChannelId,
+            new List<ChannelPeriodExpenseSnapshot>
+            {
+                Snapshot("1:2026-11-09", "rrd-1", FinanceExpenseCategoryCodes.Storage, 120m, new DateOnly(2026, 11, 8), new DateOnly(2026, 11, 8)) with
+                {
+                    UnitNumber = "49136715",
+                },
+            },
+            CancellationToken.None);
+
+        repeated.Appended.Should().Be(0);
+        repeated.Superseded.Should().Be(0);
+        repeated.Updated.Should().Be(0);
+        repeated.Duplicates.Should().Be(1);
     }
 
     private static PeriodExpenseImporter CreateImporter(InMemoryPnlExpenseStore store)

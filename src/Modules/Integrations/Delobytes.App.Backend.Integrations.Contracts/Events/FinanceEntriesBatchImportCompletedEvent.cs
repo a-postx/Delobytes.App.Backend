@@ -33,6 +33,11 @@ public record FinanceEntriesBatchImportCompletedEvent
     public int Superseded { get; init; }
 
     /// <summary>
+    /// Gets the number of existing entries corrected in place within the same report instance.
+    /// </summary>
+    public int Updated { get; init; }
+
+    /// <summary>
     /// Gets the number of entries rejected as invalid.
     /// </summary>
     public int Rejected { get; init; }

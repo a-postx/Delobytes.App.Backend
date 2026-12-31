@@ -115,6 +115,7 @@ public class FinanceEntriesBatchImporter
         int appended = result.Appended + expenseResult.Appended;
         int duplicates = result.Duplicates + expenseResult.Duplicates;
         int superseded = result.Superseded + expenseResult.Superseded;
+        int updated = expenseResult.Updated;
         int failedTotal = failed + expenseResult.Failed;
 
         PnlRecomputeResult recomputeResult = await _projector.RecomputeAsync(
@@ -146,6 +147,7 @@ public class FinanceEntriesBatchImporter
             Appended = appended,
             Duplicates = duplicates,
             Superseded = superseded,
+            Updated = updated,
             Rejected = result.Rejected,
             Failed = failedTotal,
             RecomputeFailed = recomputeResult.Failed,
@@ -156,12 +158,13 @@ public class FinanceEntriesBatchImporter
         await _eventPublisher.PublishAsync(completedEvent, cancellationToken);
 
         _logger.LogInformation(
-            "FinanceEntriesBatchImporter completed batch. JobRunId={JobRunId}, BatchId={BatchId}, Appended={Appended}, Duplicates={Duplicates}, Superseded={Superseded}, Rejected={Rejected}, Failed={Failed}, RecomputeFailed={RecomputeFailed}, CostRequests={CostRequests}, Unattributed={Unattributed}, UnmatchedInstanceRows={UnmatchedInstanceRows}",
+            "FinanceEntriesBatchImporter completed batch. JobRunId={JobRunId}, BatchId={BatchId}, Appended={Appended}, Duplicates={Duplicates}, Superseded={Superseded}, Updated={Updated}, Rejected={Rejected}, Failed={Failed}, RecomputeFailed={RecomputeFailed}, CostRequests={CostRequests}, Unattributed={Unattributed}, UnmatchedInstanceRows={UnmatchedInstanceRows}",
             message.JobRunId,
             message.BatchId,
             appended,
             duplicates,
             superseded,
+            updated,
             result.Rejected,
             failedTotal,
             recomputeResult.Failed,

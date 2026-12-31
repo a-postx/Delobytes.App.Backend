@@ -344,11 +344,11 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
                 request.ComparisonFrom,
                 request.ComparisonTo,
                 cancellationToken);
-        PnlOverviewMarginView margin = BuildMargin(totals, previous);
+        PnlOverviewMarginView margin = BuildMargin(totals, previous, out bool marginComparable);
 
         if (periodExpenses != null)
         {
-            ApplyOperatingProfit(periodExpenses, margin, previous);
+            ApplyOperatingProfit(periodExpenses, margin, previous, marginComparable);
         }
 
         return new PnlOverviewResponse
@@ -449,7 +449,8 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
     private static void ApplyOperatingProfit(
         PnlOverviewPeriodExpensesView periodExpenses,
         PnlOverviewMarginView margin,
-        PnlSummaryRowView? previous)
+        PnlSummaryRowView? previous,
+        bool marginComparable)
     {
         if (margin.Amount is not decimal contributionMargin)
         {
@@ -472,7 +473,7 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             2,
             MidpointRounding.AwayFromZero);
 
-        if (margin.DeltaPercent.HasValue)
+        if (marginComparable)
         {
             periodExpenses.OperatingProfitDeltaPercent = PercentDelta(
                 periodExpenses.OperatingProfitAmount,
@@ -556,14 +557,15 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
 
     private static PnlOverviewMarginView BuildMargin(
         PnlSummaryRowView? totals,
-        PnlSummaryRowView? previous)
+        PnlSummaryRowView? previous,
+        out bool comparable)
     {
         decimal? coverage = CoveragePercent(totals);
         decimal? previousCoverage = CoveragePercent(previous);
 
         // A delta of a partially covered margin compares different populations, so it is reported
         // only when both sides are covered enough for the change to mean a change of the same figure.
-        bool comparable = coverage >= MarginCoverageWarnPercent
+        comparable = coverage >= MarginCoverageWarnPercent
             && previousCoverage >= MarginCoverageWarnPercent;
 
         return new PnlOverviewMarginView

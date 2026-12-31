@@ -7,4 +7,5 @@ public sealed record PnlExpenseImportResult(
     int Appended,
     int Duplicates,
     int Superseded,
+    int Updated,
     int Failed);

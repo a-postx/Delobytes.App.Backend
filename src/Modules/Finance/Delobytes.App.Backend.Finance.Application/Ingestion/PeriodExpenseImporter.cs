@@ -1,5 +1,6 @@
 using Delobytes.App.Backend.Finance.Application.Interfaces;
 using Delobytes.App.Backend.Finance.Application.Models;
+using Delobytes.App.Backend.Finance.Domain;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 using Delobytes.App.Backend.Finance.Domain.Enums;
 using Delobytes.App.Backend.Integrations.Contracts.Models;
@@ -46,12 +47,19 @@ public sealed class PeriodExpenseImporter
 
         if (snapshots.Count == 0)
         {
-            return new PnlExpenseImportResult(0, 0, 0, 0);
+            return new PnlExpenseImportResult(0, 0, 0, 0, 0);
         }
 
         IReadOnlyList<PnlExpenseCategory> categories = await _store.GetCategoriesAsync(
-            ensureSystemDefaults: true,
+            ensureSystemDefaults: false,
             cancellationToken);
+
+        if (NeedsSystemDefaults(categories, snapshots))
+        {
+            categories = await _store.GetCategoriesAsync(
+                ensureSystemDefaults: true,
+                cancellationToken);
+        }
 
         Dictionary<string, PnlExpenseCategory> categoriesByCode = categories
             .ToDictionary(category => category.Code, StringComparer.Ordinal);
@@ -79,7 +87,7 @@ public sealed class PeriodExpenseImporter
 
         if (entries.Count == 0)
         {
-            return new PnlExpenseImportResult(0, 0, 0, failed);
+            return new PnlExpenseImportResult(0, 0, 0, 0, failed);
         }
 
         PnlExpenseImportResult result = await _store.ImportEntriesAsync(entries, cancellationToken);
@@ -88,7 +96,21 @@ public sealed class PeriodExpenseImporter
             result.Appended,
             result.Duplicates,
             result.Superseded,
+            result.Updated,
             result.Failed + failed);
+    }
+
+    private static bool NeedsSystemDefaults(
+        IReadOnlyList<PnlExpenseCategory> categories,
+        IReadOnlyList<ChannelPeriodExpenseSnapshot> snapshots)
+    {
+        HashSet<string> existingCodes = categories
+            .Select(category => category.Code)
+            .ToHashSet(StringComparer.Ordinal);
+
+        return PnlExpenseDefaults.Categories.Any(seed =>
+            !existingCodes.Contains(seed.Code)
+            && snapshots.Any(snapshot => string.Equals(snapshot.CategoryCode, seed.Code, StringComparison.Ordinal)));
     }
 
     private PnlExpenseEntry Map(

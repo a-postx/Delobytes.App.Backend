@@ -180,7 +180,7 @@ public class PnlExpenseStore : IPnlExpenseStore
 
         if (entries.Count == 0)
         {
-            return new PnlExpenseImportResult(0, 0, 0, 0);
+            return new PnlExpenseImportResult(0, 0, 0, 0, 0);
         }
 
         for (int attempt = 1; ; attempt++)
@@ -240,7 +240,7 @@ public class PnlExpenseStore : IPnlExpenseStore
 
         if (valid.Count == 0)
         {
-            return new PnlExpenseImportResult(0, duplicates, 0, failed);
+            return new PnlExpenseImportResult(0, duplicates, 0, 0, failed);
         }
 
         Dictionary<ExpenseComparisonKey, PnlExpenseEntry> current = await LoadCurrentByComparisonKeyAsync(
@@ -249,6 +249,7 @@ public class PnlExpenseStore : IPnlExpenseStore
         DateTimeOffset now = _timeProvider.GetUtcNow();
         List<PnlExpenseEntry> appended = new();
         int supersededCount = 0;
+        int updatedCount = 0;
         bool hasInPlaceUpdates = false;
 
         foreach (PnlExpenseEntry incoming in valid)
@@ -275,7 +276,7 @@ public class PnlExpenseStore : IPnlExpenseStore
                     stored.PeriodTo = incoming.PeriodTo;
                     stored.UnitNumber = incoming.UnitNumber;
                     stored.UpdatedAt = now;
-                    supersededCount++;
+                    updatedCount++;
                     hasInPlaceUpdates = true;
                     continue;
                 }
@@ -311,7 +312,7 @@ public class PnlExpenseStore : IPnlExpenseStore
             await _context.SaveChangesAsync(cancellationToken);
         }
 
-        return new PnlExpenseImportResult(appended.Count, duplicates, supersededCount, failed);
+        return new PnlExpenseImportResult(appended.Count, duplicates, supersededCount, updatedCount, failed);
     }
 
     private async Task SupersedeAndAppendAsync(

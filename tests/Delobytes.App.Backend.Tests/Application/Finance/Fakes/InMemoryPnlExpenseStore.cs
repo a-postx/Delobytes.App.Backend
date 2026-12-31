@@ -16,10 +16,17 @@ internal sealed class InMemoryPnlExpenseStore : IPnlExpenseStore
 
     public bool DefaultsSeeded { get; private set; }
 
+    public int EnsureSystemDefaultsCalls { get; private set; }
+
     public Task<IReadOnlyList<PnlExpenseCategory>> GetCategoriesAsync(
         bool ensureSystemDefaults,
         CancellationToken cancellationToken)
     {
+        if (ensureSystemDefaults)
+        {
+            EnsureSystemDefaultsCalls++;
+        }
+
         if (ensureSystemDefaults && !DefaultsSeeded)
         {
             DefaultsSeeded = true;
@@ -144,7 +151,7 @@ internal sealed class InMemoryPnlExpenseStore : IPnlExpenseStore
     {
         if (entries.Count == 0)
         {
-            return Task.FromResult(new PnlExpenseImportResult(0, 0, 0, 0));
+            return Task.FromResult(new PnlExpenseImportResult(0, 0, 0, 0, 0));
         }
 
         List<PnlExpenseEntry> candidates = new();
@@ -205,6 +212,7 @@ internal sealed class InMemoryPnlExpenseStore : IPnlExpenseStore
         DateTimeOffset now = DateTimeOffset.UtcNow;
         int appended = 0;
         int superseded = 0;
+        int updated = 0;
 
         foreach (PnlExpenseEntry incoming in latest.Values)
         {
@@ -215,10 +223,26 @@ internal sealed class InMemoryPnlExpenseStore : IPnlExpenseStore
 
             if (existing != null)
             {
-                if (string.Equals(existing.ReportInstanceKey, incoming.ReportInstanceKey, StringComparison.Ordinal)
-                    || CompareInstanceKeys(existing.ReportInstanceKey, incoming.ReportInstanceKey) >= 0)
+                int ordering = CompareInstanceKeys(existing.ReportInstanceKey, incoming.ReportInstanceKey);
+
+                if (ordering > 0
+                    || (ordering == 0 && HasSameImportedValues(existing, incoming)))
                 {
                     duplicates++;
+                    continue;
+                }
+
+                if (ordering == 0)
+                {
+                    existing.Amount = incoming.Amount;
+                    existing.Direction = incoming.Direction;
+                    existing.Currency = incoming.Currency;
+                    existing.DocumentDate = incoming.DocumentDate;
+                    existing.PeriodFrom = incoming.PeriodFrom;
+                    existing.PeriodTo = incoming.PeriodTo;
+                    existing.UnitNumber = incoming.UnitNumber;
+                    existing.UpdatedAt = now;
+                    updated++;
                     continue;
                 }
 
@@ -236,7 +260,7 @@ internal sealed class InMemoryPnlExpenseStore : IPnlExpenseStore
             appended++;
         }
 
-        return Task.FromResult(new PnlExpenseImportResult(appended, duplicates, superseded, failed));
+        return Task.FromResult(new PnlExpenseImportResult(appended, duplicates, superseded, updated, failed));
     }
 
     private IEnumerable<PnlExpenseEntry> FilterEntries(
@@ -290,6 +314,17 @@ internal sealed class InMemoryPnlExpenseStore : IPnlExpenseStore
     private static int CompareInstanceKeys(string? storedKey, string? incomingKey)
     {
         return InstanceOrdering(storedKey).CompareTo(InstanceOrdering(incomingKey));
+    }
+
+    private static bool HasSameImportedValues(PnlExpenseEntry stored, PnlExpenseEntry incoming)
+    {
+        return stored.Amount == incoming.Amount
+            && stored.Direction == incoming.Direction
+            && string.Equals(stored.Currency, incoming.Currency, StringComparison.Ordinal)
+            && stored.DocumentDate == incoming.DocumentDate
+            && stored.PeriodFrom == incoming.PeriodFrom
+            && stored.PeriodTo == incoming.PeriodTo
+            && string.Equals(stored.UnitNumber, incoming.UnitNumber, StringComparison.Ordinal);
     }
 
     private static (DateOnly Date, long ReportId) InstanceOrdering(string? reportInstanceKey)

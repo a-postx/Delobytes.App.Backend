@@ -43,9 +43,9 @@ public class FinanceEntriesBatchImportCompletedConsumer : IConsumer<FinanceEntri
             new ImportBatchDelivery(
                 message.JobRunId,
                 message.BatchId,
-                RecordsProcessed: message.Appended + message.Duplicates + message.Superseded,
+                RecordsProcessed: message.Appended + message.Updated + message.Duplicates + message.Superseded,
                 RecordsCreated: message.Appended,
-                RecordsUpdated: 0,
+                RecordsUpdated: message.Updated,
                 RecordsSkipped: message.Duplicates + message.Superseded + message.Rejected,
                 RecordsFailed: message.Failed,
                 ErrorMessage: null,

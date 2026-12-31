@@ -57,6 +57,7 @@ public sealed class PnlExpenseStoreTests : PostgresTestBase
 
             second.Appended.Should().Be(1);
             second.Superseded.Should().Be(1);
+            second.Updated.Should().Be(0);
             second.Duplicates.Should().Be(0);
         }
 
@@ -119,7 +120,8 @@ public sealed class PnlExpenseStoreTests : PostgresTestBase
                 cancellationToken);
 
             second.Appended.Should().Be(0);
-            second.Superseded.Should().Be(1);
+            second.Superseded.Should().Be(0);
+            second.Updated.Should().Be(1);
             second.Duplicates.Should().Be(0);
         }
 
@@ -226,7 +228,7 @@ public sealed class PnlExpenseStoreTests : PostgresTestBase
 
             allAmounts.Should().ContainSingle();
             allAmounts[0].CategoryId.Should().Be(categoryId);
-            allAmounts[0].Amount.Should().Be(600m);
+            allAmounts[0].Amount.Should().Be(100m + 500m * 10m / 31m);
         }
     }
 
@@ -268,8 +270,8 @@ public sealed class PnlExpenseStoreTests : PostgresTestBase
 
             page.TotalCount.Should().Be(3);
             page.Items.Should().HaveCount(2);
-            page.Items[0].PeriodFrom.Should().Be(new DateOnly(2026, 8, 3));
-            page.Items[1].PeriodFrom.Should().Be(new DateOnly(2026, 8, 2));
+            page.Items[0].PeriodFrom.Should().Be(new DateOnly(2026, 8, 2));
+            page.Items[1].PeriodFrom.Should().Be(new DateOnly(2026, 8, 1));
         }
     }
 

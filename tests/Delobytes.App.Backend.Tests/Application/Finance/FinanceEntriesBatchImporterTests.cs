@@ -476,6 +476,116 @@ public class FinanceEntriesBatchImporterTests
         second.Duplicates.Should().Be(1);
     }
 
+    [Fact]
+    public async Task ProcessAsync_PeriodExpenseSameInstanceCorrection_ReportsUpdatedNotSuperseded()
+    {
+        InMemoryPnlJournalStore journal = new InMemoryPnlJournalStore();
+        InMemoryPnlExpenseStore expenses = new InMemoryPnlExpenseStore();
+        RecordingFinanceEventPublisher publisher = new RecordingFinanceEventPublisher();
+        FinanceEntriesBatchImporter importer = CreateImporter(journal, publisher, expenseStore: expenses);
+
+        ChannelPeriodExpenseSnapshot original = new ChannelPeriodExpenseSnapshot
+        {
+            Source = FinanceEntrySource.WbReport,
+            ReportInstanceKey = "897771968:2026-11-09",
+            ExternalEntryId = "3137942088537",
+            CategoryCode = "storage",
+            Amount = 135.42m,
+            Direction = FinanceEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = new DateOnly(2026, 11, 8),
+            PeriodFrom = new DateOnly(2026, 11, 2),
+            PeriodTo = new DateOnly(2026, 11, 8),
+        };
+
+        await importer.ProcessAsync(
+            new FinanceEntriesBatchImportRequestedEvent
+            {
+                JobRunId = Guid.NewGuid(),
+                ChannelId = ChannelId,
+                BatchId = Guid.NewGuid(),
+                PeriodExpenses = new List<ChannelPeriodExpenseSnapshot> { original },
+            },
+            CancellationToken.None);
+
+        await importer.ProcessAsync(
+            new FinanceEntriesBatchImportRequestedEvent
+            {
+                JobRunId = Guid.NewGuid(),
+                ChannelId = ChannelId,
+                BatchId = Guid.NewGuid(),
+                PeriodExpenses = new List<ChannelPeriodExpenseSnapshot>
+                {
+                    original with
+                    {
+                        Amount = 150m,
+                        UnitNumber = "49136715",
+                    },
+                },
+            },
+            CancellationToken.None);
+
+        expenses.Entries.Should().ContainSingle();
+        expenses.Entries[0].Amount.Should().Be(150m);
+
+        FinanceEntriesBatchImportCompletedEvent completed = publisher.Events
+            .OfType<FinanceEntriesBatchImportCompletedEvent>()
+            .Last();
+
+        completed.Appended.Should().Be(0);
+        completed.Superseded.Should().Be(0);
+        completed.Updated.Should().Be(1);
+        completed.Duplicates.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_OzonPenaltyWithoutUnitNumber_IsKeptAsSuspense()
+    {
+        // Arrange: Ozon returned a non-item fine without a posting number. The fact must reach
+        // the journal instead of being rejected or silently dropped.
+        InMemoryPnlJournalStore journal = new InMemoryPnlJournalStore();
+        RecordingFinanceEventPublisher publisher = new RecordingFinanceEventPublisher();
+        FinanceEntriesBatchImporter importer = CreateImporter(journal, publisher);
+
+        ChannelFinanceEntrySnapshot penalty = Snapshot(string.Empty, "70577072532") with
+        {
+            Source = FinanceEntrySource.OzonAccrual,
+            ExternalLineId = null,
+            ExternalProductId = string.Empty,
+            Type = FinanceEntryType.Penalty,
+            Direction = FinanceEntryDirection.Expense,
+            Amount = 72m,
+            DocumentDate = new DateOnly(2026, 8, 1),
+            PeriodFrom = new DateOnly(2026, 8, 1),
+            PeriodTo = new DateOnly(2026, 8, 1),
+        };
+
+        FinanceEntriesBatchImportRequestedEvent message = new FinanceEntriesBatchImportRequestedEvent
+        {
+            JobRunId = Guid.NewGuid(),
+            ChannelId = ChannelId,
+            BatchId = Guid.NewGuid(),
+            Entries = new List<ChannelFinanceEntrySnapshot> { penalty },
+        };
+
+        // Act
+        await importer.ProcessAsync(message, CancellationToken.None);
+
+        // Assert
+        PnlEntry stored = journal.Entries.Should().ContainSingle().Subject;
+        stored.Type.Should().Be(PnlEntryType.Penalty);
+        stored.ExternalLineId.Should().BeNull();
+        stored.ExternalOrderId.Should().BeNull();
+        stored.Amount.Should().Be(72m);
+
+        FinanceEntriesBatchImportCompletedEvent completed = publisher.Events
+            .OfType<FinanceEntriesBatchImportCompletedEvent>()
+            .Should().ContainSingle().Subject;
+        completed.Appended.Should().Be(1);
+        completed.Rejected.Should().Be(0);
+        completed.Unattributed.Should().Be(1);
+    }
+
     private static FinanceEntriesBatchImporter CreateImporter(
         InMemoryPnlJournalStore journal,
         RecordingFinanceEventPublisher publisher,
