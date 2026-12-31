@@ -35,6 +35,7 @@ public static class PnlLineAggregator
         decimal delivery = 0m;
         decimal refund = 0m;
         decimal compensation = 0m;
+        decimal penalty = 0m;
         decimal controlTotal = 0m;
 
         bool hasRevenue = false;
@@ -43,6 +44,7 @@ public static class PnlLineAggregator
         bool hasDelivery = false;
         bool hasRefund = false;
         bool hasCompensation = false;
+        bool hasPenalty = false;
         bool hasControlTotal = false;
         bool hasSale = false;
 
@@ -153,6 +155,10 @@ public static class PnlLineAggregator
                     compensation += signed;
                     hasCompensation = true;
                     break;
+                case PnlEntryType.Penalty:
+                    penalty += signed;
+                    hasPenalty = true;
+                    break;
                 case PnlEntryType.Payout:
                     throw new InvalidOperationException(
                         $"P&L entry {entry.Id} is typed as a payout but is not a control total; a payout must never be summed.");
@@ -162,7 +168,12 @@ public static class PnlLineAggregator
             }
         }
 
-        decimal netRevenue = revenue + commission + acquiring + delivery + refund + compensation;
+        decimal netRevenue = revenue + commission + acquiring + delivery + refund + compensation + penalty;
+
+        // The control total is the money the channel remitted for the sale row, and a fine is a
+        // separate row with no payout of its own: comparing the payout with the components without
+        // the fine is what keeps a sale with a fine from looking like a reconciliation gap.
+        decimal reconciledRevenue = revenue + commission + acquiring + delivery + refund + compensation;
 
         return new PnlLineTotals(
             hasRevenue ? revenue : null,
@@ -171,9 +182,10 @@ public static class PnlLineAggregator
             hasDelivery ? delivery : null,
             hasRefund ? refund : null,
             hasCompensation ? compensation : null,
+            hasPenalty ? penalty : null,
             entryCount > 0 ? netRevenue : null,
             hasControlTotal ? controlTotal : null,
-            hasControlTotal ? netRevenue - controlTotal : null,
+            hasControlTotal ? reconciledRevenue - controlTotal : null,
             entryCount,
             hasSale,
             saleDate,

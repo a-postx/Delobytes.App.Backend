@@ -50,6 +50,7 @@ public static class PnlProductTable
             RefundAmount = row.RefundAmount,
             AcquiringAmount = row.AcquiringAmount,
             CompensationAmount = row.CompensationAmount,
+            PenaltyAmount = row.PenaltyAmount,
             SoldCostAmount = soldCost,
             NetRevenueWithoutCostAmount = row.NetRevenueWithoutCostAmount,
             Margin = row.Margin,

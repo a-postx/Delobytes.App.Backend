@@ -112,6 +112,7 @@ internal static class PnlViewFactory
             DeliveryFeeAmount = row.DeliveryFeeAmount,
             RefundAmount = row.RefundAmount,
             CompensationAmount = row.CompensationAmount,
+            PenaltyAmount = row.PenaltyAmount,
             NetRevenueAmount = row.NetRevenueAmount,
             ProductionCostAmount = row.ProductionCostAmount,
             EstimatedVat = estimatedVat,

@@ -494,7 +494,7 @@ public class WildberriesFinanceMapperTests
     {
         string json = """
         [
-          { "reportId": 1, "createDate": "2026-08-03", "dateFrom": "2026-07-27", "dateTo": "2026-08-02", "currency": "RUB", "rrdId": 1, "nmId": 5, "srid": "s1", "sellerOperName": "Штраф", "rrDate": "2026-08-01", "retailAmount": "10" },
+          { "reportId": 1, "createDate": "2026-08-03", "dateFrom": "2026-07-27", "dateTo": "2026-08-02", "currency": "RUB", "rrdId": 1, "nmId": 5, "srid": "s1", "sellerOperName": "Возмещение за выдачу и возврат товаров на ПВЗ", "rrDate": "2026-08-01", "retailAmount": "10" },
           { "reportId": 1, "createDate": "2026-08-03", "dateFrom": "2026-07-27", "dateTo": "2026-08-02", "currency": "RUB", "rrdId": 2, "nmId": 5, "srid": "", "sellerOperName": "Продажа", "rrDate": "2026-08-01", "retailAmount": "10" }
         ]
         """;
@@ -503,6 +503,96 @@ public class WildberriesFinanceMapperTests
 
         result.Entries.Should().BeEmpty();
         result.Diagnostics.SkippedOperations.Should().Be(1);
+        result.Diagnostics.RowsWithoutSrid.Should().Be(1);
+    }
+
+    [Fact]
+    public void Map_PenaltyRow_ProducesPenaltyComponent()
+    {
+        string json = """
+        [
+          {
+            "reportId": 946181790,
+            "dateFrom": "2026-12-21",
+            "dateTo": "2026-12-27",
+            "createDate": "2026-12-28",
+            "currency": "RUB",
+            "rrdId": 3141030526983,
+            "nmId": 1804929311,
+            "srid": "WH_RO_SRN_MW.bf7168e6164c47a9abd011ce3e6437a1",
+            "sellerOperName": "Штраф",
+            "saleDt": "2026-12-22T21:00:00Z",
+            "rrDate": "2026-12-22",
+            "penalty": "7509",
+            "bonusTypeName": "Штраф МП. Невыполненный заказ (отправка товара отличного от заявленного)"
+          }
+        ]
+        """;
+
+        WildberriesFinanceMappingResult result = Map(json);
+
+        result.Diagnostics.SkippedOperations.Should().Be(0);
+        result.Entries.Should().ContainSingle();
+
+        ChannelFinanceEntrySnapshot entry = result.Entries[0];
+        entry.Source.Should().Be(FinanceEntrySource.WbReport);
+        entry.ReportInstanceKey.Should().Be("946181790:2026-12-28");
+        entry.ExternalEntryId.Should().Be("3141030526983");
+        entry.ExternalLineId.Should().Be("WH_RO_SRN_MW.bf7168e6164c47a9abd011ce3e6437a1");
+        entry.ExternalProductId.Should().Be("1804929311");
+        entry.Kind.Should().Be(FinanceEntryKind.Component);
+        entry.Type.Should().Be(FinanceEntryType.Penalty);
+        entry.Amount.Should().Be(7509m);
+        entry.Direction.Should().Be(FinanceEntryDirection.Expense);
+        entry.Currency.Should().Be("RUB");
+        entry.DocumentDate.Should().Be(new DateOnly(2026, 12, 22));
+        entry.PeriodFrom.Should().Be(new DateOnly(2026, 12, 21));
+        entry.PeriodTo.Should().Be(new DateOnly(2026, 12, 27));
+    }
+
+    [Fact]
+    public void Map_NegativePenalty_IsAnIncomeReversal()
+    {
+        string json = """
+        [
+          {
+            "reportId": 1, "createDate": "2026-08-03", "dateFrom": "2026-07-27", "dateTo": "2026-08-02",
+            "currency": "RUB", "rrdId": 20, "nmId": 5, "srid": "srid-1", "sellerOperName": "Штраф",
+            "rrDate": "2026-08-01", "penalty": "-100"
+          }
+        ]
+        """;
+
+        WildberriesFinanceMappingResult result = Map(json);
+
+        result.Entries.Should().ContainSingle();
+        result.Entries[0].Type.Should().Be(FinanceEntryType.Penalty);
+        result.Entries[0].Amount.Should().Be(100m);
+        result.Entries[0].Direction.Should().Be(FinanceEntryDirection.Income);
+    }
+
+    [Fact]
+    public void Map_PenaltyWithoutAmountOrSrid_IsNotEmitted()
+    {
+        string json = """
+        [
+          {
+            "reportId": 1, "createDate": "2026-08-03", "dateFrom": "2026-07-27", "dateTo": "2026-08-02",
+            "currency": "RUB", "rrdId": 21, "nmId": 5, "srid": "srid-1", "sellerOperName": "Штраф",
+            "rrDate": "2026-08-01"
+          },
+          {
+            "reportId": 1, "createDate": "2026-08-03", "dateFrom": "2026-07-27", "dateTo": "2026-08-02",
+            "currency": "RUB", "rrdId": 22, "nmId": 5, "srid": "", "sellerOperName": "Штраф",
+            "rrDate": "2026-08-01", "penalty": "100"
+          }
+        ]
+        """;
+
+        WildberriesFinanceMappingResult result = Map(json);
+
+        result.Entries.Should().BeEmpty();
+        result.Diagnostics.SkippedOperations.Should().Be(0);
         result.Diagnostics.RowsWithoutSrid.Should().Be(1);
     }
 

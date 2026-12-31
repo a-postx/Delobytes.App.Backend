@@ -17,6 +17,7 @@ public sealed class PnlSummaryGroup
     private decimal? _deliveryFee;
     private decimal? _refund;
     private decimal? _compensation;
+    private decimal? _penalty;
     private decimal? _netRevenue;
     private decimal? _productionCost;
     private decimal? _estimatedTax;
@@ -81,6 +82,7 @@ public sealed class PnlSummaryGroup
             _deliveryFee = 0m,
             _refund = 0m,
             _compensation = 0m,
+            _penalty = 0m,
             _netRevenue = 0m,
             _productionCost = 0m,
             _estimatedTax = 0m,
@@ -105,6 +107,7 @@ public sealed class PnlSummaryGroup
         _deliveryFee = Accumulate(_deliveryFee, view.DeliveryFeeAmount);
         _refund = Accumulate(_refund, view.RefundAmount);
         _compensation = Accumulate(_compensation, view.CompensationAmount);
+        _penalty = Accumulate(_penalty, view.PenaltyAmount);
 
         _netRevenue = Accumulate(_netRevenue, view.NetRevenueAmount);
         _productionCost = Accumulate(_productionCost, view.ProductionCostAmount);
@@ -224,6 +227,7 @@ public sealed class PnlSummaryGroup
             DeliveryFeeAmount = _deliveryFee,
             RefundAmount = _refund,
             CompensationAmount = _compensation,
+            PenaltyAmount = _penalty,
             NetRevenueAmount = _netRevenue,
             ProductionCostAmount = _productionCost,
             EstimatedTax = _estimatedTax,

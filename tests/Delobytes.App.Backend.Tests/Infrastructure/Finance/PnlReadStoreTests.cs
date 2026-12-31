@@ -684,6 +684,70 @@ public class PnlReadStoreTests
     }
 
     [Fact]
+    public async Task StreamForSummaryAsync_UnattributedPenalty_IsFoldedIntoItsProduct()
+    {
+        string database = NewDatabaseName();
+        Guid productOrderLine = Guid.Parse("00000011-0000-0000-0000-000000000011");
+        Guid matchedOrderLine = Guid.Parse("00000012-0000-0000-0000-000000000012");
+
+        using (FinanceDbContext seed = CreateContext(database, TenantId))
+        {
+            OrderLineRef productLine = ReferenceWith(
+                productOrderLine,
+                ChannelId,
+                "line-other",
+                "order-other",
+                "1804929311",
+                DateTimeOffset.UnixEpoch);
+            productLine.ProductId = ProductId;
+
+            PnlEntry unmatchedPenalty = Entry(
+                ChannelId,
+                "WH_RO_SRN_MW.bf7168e6164c47a9abd011ce3e6437a1",
+                null,
+                "1804929311",
+                Day1);
+            unmatchedPenalty.Type = PnlEntryType.Penalty;
+            unmatchedPenalty.Amount = 7509m;
+            unmatchedPenalty.Direction = PnlEntryDirection.Expense;
+
+            PnlEntry matchedPenalty = Entry(ChannelId, "matched-srid", null, "other-product", Day2);
+            matchedPenalty.Type = PnlEntryType.Penalty;
+            matchedPenalty.Amount = 100m;
+            matchedPenalty.Direction = PnlEntryDirection.Expense;
+
+            seed.PnlEntries.AddRange(unmatchedPenalty, matchedPenalty);
+            seed.OrderLineRefs.AddRange(
+                productLine,
+                ReferenceWith(matchedOrderLine, ChannelId, "matched-srid", "order-matched", "other-product", DateTimeOffset.UnixEpoch));
+
+            await seed.SaveChangesAsync();
+        }
+
+        using FinanceDbContext context = CreateContext(database, TenantId);
+        PnlReadStore store = new PnlReadStore(context, CreateTenantContext(TenantId));
+
+        List<PnlLineRow> rows = new();
+
+        await foreach (PnlLineRow row in store.StreamForSummaryAsync(
+            "RUB",
+            new PnlLineFilter { ChannelId = ChannelId },
+            CancellationToken.None))
+        {
+            rows.Add(row);
+        }
+
+        // The fine of an order line that exists is left to that line; only the fine matching no
+        // line becomes a product-level row.
+        rows.Should().ContainSingle();
+        rows[0].ProductId.Should().Be(ProductId);
+        rows[0].PenaltyAmount.Should().Be(-7509m);
+        rows[0].NetRevenueAmount.Should().Be(-7509m);
+        rows[0].PeriodDate.Should().Be(Day1);
+        rows[0].OrderLineId.Should().Be(Guid.Empty);
+    }
+
+    [Fact]
     public async Task StreamForSummaryAsync_WithoutResolvedTenant_ThrowsBeforeTheFirstRow()
     {
         // The tenant must fail the call itself, not the caller's loop: a stream that throws halfway

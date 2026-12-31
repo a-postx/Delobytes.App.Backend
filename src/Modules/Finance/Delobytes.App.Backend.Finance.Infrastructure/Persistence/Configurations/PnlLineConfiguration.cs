@@ -70,6 +70,14 @@ public class PnlLineConfiguration : IEntityTypeConfiguration<PnlLine>
             .HasConversion<string>()
             .HasMaxLength(32);
 
+        builder.Property(line => line.PenaltyAmount)
+            .HasPrecision(18, 2);
+
+        builder.Property(line => line.PenaltySource)
+            .IsRequired()
+            .HasConversion<string>()
+            .HasMaxLength(32);
+
         builder.Property(line => line.NetRevenueAmount)
             .HasPrecision(18, 2);
 

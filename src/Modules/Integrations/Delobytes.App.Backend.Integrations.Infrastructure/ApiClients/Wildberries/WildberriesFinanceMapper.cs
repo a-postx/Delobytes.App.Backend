@@ -17,6 +17,7 @@ internal static class WildberriesFinanceMapper
     private const string LogisticsOperation = "Логистика";
     private const string DeliveryOperation = "Доставка";
     private const string StorageOperation = "Хранение";
+    private const string PenaltyOperation = "Штраф";
     private const string WithholdingOperation = "Удержание";
     private const string WbPromotionName = "WB Продвижение";
     private const decimal ControlTolerance = 0.01m;
@@ -46,6 +47,7 @@ internal static class WildberriesFinanceMapper
         "deliveryService",
         "paidStorage",
         "deduction",
+        "penalty",
     };
 
     /// <summary>
@@ -74,6 +76,12 @@ internal static class WildberriesFinanceMapper
             if (string.Equals(row.SellerOperName, StorageOperation, StringComparison.Ordinal))
             {
                 MapStorage(row, diagnostics, periodExpenses);
+                continue;
+            }
+
+            if (string.Equals(row.SellerOperName, PenaltyOperation, StringComparison.Ordinal))
+            {
+                MapPenalty(row, diagnostics, entries);
                 continue;
             }
 
@@ -396,6 +404,64 @@ internal static class WildberriesFinanceMapper
             PeriodFrom = documentDate,
             PeriodTo = documentDate,
         });
+    }
+
+    private static void MapPenalty(
+        WildberriesFinanceReportRow row,
+        FinanceMappingDiagnostics diagnostics,
+        List<ChannelFinanceEntrySnapshot> entries)
+    {
+        // A fine without a unit identity could not be attributed to an order line at all: the
+        // journal rejects a row that carries neither a line nor an order identity.
+        if (string.IsNullOrWhiteSpace(row.Srid))
+        {
+            diagnostics.RowsWithoutSrid++;
+            return;
+        }
+
+        if (!TryResolveDocumentDate(row, diagnostics, out DateOnly documentDate))
+        {
+            return;
+        }
+
+        decimal penalty = row.Penalty ?? 0m;
+
+        if (penalty == 0m)
+        {
+            return;
+        }
+
+        DateOnly periodFrom = TryParseDate(row.DateFrom, out DateOnly parsedFrom) ? parsedFrom : documentDate;
+        DateOnly periodTo = TryParseDate(row.DateTo, out DateOnly parsedTo) ? parsedTo : documentDate;
+
+        string reportInstanceKey = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{row.ReportId}:{row.CreateDate}");
+
+        string currency = string.IsNullOrWhiteSpace(row.Currency) ? "RUB" : row.Currency;
+        string externalProductId = row.NmId.ToString(CultureInfo.InvariantCulture);
+        string externalEntryId = row.RrdId.ToString(CultureInfo.InvariantCulture);
+
+        // The report states a fine as a positive figure. Only a negative one reverses an earlier
+        // charge, so the sign is what decides the direction here.
+        FinanceEntryDirection direction = penalty >= 0m
+            ? FinanceEntryDirection.Expense
+            : FinanceEntryDirection.Income;
+
+        Emit(
+            entries,
+            row,
+            reportInstanceKey,
+            externalEntryId,
+            externalProductId,
+            currency,
+            documentDate,
+            periodFrom,
+            periodTo,
+            FinanceEntryKind.Component,
+            FinanceEntryType.Penalty,
+            penalty,
+            direction);
     }
 
     private static bool IsWbPromotionWithholding(WildberriesFinanceReportRow row)

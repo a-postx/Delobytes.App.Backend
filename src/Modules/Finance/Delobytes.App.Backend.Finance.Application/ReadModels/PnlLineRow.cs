@@ -78,6 +78,8 @@ public sealed class PnlLineRow
 
     public decimal? CompensationAmount { get; set; }
 
+    public decimal? PenaltyAmount { get; set; }
+
     public decimal? NetRevenueAmount { get; set; }
 
     public decimal? ControlTotalAmount { get; set; }

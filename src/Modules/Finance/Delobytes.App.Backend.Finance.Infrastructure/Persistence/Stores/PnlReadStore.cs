@@ -86,6 +86,209 @@ public class PnlReadStore : IPnlReadStore
         {
             yield return row;
         }
+
+        // Fines whose unit identity matches no order line have no P&L line to be attributed to.
+        // They are still product money: the product-level rows below put them into the economics
+        // of the product they name, without inventing an order they do not belong to. A later
+        // arrival of the matching order line moves the entry into its line automatically, because
+        // the entry then stops being unmatched.
+        IReadOnlyList<PnlLineRow> productPenalties = await LoadProductPenaltyRowsAsync(
+            currency,
+            filter,
+            cancellationToken);
+
+        foreach (PnlLineRow row in productPenalties)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return row;
+        }
+    }
+
+    /// <summary>
+    /// Builds the product-level rows of the fines that matched no order line. The row carries the
+    /// channel product and the catalogue product resolved from an order line of the same product;
+    /// without such a line the product stays unknown and the money lands in the unlinked group.
+    /// </summary>
+    private async Task<IReadOnlyList<PnlLineRow>> LoadProductPenaltyRowsAsync(
+        string currency,
+        PnlLineFilter filter,
+        CancellationToken cancellationToken)
+    {
+        if (filter.State.HasValue && filter.State.Value != PnlLineState.Calculated)
+        {
+            return Array.Empty<PnlLineRow>();
+        }
+
+        if (filter.CompletenessStates is { Count: > 0 }
+            && !filter.CompletenessStates.Contains(PnlLineCompleteness.Complete))
+        {
+            return Array.Empty<PnlLineRow>();
+        }
+
+        IQueryable<PnlEntry> query = _context.PnlEntries
+            .AsNoTracking()
+            .Where(e =>
+                e.SupersededByEntryId == null
+                && e.Type == PnlEntryType.Penalty
+                && e.Currency == currency);
+
+        if (filter.ChannelId.HasValue)
+        {
+            Guid channelId = filter.ChannelId.Value;
+            query = query.Where(e => e.ChannelId == channelId);
+        }
+
+        if (filter.From.HasValue)
+        {
+            DateOnly from = filter.From.Value;
+            query = query.Where(e => e.DocumentDate >= from);
+        }
+
+        if (filter.To.HasValue)
+        {
+            DateOnly to = filter.To.Value;
+            query = query.Where(e => e.DocumentDate <= to);
+        }
+
+        List<PnlEntry> entries = await query.ToListAsync(cancellationToken);
+
+        if (entries.Count == 0)
+        {
+            return Array.Empty<PnlLineRow>();
+        }
+
+        List<AttributionCandidate> candidates = await BuildAttributionCandidatesQuery(entries)
+            .ToListAsync(cancellationToken);
+
+        PnlEntryAttributionResult attribution = PnlEntryAttribution.Attribute(entries, candidates);
+        List<PnlEntry> unmatched = attribution.UnmatchedEntries.ToList();
+
+        if (unmatched.Count == 0)
+        {
+            return Array.Empty<PnlLineRow>();
+        }
+
+        Dictionary<(Guid ChannelId, string ExternalProductId), (Guid? ProductId, Guid? ChannelProductId)> links =
+            await LoadProductLinksAsync(unmatched, cancellationToken);
+
+        Dictionary<(Guid ChannelId, Guid? ProductId, Guid? ChannelProductId, DateOnly DocumentDate), (decimal Amount, PnlEntry First)> groups = new();
+
+        foreach (PnlEntry entry in unmatched)
+        {
+            links.TryGetValue(
+                (entry.ChannelId, entry.ExternalProductId),
+                out (Guid? ProductId, Guid? ChannelProductId) link);
+
+            Guid? productId = link.ProductId;
+            Guid? channelProductId = link.ChannelProductId;
+
+            if (filter.ProductId.HasValue && productId != filter.ProductId.Value)
+            {
+                continue;
+            }
+
+            if (filter.ProductIds is { Count: > 0 }
+                && (!productId.HasValue || !filter.ProductIds.Contains(productId.Value)))
+            {
+                continue;
+            }
+
+            if (filter.ChannelProductId.HasValue && channelProductId != filter.ChannelProductId.Value)
+            {
+                continue;
+            }
+
+            decimal signed = entry.Direction == PnlEntryDirection.Expense ? -entry.Amount : entry.Amount;
+            (Guid ChannelId, Guid? ProductId, Guid? ChannelProductId, DateOnly DocumentDate) key = (
+                entry.ChannelId,
+                productId,
+                channelProductId,
+                entry.DocumentDate);
+
+            if (groups.TryGetValue(key, out (decimal Amount, PnlEntry First) existing))
+            {
+                groups[key] = (existing.Amount + signed, existing.First);
+            }
+            else
+            {
+                groups.Add(key, (signed, entry));
+            }
+        }
+
+        return groups
+            .OrderBy(pair => pair.Key.DocumentDate)
+            .ThenBy(pair => pair.Key.ChannelId)
+            .Select(pair => new PnlLineRow
+            {
+                Id = pair.Value.First.Id,
+                OrderLineId = Guid.Empty,
+                ExternalOrderId = string.Empty,
+                ExternalLineId = null,
+                ExternalProductId = pair.Value.First.ExternalProductId,
+                OrderDate = pair.Value.First.CreatedAt,
+                ChannelId = pair.Key.ChannelId,
+                ProductId = pair.Key.ProductId,
+                ChannelProductId = pair.Key.ChannelProductId,
+                Currency = currency,
+                SaleDate = null,
+                PeriodDate = pair.Key.DocumentDate,
+                State = PnlLineState.Calculated,
+                Quantity = 0,
+                ReturnedQuantity = 0,
+                CostStatus = null,
+                PenaltyAmount = pair.Value.Amount,
+                NetRevenueAmount = pair.Value.Amount,
+                MarginAmount = pair.Value.Amount,
+                CompletenessState = PnlLineCompleteness.Complete,
+                MissingDocumentTypes = new List<string>(),
+                ExpectedBy = null,
+            })
+            .ToList();
+    }
+
+    /// <summary>
+    /// Resolves the channel product and the catalogue product of the given fines from the order
+    /// lines of the same product. A product that never sold through the channel has no order line
+    /// and stays without a catalogue link.
+    /// </summary>
+    private async Task<Dictionary<(Guid ChannelId, string ExternalProductId), (Guid? ProductId, Guid? ChannelProductId)>> LoadProductLinksAsync(
+        IReadOnlyCollection<PnlEntry> entries,
+        CancellationToken cancellationToken)
+    {
+        List<Guid> channelIds = entries.Select(e => e.ChannelId).Distinct().ToList();
+        List<string> externalProductIds = entries
+            .Select(e => e.ExternalProductId)
+            .Where(id => !string.IsNullOrEmpty(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+        Dictionary<(Guid ChannelId, string ExternalProductId), (Guid? ProductId, Guid? ChannelProductId)> links = new();
+
+        if (externalProductIds.Count == 0)
+        {
+            return links;
+        }
+
+        List<OrderLineRef> references = await _context.OrderLineRefs
+            .AsNoTracking()
+            .Where(r => channelIds.Contains(r.ChannelId)
+                && externalProductIds.Contains(r.ExternalProductId)
+                && (r.ProductId != null || r.ChannelProductId != null))
+            .ToListAsync(cancellationToken);
+
+        foreach (OrderLineRef reference in references
+            .OrderBy(r => r.ProductId == null ? 1 : 0)
+            .ThenBy(r => r.OrderLineId))
+        {
+            (Guid ChannelId, string ExternalProductId) key = (reference.ChannelId, reference.ExternalProductId);
+
+            if (!links.ContainsKey(key))
+            {
+                links.Add(key, (reference.ProductId, reference.ChannelProductId));
+            }
+        }
+
+        return links;
     }
 
     /// <inheritdoc/>
@@ -455,6 +658,7 @@ public class PnlReadStore : IPnlReadStore
                    DeliveryFeeAmount = line.DeliveryFeeAmount,
                    RefundAmount = line.RefundAmount,
                    CompensationAmount = line.CompensationAmount,
+                   PenaltyAmount = line.PenaltyAmount,
                    NetRevenueAmount = line.NetRevenueAmount,
                    ControlTotalAmount = line.ControlTotalAmount,
                    ControlDifferenceAmount = line.ControlDifferenceAmount,

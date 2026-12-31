@@ -93,6 +93,15 @@ internal sealed class WildberriesFinanceReportRow
     [JsonConverter(typeof(JsonNumberOrStringDecimalConverter))]
     public decimal? PaidStorage { get; set; }
 
+    /// <summary>
+    /// Gets or sets the fine amount of a <c>Штраф</c> row. The report states the fine as a positive
+    /// figure regardless of its type, so the sign describes the direction only together with the
+    /// operation name.
+    /// </summary>
+    [JsonPropertyName("penalty")]
+    [JsonConverter(typeof(JsonNumberOrStringDecimalConverter))]
+    public decimal? Penalty { get; set; }
+
     [JsonPropertyName("deduction")]
     [JsonConverter(typeof(JsonNumberOrStringDecimalConverter))]
     public decimal? Deduction { get; set; }

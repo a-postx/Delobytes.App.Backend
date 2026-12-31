@@ -61,6 +61,8 @@ public sealed class PnlProductRow : IPnlSkuLabelTarget
 
     public decimal? CompensationAmount { get; set; }
 
+    public decimal? PenaltyAmount { get; set; }
+
     /// <summary>Gets or sets the production cost of the sold units; null while the margin is unknown.</summary>
     public decimal? SoldCostAmount { get; set; }
 

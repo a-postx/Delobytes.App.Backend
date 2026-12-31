@@ -241,6 +241,9 @@ public class PnlLineProjector
         line.CompensationAmount = totals.CompensationAmount;
         line.CompensationSource = SourceOf(totals.CompensationAmount);
 
+        line.PenaltyAmount = totals.PenaltyAmount;
+        line.PenaltySource = SourceOf(totals.PenaltyAmount);
+
         line.NetRevenueAmount = totals.NetRevenueAmount;
         line.NetRevenueSource = ValueSource.Derived;
 

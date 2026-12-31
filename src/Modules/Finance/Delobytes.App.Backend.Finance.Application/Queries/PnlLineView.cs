@@ -81,6 +81,12 @@ public sealed class PnlLineView : IPnlSkuLabelTarget
     public decimal? CompensationAmount { get; set; }
 
     /// <summary>
+    /// Gets or sets the signed fine charged to the line: negative when the channel withheld money.
+    /// Null when no fine arrived.
+    /// </summary>
+    public decimal? PenaltyAmount { get; set; }
+
+    /// <summary>
     /// Gets or sets the money the sale left before cost of goods: the sale plus every deduction of
     /// the breakdown. The components always add up to it.
     /// </summary>

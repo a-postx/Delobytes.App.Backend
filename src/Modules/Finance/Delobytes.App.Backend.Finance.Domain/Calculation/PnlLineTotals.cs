@@ -18,6 +18,9 @@ namespace Delobytes.App.Backend.Finance.Domain.Calculation;
 /// <param name="CompensationAmount">
 /// Signed sum of the marketplace-funded discount compensation entries, or null when none arrived.
 /// </param>
+/// <param name="PenaltyAmount">
+/// Signed sum of the fine entries, or null when none arrived.
+/// </param>
 /// <param name="NetRevenueAmount">
 /// Sum of every reported component - the money the sale left before cost of goods. Null when no
 /// component arrived at all.
@@ -58,6 +61,7 @@ public sealed record PnlLineTotals(
     decimal? DeliveryFeeAmount,
     decimal? RefundAmount,
     decimal? CompensationAmount,
+    decimal? PenaltyAmount,
     decimal? NetRevenueAmount,
     decimal? ControlTotalAmount,
     decimal? ControlDifferenceAmount,

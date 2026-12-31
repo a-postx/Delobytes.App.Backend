@@ -596,6 +596,15 @@ namespace Delobytes.App.Backend.Finance.Infrastructure.Migrations
                     b.Property<Guid>("OrderLineId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("PenaltyAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("PenaltySource")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<decimal?>("ProductionCostAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");

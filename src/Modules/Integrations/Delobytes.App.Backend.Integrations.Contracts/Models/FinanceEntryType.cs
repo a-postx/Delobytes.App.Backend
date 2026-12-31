@@ -25,4 +25,7 @@ public enum FinanceEntryType
 
     /// <summary>The marketplace-funded part of the buyer's discount.</summary>
     Compensation = 6,
+
+    /// <summary>A fine the marketplace charged for the unit or the product.</summary>
+    Penalty = 7,
 }

@@ -101,6 +101,13 @@ public class PnlLine : ITenantScoped, IRowVersionedEntity
     public ValueSource CompensationSource { get; set; } = ValueSource.Unknown;
 
     /// <summary>
+    /// Gets or sets the signed sum of the fine entries charged to this line.
+    /// </summary>
+    public decimal? PenaltyAmount { get; set; }
+
+    public ValueSource PenaltySource { get; set; } = ValueSource.Unknown;
+
+    /// <summary>
     /// Gets or sets the signed sum of every component — the money the sale left before cost of
     /// goods.
     /// </summary>

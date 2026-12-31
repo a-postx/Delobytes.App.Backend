@@ -374,6 +374,51 @@ public class PnlLineAggregatorTests
         totals.ReturnedQuantity.Should().Be(1);
     }
 
+    [Fact]
+    public void Calculate_Penalty_IsSummedIntoNetRevenueButExcludedFromTheControlCheck()
+    {
+        // Arrange: the sale of the sample unit and a fine charged to the same unit by a separate
+        // report row. The payout covers the sale only, so the fine must reduce the result without
+        // making the sale look unreconciled.
+        List<PnlEntry> entries = new()
+        {
+            Entry(PnlEntryType.Sale, 204m),
+            Entry(PnlEntryType.Commission, 15.33m, PnlEntryDirection.Expense),
+            Entry(PnlEntryType.Penalty, 7509m, PnlEntryDirection.Expense),
+            Entry(PnlEntryType.Payout, 188.67m, kind: PnlEntryKind.ControlTotal),
+        };
+
+        // Act
+        PnlLineTotals totals = PnlLineAggregator.Calculate(entries);
+
+        // Assert
+        totals.PenaltyAmount.Should().Be(-7509m);
+        totals.NetRevenueAmount.Should().Be(-7320.33m);
+        totals.ControlTotalAmount.Should().Be(188.67m);
+        totals.ControlDifferenceAmount.Should().Be(0m);
+    }
+
+    [Fact]
+    public void Calculate_PenaltyOnly_IsAComponentWithoutAControlDifference()
+    {
+        // Arrange: a fine on a unit whose sale row never arrived.
+        List<PnlEntry> entries = new()
+        {
+            Entry(PnlEntryType.Penalty, 500m, PnlEntryDirection.Expense),
+        };
+
+        // Act
+        PnlLineTotals totals = PnlLineAggregator.Calculate(entries);
+
+        // Assert
+        totals.PenaltyAmount.Should().Be(-500m);
+        totals.NetRevenueAmount.Should().Be(-500m);
+        totals.HasSale.Should().BeFalse();
+        totals.ControlTotalAmount.Should().BeNull();
+        totals.ControlDifferenceAmount.Should().BeNull();
+        totals.EntryCount.Should().Be(1);
+    }
+
     private static PnlEntry Entry(
         PnlEntryType type,
         decimal amount,

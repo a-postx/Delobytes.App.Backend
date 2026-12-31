@@ -45,4 +45,10 @@ public enum PnlEntryType
     /// component.
     /// </summary>
     Compensation = 6,
+
+    /// <summary>
+    /// A fine the marketplace charged. The channel states it as a charge for the unit or the
+    /// product; a reversal is booked with the opposite direction rather than an unsupported sign.
+    /// </summary>
+    Penalty = 7,
 }

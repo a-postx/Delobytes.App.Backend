@@ -96,6 +96,7 @@ public static class FinanceEntryMapper
             FinanceEntryType.Refund => PnlEntryType.Refund,
             FinanceEntryType.Payout => PnlEntryType.Payout,
             FinanceEntryType.Compensation => PnlEntryType.Compensation,
+            FinanceEntryType.Penalty => PnlEntryType.Penalty,
             _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unmapped finance entry type."),
         };
     }

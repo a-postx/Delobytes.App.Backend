@@ -81,6 +81,12 @@ public sealed class PnlSummaryRowView : IPnlSkuLabelTarget
     public decimal? CompensationAmount { get; set; }
 
     /// <summary>
+    /// Gets or sets the signed fines of the group: negative when the channel withheld money. Null
+    /// when no line reported one.
+    /// </summary>
+    public decimal? PenaltyAmount { get; set; }
+
+    /// <summary>
     /// Gets or sets the money the sales of the group left before cost of goods, on the same basis as
     /// <see cref="RevenueAmount"/>: the revenue plus every component of the deduction breakdown.
     /// </summary>
