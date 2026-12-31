@@ -17,6 +17,8 @@ internal static class WildberriesFinanceMapper
     private const string LogisticsOperation = "Логистика";
     private const string DeliveryOperation = "Доставка";
     private const string StorageOperation = "Хранение";
+    private const string WithholdingOperation = "Удержание";
+    private const string WbPromotionName = "WB Продвижение";
     private const decimal ControlTolerance = 0.01m;
 
     private static readonly string[] RequestedFields =
@@ -30,6 +32,7 @@ internal static class WildberriesFinanceMapper
         "nmId",
         "srid",
         "sellerOperName",
+        "bonusTypeName",
         "saleDt",
         "rrDate",
         "retailAmount",
@@ -42,6 +45,7 @@ internal static class WildberriesFinanceMapper
         "forPay",
         "deliveryService",
         "paidStorage",
+        "deduction",
     };
 
     /// <summary>
@@ -70,6 +74,12 @@ internal static class WildberriesFinanceMapper
             if (string.Equals(row.SellerOperName, StorageOperation, StringComparison.Ordinal))
             {
                 MapStorage(row, diagnostics, periodExpenses);
+                continue;
+            }
+
+            if (IsWbPromotionWithholding(row))
+            {
+                MapAdvertising(row, diagnostics, periodExpenses);
                 continue;
             }
 
@@ -379,6 +389,48 @@ internal static class WildberriesFinanceMapper
             CategoryCode = FinanceExpenseCategoryCodes.Storage,
             Amount = Math.Abs(paidStorage),
             Direction = paidStorage >= 0m
+                ? FinanceEntryDirection.Expense
+                : FinanceEntryDirection.Income,
+            Currency = string.IsNullOrWhiteSpace(row.Currency) ? "RUB" : row.Currency,
+            DocumentDate = documentDate,
+            PeriodFrom = documentDate,
+            PeriodTo = documentDate,
+        });
+    }
+
+    private static bool IsWbPromotionWithholding(WildberriesFinanceReportRow row)
+    {
+        return string.Equals(row.SellerOperName, WithholdingOperation, StringComparison.Ordinal)
+            && row.BonusTypeName?.Contains(WbPromotionName, StringComparison.OrdinalIgnoreCase) == true;
+    }
+
+    private static void MapAdvertising(
+        WildberriesFinanceReportRow row,
+        FinanceMappingDiagnostics diagnostics,
+        List<ChannelPeriodExpenseSnapshot> periodExpenses)
+    {
+        if (!TryResolveDocumentDate(row, diagnostics, out DateOnly documentDate))
+        {
+            return;
+        }
+
+        decimal deduction = row.Deduction ?? 0m;
+
+        if (deduction == 0m)
+        {
+            return;
+        }
+
+        periodExpenses.Add(new ChannelPeriodExpenseSnapshot
+        {
+            Source = FinanceEntrySource.WbReport,
+            ReportInstanceKey = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{row.ReportId}:{row.CreateDate}"),
+            ExternalEntryId = row.RrdId.ToString(CultureInfo.InvariantCulture),
+            CategoryCode = FinanceExpenseCategoryCodes.Advertising,
+            Amount = Math.Abs(deduction),
+            Direction = deduction >= 0m
                 ? FinanceEntryDirection.Expense
                 : FinanceEntryDirection.Income,
             Currency = string.IsNullOrWhiteSpace(row.Currency) ? "RUB" : row.Currency,

@@ -35,6 +35,9 @@ internal sealed class WildberriesFinanceReportRow
     [JsonPropertyName("sellerOperName")]
     public string? SellerOperName { get; set; }
 
+    [JsonPropertyName("bonusTypeName")]
+    public string? BonusTypeName { get; set; }
+
     [JsonPropertyName("saleDt")]
     public string? SaleDate { get; set; }
 
@@ -89,4 +92,8 @@ internal sealed class WildberriesFinanceReportRow
     [JsonPropertyName("paidStorage")]
     [JsonConverter(typeof(JsonNumberOrStringDecimalConverter))]
     public decimal? PaidStorage { get; set; }
+
+    [JsonPropertyName("deduction")]
+    [JsonConverter(typeof(JsonNumberOrStringDecimalConverter))]
+    public decimal? Deduction { get; set; }
 }

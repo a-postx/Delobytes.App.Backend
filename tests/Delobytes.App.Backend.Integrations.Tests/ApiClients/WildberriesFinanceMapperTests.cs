@@ -195,11 +195,80 @@ public class WildberriesFinanceMapperTests
     }
 
     [Fact]
+    public void Map_WbPromotionWithholding_ProducesAdvertisingPeriodExpense()
+    {
+        string json = """
+        [
+          {
+            "reportId": 946181790,
+            "dateFrom": "2026-12-21",
+            "dateTo": "2026-12-27",
+            "createDate": "2026-12-28",
+            "currency": "RUB",
+            "rrdId": 3141030526906,
+            "nmId": 0,
+            "srid": "21d5c5caf4fed7e6775d005eff3098b695e0733e",
+            "sellerOperName": "Удержание",
+            "saleDt": "2026-12-27T16:34:10Z",
+            "rrDate": "2026-12-27",
+            "paidStorage": "0",
+            "bonusTypeName": "Оказание услуг «WB Продвижение», документ №329437130",
+            "deduction": "14439"
+          }
+        ]
+        """;
+
+        WildberriesFinanceMappingResult result = Map(json);
+
+        result.Diagnostics.SkippedOperations.Should().Be(0);
+        result.Entries.Should().BeEmpty();
+        result.PeriodExpenses.Should().ContainSingle();
+
+        ChannelPeriodExpenseSnapshot expense = result.PeriodExpenses[0];
+        expense.Source.Should().Be(FinanceEntrySource.WbReport);
+        expense.ReportInstanceKey.Should().Be("946181790:2026-12-28");
+        expense.ExternalEntryId.Should().Be("3141030526906");
+        expense.CategoryCode.Should().Be(FinanceExpenseCategoryCodes.Advertising);
+        expense.Amount.Should().Be(14439m);
+        expense.Direction.Should().Be(FinanceEntryDirection.Expense);
+        expense.Currency.Should().Be("RUB");
+        expense.DocumentDate.Should().Be(new DateOnly(2026, 12, 27));
+        expense.PeriodFrom.Should().Be(new DateOnly(2026, 12, 27));
+        expense.PeriodTo.Should().Be(new DateOnly(2026, 12, 27));
+    }
+
+    [Fact]
+    public void Map_NonPromotionWithholding_IsSkipped()
+    {
+        string json = """
+        [
+          {
+            "reportId": 946181790,
+            "createDate": "2026-12-28",
+            "currency": "RUB",
+            "rrdId": 1,
+            "sellerOperName": "Удержание",
+            "rrDate": "2026-12-27",
+            "bonusTypeName": "Оказание услуг «Джем», документ №1",
+            "deduction": "500"
+          }
+        ]
+        """;
+
+        WildberriesFinanceMappingResult result = Map(json);
+
+        result.PeriodExpenses.Should().BeEmpty();
+        result.Diagnostics.SkippedOperations.Should().Be(1);
+    }
+
+    [Fact]
     public void Fields_RequestTheSellerPriceAndTheCommissionRate()
     {
         WildberriesFinanceMapper.Fields.Should().Contain("retailPriceWithDisc");
         WildberriesFinanceMapper.Fields.Should().Contain("commissionPercent");
         WildberriesFinanceMapper.Fields.Should().Contain("paidStorage");
+        WildberriesFinanceMapper.Fields.Should().Contain("bonusTypeName");
+        WildberriesFinanceMapper.Fields.Should().Contain("deduction");
     }
 
     [Fact]
