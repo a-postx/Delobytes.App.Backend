@@ -143,6 +143,72 @@ public sealed class PnlExpenseStoreTests : PostgresTestBase
     }
 
     [Fact]
+    public async Task ImportEntries_SameExternalEntryIdAcrossCategories_SupersedesOnlyMatchingCategory()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Guid tenantId = Guid.NewGuid();
+        Guid channelId = Guid.NewGuid();
+        Guid storageId;
+        Guid advertisingId;
+
+        await using (FinanceDbContext seedContext = PostgresContextFactory.Finance(ConnectionString, tenantId))
+        {
+            PnlExpenseStore store = new PnlExpenseStore(seedContext, TimeProvider.System);
+            IReadOnlyList<PnlExpenseCategory> categories = await store.GetCategoriesAsync(true, cancellationToken);
+            storageId = categories.Single(category => category.Code == FinanceExpenseCategoryCodes.Storage).Id;
+            advertisingId = categories.Single(category => category.Code == FinanceExpenseCategoryCodes.Advertising).Id;
+
+            PnlExpenseImportResult first = await store.ImportEntriesAsync(
+                new[]
+                {
+                    ImportedEntry(channelId, storageId, "rrd-shared", "1:2026-11-09", 100m),
+                    ImportedEntry(channelId, advertisingId, "rrd-shared", "1:2026-11-09", 200m),
+                },
+                cancellationToken);
+
+            first.Appended.Should().Be(2);
+        }
+
+        await using (FinanceDbContext updateContext = PostgresContextFactory.Finance(ConnectionString, tenantId))
+        {
+            PnlExpenseStore store = new PnlExpenseStore(updateContext, TimeProvider.System);
+            PnlExpenseImportResult second = await store.ImportEntriesAsync(
+                new[]
+                {
+                    ImportedEntry(channelId, storageId, "rrd-shared", "1:2026-11-16", 150m),
+                },
+                cancellationToken);
+
+            second.Appended.Should().Be(1);
+            second.Superseded.Should().Be(1);
+            second.Updated.Should().Be(0);
+            second.Duplicates.Should().Be(0);
+        }
+
+        await using (FinanceDbContext verifyContext = PostgresContextFactory.Finance(ConnectionString, tenantId))
+        {
+            List<PnlExpenseEntry> rows = await verifyContext.PnlExpenseEntries
+                .Where(entry => entry.ExternalEntryId == "rrd-shared")
+                .ToListAsync(cancellationToken);
+
+            rows.Should().HaveCount(3);
+
+            List<PnlExpenseEntry> storageRows = rows
+                .Where(entry => entry.CategoryId == storageId)
+                .ToList();
+            storageRows.Should().HaveCount(2);
+            PnlExpenseEntry supersededStorage = storageRows.Single(entry => entry.Amount == 100m);
+            PnlExpenseEntry currentStorage = storageRows.Single(entry => entry.Amount == 150m);
+            supersededStorage.SupersededByEntryId.Should().Be(currentStorage.Id);
+            currentStorage.SupersededByEntryId.Should().BeNull();
+
+            PnlExpenseEntry advertisingRow = rows.Should().ContainSingle(entry => entry.CategoryId == advertisingId).Subject;
+            advertisingRow.Amount.Should().Be(200m);
+            advertisingRow.SupersededByEntryId.Should().BeNull();
+        }
+    }
+
+    [Fact]
     public async Task UniqueCurrentImportIdentityIndex_RejectsSecondCurrentRow()
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
@@ -216,7 +282,7 @@ public sealed class PnlExpenseStoreTests : PostgresTestBase
 
             channelAmounts.Should().ContainSingle();
             channelAmounts[0].CategoryId.Should().Be(categoryId);
-            channelAmounts[0].Amount.Should().Be(100m);
+            channelAmounts[0].Amount.Should().BeApproximately(100m, 0.0001m);
 
             IReadOnlyList<PnlExpenseCategoryAmount> allAmounts = await store.SumCurrentByCategoryAsync(
                 new DateOnly(2026, 8, 1),
@@ -228,7 +294,99 @@ public sealed class PnlExpenseStoreTests : PostgresTestBase
 
             allAmounts.Should().ContainSingle();
             allAmounts[0].CategoryId.Should().Be(categoryId);
-            allAmounts[0].Amount.Should().Be(100m + 500m * 10m / 31m);
+            allAmounts[0].Amount.Should().BeApproximately(261.290322580645m, 0.0001m);
+        }
+    }
+
+    [Fact]
+    public async Task SumCurrentByCategoryAsync_GroupsCategoriesWithDirectionsAndFullAndPartialOverlap()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Guid tenantId = Guid.NewGuid();
+        Guid channelId = Guid.NewGuid();
+        Guid storageId;
+        Guid advertisingId;
+
+        await using (FinanceDbContext context = PostgresContextFactory.Finance(ConnectionString, tenantId))
+        {
+            PnlExpenseCategory storage = Category("storage", "Хранение");
+            PnlExpenseCategory advertising = Category("advertising", "Реклама");
+            storageId = storage.Id;
+            advertisingId = advertising.Id;
+            context.PnlExpenseCategories.AddRange(storage, advertising);
+
+            PnlExpenseEntry partialExpense = Entry(
+                storageId,
+                channelId,
+                310m,
+                new DateOnly(2026, 8, 1),
+                new DateOnly(2026, 8, 31));
+            PnlExpenseEntry income = Entry(
+                storageId,
+                channelId,
+                50m,
+                new DateOnly(2026, 8, 1),
+                new DateOnly(2026, 8, 10));
+            income.Direction = PnlEntryDirection.Income;
+
+            PnlExpenseEntry fullExpense = Entry(
+                advertisingId,
+                channelId,
+                200m,
+                new DateOnly(2026, 8, 1),
+                new DateOnly(2026, 8, 5));
+
+            PnlExpenseEntry outside = Entry(
+                advertisingId,
+                channelId,
+                999m,
+                new DateOnly(2026, 7, 1),
+                new DateOnly(2026, 7, 31));
+
+            PnlExpenseEntry superseded = Entry(
+                storageId,
+                channelId,
+                1000m,
+                new DateOnly(2026, 8, 1),
+                new DateOnly(2026, 8, 31));
+            superseded.SupersededByEntryId = Guid.NewGuid();
+            superseded.SupersededAt = DateTimeOffset.UtcNow;
+
+            context.PnlExpenseEntries.AddRange(partialExpense, income, fullExpense, outside, superseded);
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        await using (FinanceDbContext queryContext = PostgresContextFactory.Finance(ConnectionString, tenantId))
+        {
+            PnlExpenseStore store = new PnlExpenseStore(queryContext, TimeProvider.System);
+
+            IReadOnlyList<PnlExpenseCategoryAmount> augustFirstTenDays = await store.SumCurrentByCategoryAsync(
+                new DateOnly(2026, 8, 1),
+                new DateOnly(2026, 8, 10),
+                channelId: channelId,
+                categoryId: null,
+                currency: "RUB",
+                cancellationToken);
+
+            augustFirstTenDays.Should().HaveCount(2);
+            augustFirstTenDays.Single(amount => amount.CategoryId == storageId)
+                .Amount.Should().BeApproximately(50m, 0.0001m);
+            augustFirstTenDays.Single(amount => amount.CategoryId == advertisingId)
+                .Amount.Should().Be(200m);
+
+            IReadOnlyList<PnlExpenseCategoryAmount> fullAugust = await store.SumCurrentByCategoryAsync(
+                new DateOnly(2026, 8, 1),
+                new DateOnly(2026, 8, 31),
+                channelId: channelId,
+                categoryId: null,
+                currency: "RUB",
+                cancellationToken);
+
+            fullAugust.Should().HaveCount(2);
+            fullAugust.Single(amount => amount.CategoryId == storageId)
+                .Amount.Should().Be(260m);
+            fullAugust.Single(amount => amount.CategoryId == advertisingId)
+                .Amount.Should().Be(200m);
         }
     }
 

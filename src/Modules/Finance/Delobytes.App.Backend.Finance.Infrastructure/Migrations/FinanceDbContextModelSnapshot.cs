@@ -170,6 +170,8 @@ namespace Delobytes.App.Backend.Finance.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "ChannelId", "ExternalLineId");
 
+                    b.HasIndex("TenantId", "ChannelId", "ExternalProductId");
+
                     b.HasIndex("TenantId", "ChannelId", "ExternalOrderId", "ExternalProductId");
 
                     b.ToTable("OrderLineRefs", "finance");
@@ -430,6 +432,9 @@ namespace Delobytes.App.Backend.Finance.Infrastructure.Migrations
                     b.HasIndex("TenantId", "CategoryId");
 
                     b.HasIndex("TenantId", "ChannelId");
+
+                    b.HasIndex("TenantId", "ExternalEntryId")
+                        .HasFilter("\"ExternalEntryId\" IS NOT NULL AND \"SupersededByEntryId\" IS NULL");
 
                     b.HasIndex("TenantId", "PeriodTo", "PeriodFrom")
                         .HasFilter("\"SupersededByEntryId\" IS NULL");

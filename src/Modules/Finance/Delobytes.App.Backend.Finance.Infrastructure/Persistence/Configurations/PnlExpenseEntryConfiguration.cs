@@ -87,6 +87,8 @@ public class PnlExpenseEntryConfiguration : IEntityTypeConfiguration<PnlExpenseE
             .HasFilter("\"SupersededByEntryId\" IS NULL");
         builder.HasIndex("TenantId", nameof(PnlExpenseEntry.CategoryId));
         builder.HasIndex("TenantId", nameof(PnlExpenseEntry.ChannelId));
+        builder.HasIndex("TenantId", nameof(PnlExpenseEntry.ExternalEntryId))
+            .HasFilter("\"ExternalEntryId\" IS NOT NULL AND \"SupersededByEntryId\" IS NULL");
 
         builder.HasIndex(
                 "TenantId",

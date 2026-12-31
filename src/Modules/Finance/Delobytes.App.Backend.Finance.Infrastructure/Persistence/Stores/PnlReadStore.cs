@@ -241,22 +241,33 @@ public class PnlReadStore : IPnlReadStore
             return links;
         }
 
-        List<OrderLineRef> references = await _context.OrderLineRefs
+        var representatives = await _context.OrderLineRefs
             .AsNoTracking()
             .Where(r => channelIds.Contains(r.ChannelId)
                 && externalProductIds.Contains(r.ExternalProductId)
                 && (r.ProductId != null || r.ChannelProductId != null))
+            .GroupBy(r => new { r.ChannelId, r.ExternalProductId })
+            .Select(group => new
+            {
+                group.Key.ChannelId,
+                group.Key.ExternalProductId,
+                Representative = group
+                    .OrderBy(r => r.ProductId == null ? 1 : 0)
+                    .ThenBy(r => r.ChannelProductId == null ? 1 : 0)
+                    .ThenByDescending(r => r.UpdatedAt)
+                    .ThenBy(r => r.OrderLineId)
+                    .Select(r => new { r.ProductId, r.ChannelProductId })
+                    .FirstOrDefault(),
+            })
             .ToListAsync(cancellationToken);
 
-        foreach (OrderLineRef reference in references
-            .OrderBy(r => r.ProductId == null ? 1 : 0)
-            .ThenBy(r => r.OrderLineId))
+        foreach (var representative in representatives)
         {
-            (Guid ChannelId, string ExternalProductId) key = (reference.ChannelId, reference.ExternalProductId);
-
-            if (!links.ContainsKey(key))
+            if (representative.Representative != null)
             {
-                links.Add(key, (reference.ProductId, reference.ChannelProductId));
+                links[(representative.ChannelId, representative.ExternalProductId)] = (
+                    representative.Representative.ProductId,
+                    representative.Representative.ChannelProductId);
             }
         }
 

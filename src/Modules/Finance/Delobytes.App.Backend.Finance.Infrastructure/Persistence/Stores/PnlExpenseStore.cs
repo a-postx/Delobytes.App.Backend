@@ -111,33 +111,27 @@ public class PnlExpenseStore : IPnlExpenseStore
         IQueryable<PnlExpenseEntry> query = BuildOverlapQuery(from, to, channelId, categoryId, currency)
             .Where(entry => entry.SupersededByEntryId == null);
 
-        List<PnlExpenseEntry> slices = await query
-            .Select(entry => new PnlExpenseEntry
+        var totals = await query
+            .Select(entry => new
             {
-                CategoryId = entry.CategoryId,
-                Amount = entry.Amount,
-                Direction = entry.Direction,
-                PeriodFrom = entry.PeriodFrom,
-                PeriodTo = entry.PeriodTo,
+                entry.CategoryId,
+                SignedAmount = entry.Direction == PnlEntryDirection.Expense ? entry.Amount : -entry.Amount,
+                PeriodDays = entry.PeriodTo.DayNumber - entry.PeriodFrom.DayNumber + 1,
+                OverlapDays = (entry.PeriodTo < to ? entry.PeriodTo : to).DayNumber
+                    - (entry.PeriodFrom > from ? entry.PeriodFrom : from).DayNumber + 1,
             })
+            .GroupBy(entry => entry.CategoryId)
+            .Select(group => new
+            {
+                CategoryId = group.Key,
+                Amount = group.Sum(entry =>
+                    entry.SignedAmount * entry.OverlapDays / entry.PeriodDays),
+            })
+            .Where(total => total.Amount != 0m)
             .ToListAsync(cancellationToken);
 
-        Dictionary<Guid, decimal> amounts = new();
-
-        foreach (PnlExpenseEntry slice in slices)
-        {
-            decimal amount = PnlExpenseCalculator.ExactCost(slice, from, to);
-
-            if (amount == 0m)
-            {
-                continue;
-            }
-
-            amounts[slice.CategoryId] = amounts.GetValueOrDefault(slice.CategoryId) + amount;
-        }
-
-        return amounts
-            .Select(pair => new PnlExpenseCategoryAmount(pair.Key, pair.Value))
+        return totals
+            .Select(total => new PnlExpenseCategoryAmount(total.CategoryId, total.Amount))
             .ToList();
     }
 
@@ -333,18 +327,18 @@ public class PnlExpenseStore : IPnlExpenseStore
         IReadOnlyList<PnlExpenseEntry> valid,
         CancellationToken cancellationToken)
     {
-        List<PnlExpenseSource> sources = valid.Select(entry => entry.Source).Distinct().ToList();
-        List<Guid> channelIds = valid.Select(entry => entry.ChannelId!.Value).Distinct().ToList();
-        List<Guid> categoryIds = valid.Select(entry => entry.CategoryId).Distinct().ToList();
-        List<string> externalEntryIds = valid.Select(entry => entry.ExternalEntryId!).Distinct().ToList();
+        HashSet<ExpenseComparisonKey> requestedKeys = valid
+            .Select(ComparisonKeyOf)
+            .ToHashSet();
+        List<string> externalEntryIds = valid
+            .Select(entry => entry.ExternalEntryId!)
+            .Distinct()
+            .ToList();
 
         List<PnlExpenseEntry> existing = await _context.PnlExpenseEntries
             .Where(entry => entry.SupersededByEntryId == null
                 && entry.ExternalEntryId != null
-                && sources.Contains(entry.Source)
                 && entry.ChannelId != null
-                && channelIds.Contains(entry.ChannelId.Value)
-                && categoryIds.Contains(entry.CategoryId)
                 && externalEntryIds.Contains(entry.ExternalEntryId))
             .ToListAsync(cancellationToken);
 
@@ -353,6 +347,11 @@ public class PnlExpenseStore : IPnlExpenseStore
         foreach (PnlExpenseEntry entry in existing)
         {
             ExpenseComparisonKey key = ComparisonKeyOf(entry);
+
+            if (!requestedKeys.Contains(key))
+            {
+                continue;
+            }
 
             if (!current.TryGetValue(key, out PnlExpenseEntry? stored)
                 || CompareInstanceKeys(stored.ReportInstanceKey, entry.ReportInstanceKey) < 0)

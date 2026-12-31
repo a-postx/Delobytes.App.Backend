@@ -62,5 +62,11 @@ public class OrderLineRefConfiguration : IEntityTypeConfiguration<OrderLineRef>
             nameof(OrderLineRef.ChannelId),
             nameof(OrderLineRef.ExternalOrderId),
             nameof(OrderLineRef.ExternalProductId));
+
+        // Resolving the current product link of a channel product from its order lines.
+        builder.HasIndex(
+            "TenantId",
+            nameof(OrderLineRef.ChannelId),
+            nameof(OrderLineRef.ExternalProductId));
     }
 }

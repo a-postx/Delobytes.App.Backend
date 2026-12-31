@@ -684,6 +684,72 @@ public class PnlReadStoreTests
     }
 
     [Fact]
+    public async Task GetProductAdjustmentsAsync_UsesNewestLinkedRepresentativePerProduct()
+    {
+        string database = NewDatabaseName();
+        Guid unlinkedOrderLine = Guid.Parse("00000021-0000-0000-0000-000000000021");
+        Guid newestLinkedOrderLine = Guid.Parse("00000022-0000-0000-0000-000000000022");
+        Guid earlierLinkedOrderLine = Guid.Parse("00000023-0000-0000-0000-000000000023");
+        Guid selectedChannelProductId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
+
+        using (FinanceDbContext seed = CreateContext(database, TenantId))
+        {
+            OrderLineRef unlinked = ReferenceWith(
+                unlinkedOrderLine,
+                ChannelId,
+                "line-unlinked",
+                "order-unlinked",
+                "sku-link",
+                DateTimeOffset.UnixEpoch);
+            unlinked.ProductId = null;
+            unlinked.ChannelProductId = Guid.NewGuid();
+            unlinked.UpdatedAt = new DateTimeOffset(2026, 3, 3, 0, 0, 0, TimeSpan.Zero);
+
+            OrderLineRef newestLinked = ReferenceWith(
+                newestLinkedOrderLine,
+                ChannelId,
+                "line-newest",
+                "order-newest",
+                "sku-link",
+                DateTimeOffset.UnixEpoch);
+            newestLinked.ProductId = ProductId;
+            newestLinked.ChannelProductId = selectedChannelProductId;
+            newestLinked.UpdatedAt = new DateTimeOffset(2026, 3, 2, 0, 0, 0, TimeSpan.Zero);
+
+            OrderLineRef earlierLinked = ReferenceWith(
+                earlierLinkedOrderLine,
+                ChannelId,
+                "line-earlier",
+                "order-earlier",
+                "sku-link",
+                DateTimeOffset.UnixEpoch);
+            earlierLinked.ProductId = ProductId;
+            earlierLinked.ChannelProductId = Guid.NewGuid();
+            earlierLinked.UpdatedAt = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero);
+
+            PnlEntry penalty = Entry(ChannelId, "missing-line", null, "sku-link", Day1);
+            penalty.Type = PnlEntryType.Penalty;
+            penalty.Amount = 100m;
+            penalty.Direction = PnlEntryDirection.Expense;
+
+            seed.OrderLineRefs.AddRange(unlinked, newestLinked, earlierLinked);
+            seed.PnlEntries.Add(penalty);
+            await seed.SaveChangesAsync();
+        }
+
+        using FinanceDbContext context = CreateContext(database, TenantId);
+        PnlReadStore store = new PnlReadStore(context, CreateTenantContext(TenantId));
+
+        IReadOnlyList<PnlProductAdjustment> adjustments = await store.GetProductAdjustmentsAsync(
+            new PnlLineFilter { ChannelId = ChannelId },
+            CancellationToken.None);
+
+        PnlProductAdjustment adjustment = adjustments.Should().ContainSingle().Subject;
+        adjustment.ProductId.Should().Be(ProductId);
+        adjustment.ChannelProductId.Should().Be(selectedChannelProductId);
+    }
+
+    [Fact]
     public async Task GetProductAdjustmentsAsync_UnattributedPenalty_IsFoldedIntoItsProduct()
     {
         string database = NewDatabaseName();
