@@ -285,7 +285,7 @@ namespace Delobytes.App.Backend.Finance.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_PnlEntries_AmountNonNegative", "\"Amount\" >= 0");
 
-                            t.HasCheckConstraint("CK_PnlEntries_LineOrOrder", "\"ExternalLineId\" IS NOT NULL OR \"ExternalOrderId\" IS NOT NULL");
+                            t.HasCheckConstraint("CK_PnlEntries_LineOrOrder", "\"ExternalLineId\" IS NOT NULL OR \"ExternalOrderId\" IS NOT NULL OR \"Type\" = 'Penalty'");
                         });
                 });
 
@@ -602,8 +602,10 @@ namespace Delobytes.App.Backend.Finance.Infrastructure.Migrations
 
                     b.Property<string>("PenaltySource")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Unknown");
 
                     b.Property<decimal?>("ProductionCostAmount")
                         .HasPrecision(18, 2)

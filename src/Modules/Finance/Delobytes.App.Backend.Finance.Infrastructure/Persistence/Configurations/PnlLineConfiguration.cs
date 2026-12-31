@@ -1,3 +1,4 @@
+using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 using Delobytes.App.Backend.Finance.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -76,7 +77,8 @@ public class PnlLineConfiguration : IEntityTypeConfiguration<PnlLine>
         builder.Property(line => line.PenaltySource)
             .IsRequired()
             .HasConversion<string>()
-            .HasMaxLength(32);
+            .HasMaxLength(32)
+            .HasDefaultValue(ValueSource.Unknown);
 
         builder.Property(line => line.NetRevenueAmount)
             .HasPrecision(18, 2);

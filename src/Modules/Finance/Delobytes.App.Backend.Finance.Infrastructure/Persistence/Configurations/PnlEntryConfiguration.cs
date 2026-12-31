@@ -21,10 +21,12 @@ public class PnlEntryConfiguration : IEntityTypeConfiguration<PnlEntry>
                 table.HasCheckConstraint("CK_PnlEntries_AmountNonNegative", "\"Amount\" >= 0");
 
                 // An entry must be attributable: either to a unit (Wildberries srid, Ozon posting)
-                // or, for an Ozon ITEM accrual, to an order plus a product.
+                // or, for an Ozon ITEM accrual, to an order plus a product. A penalty may arrive
+                // with neither (the channel charged it against the account), so it stays in the
+                // journal as suspense instead of being rejected.
                 table.HasCheckConstraint(
                     "CK_PnlEntries_LineOrOrder",
-                    "\"ExternalLineId\" IS NOT NULL OR \"ExternalOrderId\" IS NOT NULL");
+                    "\"ExternalLineId\" IS NOT NULL OR \"ExternalOrderId\" IS NOT NULL OR \"Type\" = 'Penalty'");
             });
 
         builder.HasKey(entry => entry.Id);
