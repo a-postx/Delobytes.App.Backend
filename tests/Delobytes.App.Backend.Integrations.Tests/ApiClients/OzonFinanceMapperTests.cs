@@ -340,6 +340,80 @@ public class OzonFinanceMapperTests
         result.Diagnostics.TotalAmountMismatches.Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(14)]
+    [InlineData(89)]
+    [InlineData(90)]
+    [InlineData(91)]
+    [InlineData(92)]
+    [InlineData(93)]
+    [InlineData(94)]
+    [InlineData(139)]
+    public void Map_PenaltyNonItemFee_ProducesPenaltyComponent(int typeId)
+    {
+        OzonFinanceMappingResult result = Map(
+            NonItemJson(70577072531, typeId, "-72", "-72", unitNumber: "0121801442-0316-5"));
+
+        result.PeriodExpenses.Should().BeEmpty();
+        result.Entries.Should().ContainSingle();
+
+        ChannelFinanceEntrySnapshot entry = result.Entries[0];
+        entry.Source.Should().Be(FinanceEntrySource.OzonAccrual);
+        entry.ReportInstanceKey.Should().Be(string.Empty);
+        entry.ExternalEntryId.Should().Be("70577072531");
+        entry.ExternalLineId.Should().Be("0121801442-0316-5");
+        entry.ExternalOrderId.Should().BeNull();
+        entry.ExternalProductId.Should().Be(string.Empty);
+        entry.Kind.Should().Be(FinanceEntryKind.Component);
+        entry.Type.Should().Be(FinanceEntryType.Penalty);
+        entry.Amount.Should().Be(72m);
+        entry.Direction.Should().Be(FinanceEntryDirection.Expense);
+        entry.Currency.Should().Be("RUB");
+        entry.DocumentDate.Should().Be(new DateOnly(2026, 6, 16));
+        entry.PeriodFrom.Should().Be(new DateOnly(2026, 6, 16));
+        entry.PeriodTo.Should().Be(new DateOnly(2026, 6, 16));
+        result.Diagnostics.SkippedOperations.Should().Be(0);
+        result.Diagnostics.TotalAmountMismatches.Should().Be(0);
+    }
+
+    [Fact]
+    public void Map_PenaltyWithoutUnitNumber_StillProducesComponentWithoutLineIdentity()
+    {
+        OzonFinanceMappingResult result = Map(NonItemJson(70577072532, 139, "-72", "-72"));
+
+        result.Entries.Should().ContainSingle();
+        result.Entries[0].ExternalLineId.Should().BeNull();
+        result.Entries[0].ExternalProductId.Should().Be(string.Empty);
+        result.Entries[0].Type.Should().Be(FinanceEntryType.Penalty);
+    }
+
+    [Fact]
+    public void Map_PositivePenaltyNonItemFee_IsIncome()
+    {
+        OzonFinanceMappingResult result = Map(
+            NonItemJson(70577072531, 92, "36.9", "36.9", unitNumber: "05056976-0358-1"));
+
+        result.Entries.Should().ContainSingle();
+        result.Entries[0].Amount.Should().Be(36.9m);
+        result.Entries[0].Direction.Should().Be(FinanceEntryDirection.Income);
+    }
+
+    [Fact]
+    public void Map_PenaltyAmountMismatch_UsesTotalAmountAndRecordsMismatch()
+    {
+        OzonFinanceMappingResult result = Map(
+            NonItemJson(70577072531, 139, "-72", "-70", unitNumber: "0121801442-0316-5"));
+
+        result.Entries.Should().ContainSingle();
+        result.Entries[0].Amount.Should().Be(72m);
+        result.Diagnostics.TotalAmountMismatches.Should().Be(1);
+        OzonAmountMismatch mismatch = result.AmountMismatches.Should().ContainSingle().Subject;
+        mismatch.AccrualId.Should().Be(70577072531);
+        mismatch.TypeId.Should().Be(139);
+        mismatch.TotalAmount.Should().Be(-72m);
+        mismatch.FeeAmount.Should().Be(-70m);
+    }
+
     [Fact]
     public void Map_UnsupportedNonItemType_IsSkipped()
     {

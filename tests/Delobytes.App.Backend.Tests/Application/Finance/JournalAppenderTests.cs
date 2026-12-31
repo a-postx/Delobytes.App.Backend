@@ -88,6 +88,32 @@ public class JournalAppenderTests
     }
 
     [Fact]
+    public async Task AppendAsync_PenaltyWithoutIdentity_IsKeptAsSuspense()
+    {
+        // Arrange: an Ozon fine accrual may carry no posting number and no order; it must still
+        // enter the journal instead of being rejected, and counted as unattributed.
+        InMemoryPnlJournalStore journal = new InMemoryPnlJournalStore();
+        JournalAppender appender = CreateAppender(journal, new InMemoryOrderLineRefStore());
+
+        PnlEntry fine = Entry("799692300:2026-08-03", "rrd-3");
+        fine.Type = PnlEntryType.Penalty;
+        fine.Amount = 72m;
+        fine.Direction = PnlEntryDirection.Expense;
+        fine.ExternalLineId = null;
+        fine.ExternalOrderId = null;
+        fine.ExternalProductId = string.Empty;
+
+        // Act
+        JournalAppendResult result = await appender.AppendAsync(new[] { fine }, CancellationToken.None);
+
+        // Assert
+        result.Appended.Should().Be(1);
+        result.Rejected.Should().Be(0);
+        result.Unattributed.Should().Be(1);
+        journal.Entries.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task AppendAsync_NewReportInstance_SupersedesTheOlderEntry()
     {
         // Arrange: the report was re-issued and repeated the same row with a corrected amount.

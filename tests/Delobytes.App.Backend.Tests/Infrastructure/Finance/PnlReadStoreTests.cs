@@ -716,7 +716,14 @@ public class PnlReadStoreTests
             matchedPenalty.Amount = 100m;
             matchedPenalty.Direction = PnlEntryDirection.Expense;
 
-            seed.PnlEntries.AddRange(unmatchedPenalty, matchedPenalty);
+            // An Ozon fine carries no product identity: it stays in the journal as suspense and
+            // must not become a product-level row.
+            PnlEntry productlessPenalty = Entry(ChannelId, "unmatched-srid", null, string.Empty, Day1);
+            productlessPenalty.Type = PnlEntryType.Penalty;
+            productlessPenalty.Amount = 500m;
+            productlessPenalty.Direction = PnlEntryDirection.Expense;
+
+            seed.PnlEntries.AddRange(unmatchedPenalty, matchedPenalty, productlessPenalty);
             seed.OrderLineRefs.AddRange(
                 productLine,
                 ReferenceWith(matchedOrderLine, ChannelId, "matched-srid", "order-matched", "other-product", DateTimeOffset.UnixEpoch));

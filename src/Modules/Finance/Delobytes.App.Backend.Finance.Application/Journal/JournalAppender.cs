@@ -63,7 +63,13 @@ public class JournalAppender
 
         foreach (PnlEntry entry in entries)
         {
-            if (entry.Amount < 0m || (string.IsNullOrEmpty(entry.ExternalLineId) && string.IsNullOrEmpty(entry.ExternalOrderId)))
+            // A penalty can arrive with no unit or order identity at all (the channel charged it
+            // against the account rather than a sale). Rejecting it would lose the fact, so it stays
+            // in the journal as suspense and is counted as unattributed.
+            bool hasIdentity = !string.IsNullOrEmpty(entry.ExternalLineId)
+                || !string.IsNullOrEmpty(entry.ExternalOrderId);
+
+            if (entry.Amount < 0m || (!hasIdentity && entry.Type != PnlEntryType.Penalty))
             {
                 rejected++;
                 continue;
@@ -291,7 +297,11 @@ public class JournalAppender
             return new HashSet<Guid>();
         }
 
-        List<OrderLineAttributionKey> keys = entries.Select(AttributionKeyOf).Distinct().ToList();
+        List<OrderLineAttributionKey> keys = entries
+            .Where(e => !string.IsNullOrEmpty(e.ExternalLineId) || !string.IsNullOrEmpty(e.ExternalOrderId))
+            .Select(AttributionKeyOf)
+            .Distinct()
+            .ToList();
 
         IReadOnlyList<OrderLineRef> refs = await _orderLineRefs.LoadByAttributionAsync(keys, cancellationToken);
 
@@ -307,7 +317,11 @@ public class JournalAppender
             return 0;
         }
 
-        List<OrderLineAttributionKey> keys = entries.Select(AttributionKeyOf).Distinct().ToList();
+        List<OrderLineAttributionKey> keys = entries
+            .Where(e => !string.IsNullOrEmpty(e.ExternalLineId) || !string.IsNullOrEmpty(e.ExternalOrderId))
+            .Select(AttributionKeyOf)
+            .Distinct()
+            .ToList();
 
         IReadOnlyList<OrderLineRef> refs = await _orderLineRefs.LoadByAttributionAsync(keys, cancellationToken);
 

@@ -125,11 +125,14 @@ public class PnlReadStore : IPnlReadStore
             return Array.Empty<PnlLineRow>();
         }
 
+        // A product-level row needs a product identity; a fine without one has no product to be
+        // attributed to and stays in the journal as suspense.
         IQueryable<PnlEntry> query = _context.PnlEntries
             .AsNoTracking()
             .Where(e =>
                 e.SupersededByEntryId == null
                 && e.Type == PnlEntryType.Penalty
+                && e.ExternalProductId != string.Empty
                 && e.Currency == currency);
 
         if (filter.ChannelId.HasValue)

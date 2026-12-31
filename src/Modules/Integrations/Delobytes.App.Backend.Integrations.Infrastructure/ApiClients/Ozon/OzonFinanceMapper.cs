@@ -24,6 +24,14 @@ internal static class OzonFinanceMapper
     private const int TemporaryPlacementAgentStorageTypeId = 79;
     private const int B2CTemporaryPlacementStorageTypeId = 102;
     private const int PayPerClickTypeId = 41;
+    private const int DefectRateTypeId = 14;
+    private const int DefectFineModerationTypeId = 89;
+    private const int DefectFineProhibitedGoodsTypeId = 90;
+    private const int DefectFineCounterfeitGoodsTypeId = 91;
+    private const int DefectFineComplaintTypeId = 92;
+    private const int DefectFineErrorsTypeId = 93;
+    private const int DefectFineShipmentDelayRateTypeId = 94;
+    private const int PenaltyFeeShipmentTimeExceededTypeId = 139;
 
     /// <summary>
     /// Maps one page of accruals.
@@ -55,7 +63,7 @@ internal static class OzonFinanceMapper
 
             if (string.Equals(accrual.AccruedCategory, NonItemCategory, StringComparison.Ordinal))
             {
-                MapNonItemFee(accrual, periodExpenses, amountMismatches, diagnostics);
+                MapNonItemFee(accrual, entries, periodExpenses, amountMismatches, diagnostics);
                 continue;
             }
 
@@ -67,6 +75,7 @@ internal static class OzonFinanceMapper
 
     private static void MapNonItemFee(
         OzonAccrual accrual,
+        List<ChannelFinanceEntrySnapshot> entries,
         List<ChannelPeriodExpenseSnapshot> periodExpenses,
         List<OzonAmountMismatch> amountMismatches,
         FinanceMappingDiagnostics diagnostics)
@@ -76,6 +85,12 @@ internal static class OzonFinanceMapper
         if (fee == null)
         {
             diagnostics.SkippedOperations++;
+            return;
+        }
+
+        if (IsPenaltyType(fee.TypeId))
+        {
+            MapNonItemPenalty(accrual, fee, entries, amountMismatches, diagnostics);
             return;
         }
 
@@ -120,6 +135,57 @@ internal static class OzonFinanceMapper
             PeriodFrom = context.DocumentDate,
             PeriodTo = context.DocumentDate,
         });
+    }
+
+    private static void MapNonItemPenalty(
+        OzonAccrual accrual,
+        OzonAccrualNonItemFee fee,
+        List<ChannelFinanceEntrySnapshot> entries,
+        List<OzonAmountMismatch> amountMismatches,
+        FinanceMappingDiagnostics diagnostics)
+    {
+        decimal totalAmount = accrual.TotalAmount?.Amount ?? 0m;
+
+        if (totalAmount == 0m)
+        {
+            return;
+        }
+
+        decimal? feeAmount = fee.Accrued?.Amount;
+
+        if (feeAmount != totalAmount)
+        {
+            diagnostics.TotalAmountMismatches++;
+            amountMismatches.Add(new OzonAmountMismatch(accrual.AccrualId, fee.TypeId, totalAmount, feeAmount));
+        }
+
+        Context context = BuildContext(accrual);
+
+        // A fine is a charge for the unit; the accrual names it by the posting number only and has
+        // no sku, so the product identity stays empty. A missing posting number leaves the fact in
+        // the journal as suspense instead of dropping it.
+        entries.Add(CreateEntry(
+            context,
+            externalLineId: string.IsNullOrWhiteSpace(accrual.UnitNumber) ? null : accrual.UnitNumber,
+            externalOrderId: null,
+            externalProductId: string.Empty,
+            FinanceEntryKind.Component,
+            FinanceEntryType.Penalty,
+            totalAmount,
+            totalAmount >= 0m ? FinanceEntryDirection.Income : FinanceEntryDirection.Expense));
+    }
+
+    private static bool IsPenaltyType(int typeId)
+    {
+        return typeId
+            is DefectRateTypeId
+            or DefectFineModerationTypeId
+            or DefectFineProhibitedGoodsTypeId
+            or DefectFineCounterfeitGoodsTypeId
+            or DefectFineComplaintTypeId
+            or DefectFineErrorsTypeId
+            or DefectFineShipmentDelayRateTypeId
+            or PenaltyFeeShipmentTimeExceededTypeId;
     }
 
     private static string? ResolveNonItemCategoryCode(int typeId)
