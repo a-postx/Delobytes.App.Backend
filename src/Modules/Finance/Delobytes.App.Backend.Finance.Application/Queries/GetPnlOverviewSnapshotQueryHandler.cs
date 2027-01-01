@@ -3,6 +3,7 @@ using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Finance.Application.Aggregation;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
 using Delobytes.App.Backend.Finance.Application.Labeling;
+using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Application.Ranking;
 using Delobytes.App.Backend.Finance.Application.ReadModels;
 using MediatR;
@@ -131,6 +132,11 @@ public sealed class GetPnlOverviewSnapshotQueryHandler
             settings.Currency,
             filter,
             cancellationToken);
+        IReadOnlyList<PnlTaxBucket> taxBuckets = await _store.GetTaxBucketsAsync(
+            settings.Currency,
+            filter,
+            timeline,
+            cancellationToken);
 
         IReadOnlyDictionary<PnlSummaryGroupBy, List<PnlSummaryGroup>> currentGroups =
             await _store.GetSummaryGroupsAsync(
@@ -218,7 +224,8 @@ public sealed class GetPnlOverviewSnapshotQueryHandler
             comparisonFilter,
             current,
             comparisonSet,
-            periodExpenses);
+            periodExpenses,
+            taxBuckets);
 
         List<PnlSummaryRowView> seriesRows = PnlSummaryProjector.BuildRows(
             seriesSet.Groups.TryGetValue(PnlSummaryGroupBy.None, out List<PnlSummaryGroup>? seriesGroupList)

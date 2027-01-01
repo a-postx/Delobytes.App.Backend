@@ -54,6 +54,10 @@ public class RawSqlAllowlistTests
         // Batched summary aggregation needs a GROUP BY over the tax profile CASE expression, which
         // LINQ cannot project into a single grouped query; tenantId is an explicit SQL parameter.
         [MethodKey(typeof(PnlReadStore), nameof(PnlReadStore.GetSummaryGroupsAsync))] = 1,
+
+        // Tax buckets group lines by the resolved tax profile version, which needs the same CASE
+        // over the profile history as the summary; tenantId is an explicit SQL parameter.
+        [MethodKey(typeof(PnlReadStore), nameof(PnlReadStore.GetTaxBucketsAsync))] = 1,
     };
 
     private static readonly string EfRelationalAssemblyName =

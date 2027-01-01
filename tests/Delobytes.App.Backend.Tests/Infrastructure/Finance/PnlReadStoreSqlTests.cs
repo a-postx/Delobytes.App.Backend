@@ -438,6 +438,75 @@ public class PnlReadStoreSqlTests
         parameters.Should().Contain(6m);
     }
 
+    [Fact]
+    public void BuildTaxBucketsSql_UnionsEveryProfileVersionAndSumsBothTaxes()
+    {
+        using FinanceDbContext context = CreateContext();
+        PnlReadStore store = new PnlReadStore(context, CreateTenantContext());
+        TaxProfileTimeline timeline = new(new List<TenantTaxProfileSnapshot>
+        {
+            new()
+            {
+                Regime = TaxRegime.UsnIncome,
+                RatePercent = 10m,
+                Vat = VatType.None,
+                ValidFrom = new DateOnly(2025, 1, 1),
+            },
+            new()
+            {
+                Regime = TaxRegime.UsnIncome,
+                RatePercent = 6m,
+                Vat = VatType.Five,
+                ValidFrom = new DateOnly(2026, 2, 1),
+            },
+        });
+
+        (string sql, object[] parameters) = store.BuildTaxBucketsSql(
+            TenantId,
+            "RUB",
+            new PnlLineFilter
+            {
+                From = new DateOnly(2026, 1, 1),
+                To = new DateOnly(2026, 3, 31),
+            },
+            timeline);
+
+        sql.Should().Contain("UNION ALL");
+        sql.Should().Contain("\"UsnRatePercent\"");
+        sql.Should().Contain("\"VatRatePercent\"");
+        sql.Should().Contain("\"UsnAmount\"");
+        sql.Should().Contain("\"VatAmount\"");
+        sql.Should().Contain("FROM finance.\"PnlLines\"");
+        sql.Should().Contain("\"SaleDate\" < ");
+        sql.Should().Contain("l.\"SaleDate\" IS NOT NULL");
+        sql.Should().Contain("l.\"RevenueAmount\" IS NOT NULL");
+        sql.Should().NotContain("2026-02-01");
+
+        parameters.Should().Contain(TenantId);
+        parameters.Should().Contain("RUB");
+        parameters.Should().Contain(10m);
+        parameters.Should().Contain(6m);
+        parameters.Should().Contain(5m);
+        parameters.Should().Contain(new DateOnly(2025, 1, 1));
+        parameters.Should().Contain(new DateOnly(2026, 2, 1));
+    }
+
+    [Fact]
+    public void BuildTaxBucketsSql_IsEmptyWithoutATaxProfile()
+    {
+        using FinanceDbContext context = CreateContext();
+        PnlReadStore store = new PnlReadStore(context, CreateTenantContext());
+
+        (string sql, object[] parameters) = store.BuildTaxBucketsSql(
+            TenantId,
+            "RUB",
+            new PnlLineFilter(),
+            new TaxProfileTimeline(new List<TenantTaxProfileSnapshot>()));
+
+        sql.Should().BeEmpty();
+        parameters.Should().BeEmpty();
+    }
+
     private static PnlEntry Entry(string? externalLineId, string? externalOrderId)
     {
         return new PnlEntry

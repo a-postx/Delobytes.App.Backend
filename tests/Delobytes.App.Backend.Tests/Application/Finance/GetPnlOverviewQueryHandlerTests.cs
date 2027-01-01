@@ -480,14 +480,139 @@ public class GetPnlOverviewQueryHandlerTests
         response.PeriodExpenses!.TotalAmount.Should().Be(620m);
     }
 
+    [Fact]
+    public async Task GetOverview_Taxes_AreSplitByKindWithBasesAndNetProfit()
+    {
+        InMemoryPnlExpenseStore expenses = BuildExpenses(
+            Guid.NewGuid(),
+            amount: 620m,
+            from: new DateOnly(2026, 8, 1),
+            to: new DateOnly(2026, 8, 31));
+
+        PnlOverviewResponse response = await BuildHandler(
+                new PnlReadStoreFake(BuildRows()) { AppliesPeriodFilter = true },
+                expenses,
+                SingleProfile(6m, VatType.Five, new DateOnly(2026, 1, 1)))
+            .Handle(new GetPnlOverviewQuery { Filter = BuildFilter() }, CancellationToken.None);
+
+        response.Taxes.HasTaxProfile.Should().BeTrue();
+        response.Taxes.IsComplete.Should().BeTrue();
+        response.Taxes.CoveragePercent.Should().Be(100m);
+        response.Taxes.TotalTaxAmount.Should().Be(209.53m);
+        response.Taxes.Lines.Should().HaveCount(2);
+
+        // 2 000 gross contains 95.24 VAT; USN is 6% of 1 904.76.
+        response.Taxes.Lines[0].Kind.Should().Be(PnlTaxKind.UsnIncome);
+        response.Taxes.Lines[0].RatePercent.Should().Be(6m);
+        response.Taxes.Lines[0].BaseAmount.Should().Be(1904.76m);
+        response.Taxes.Lines[0].Amount.Should().Be(114.29m);
+        response.Taxes.Lines[1].Kind.Should().Be(PnlTaxKind.Vat);
+        response.Taxes.Lines[1].RatePercent.Should().Be(5m);
+        response.Taxes.Lines[1].BaseAmount.Should().Be(2000m);
+        response.Taxes.Lines[1].Amount.Should().Be(95.24m);
+
+        // Margin 410 minus expenses 620 gives −210 of operating profit; after taxes −419.53.
+        response.PeriodExpenses!.OperatingProfitAmount.Should().Be(-210m);
+        response.NetProfit.Should().NotBeNull();
+        response.NetProfit!.Amount.Should().Be(-419.53m);
+        response.NetProfit.MarginPercent.Should().Be(-21m);
+        response.NetProfit.IsComplete.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task GetOverview_Taxes_WithoutAProfileReportsNoTaxesAndNoNetProfit()
+    {
+        PnlOverviewResponse response = await BuildHandler(
+                new PnlReadStoreFake(BuildRows()) { AppliesPeriodFilter = true })
+            .Handle(new GetPnlOverviewQuery { Filter = BuildFilter() }, CancellationToken.None);
+
+        response.Taxes.HasTaxProfile.Should().BeFalse();
+        response.Taxes.Lines.Should().BeEmpty();
+        response.Taxes.TotalTaxAmount.Should().BeNull();
+        response.Taxes.CoveragePercent.Should().BeNull();
+        response.Taxes.IsComplete.Should().BeFalse();
+        response.NetProfit.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetOverview_Taxes_ReportCoverageWhenTheProfileStartsMidPeriod()
+    {
+        PnlOverviewResponse response = await BuildHandler(
+                new PnlReadStoreFake(BuildRows()) { AppliesPeriodFilter = true },
+                taxProfiles: SingleProfile(6m, VatType.None, new DateOnly(2026, 8, 3)))
+            .Handle(new GetPnlOverviewQuery { Filter = BuildFilter() }, CancellationToken.None);
+
+        // Only the 3 and 4 August lines (500 of 2 000 revenue) resolve the profile.
+        response.Taxes.HasTaxProfile.Should().BeTrue();
+        response.Taxes.CoveragePercent.Should().Be(25m);
+        response.Taxes.IsComplete.Should().BeFalse();
+        response.Taxes.TotalTaxAmount.Should().Be(30m);
+        response.Taxes.Lines.Should().ContainSingle();
+        response.Taxes.Lines[0].Kind.Should().Be(PnlTaxKind.UsnIncome);
+        response.Taxes.Lines[0].RatePercent.Should().Be(6m);
+        response.Taxes.Lines[0].BaseAmount.Should().Be(500m);
+        response.Taxes.Lines[0].Amount.Should().Be(30m);
+
+        response.NetProfit.Should().NotBeNull();
+        response.NetProfit!.Amount.Should().Be(380m);
+        response.NetProfit.IsComplete.Should().BeFalse();
+    }
+
     private static GetPnlOverviewQueryHandler BuildHandler(
         PnlReadStoreFake store,
-        IPnlExpenseStore? expenseStore = null)
+        IPnlExpenseStore? expenseStore = null,
+        IReadOnlyList<TenantTaxProfileSnapshot>? taxProfiles = null)
     {
         return new GetPnlOverviewQueryHandler(
             store,
             expenseStore ?? new InMemoryPnlExpenseStore(),
-            BuildSettingsProvider().Object);
+            BuildSettingsProvider(taxProfiles).Object);
+    }
+
+    private static InMemoryPnlExpenseStore BuildExpenses(Guid categoryId, decimal amount, DateOnly from, DateOnly to)
+    {
+        InMemoryPnlExpenseStore expenses = new();
+
+        expenses.Categories.Add(new PnlExpenseCategory
+        {
+            Id = categoryId,
+            Code = "storage",
+            Name = "Хранение",
+            IsSystem = true,
+            SortOrder = 10,
+        });
+
+        expenses.Entries.Add(new PnlExpenseEntry
+        {
+            Id = Guid.NewGuid(),
+            CategoryId = categoryId,
+            Amount = amount,
+            Direction = PnlEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = from,
+            PeriodFrom = from,
+            PeriodTo = to,
+            Source = PnlExpenseSource.Manual,
+        });
+
+        return expenses;
+    }
+
+    private static List<TenantTaxProfileSnapshot> SingleProfile(
+        decimal ratePercent,
+        VatType vat,
+        DateOnly validFrom)
+    {
+        return new List<TenantTaxProfileSnapshot>
+        {
+            new()
+            {
+                Regime = TaxRegime.UsnIncome,
+                RatePercent = ratePercent,
+                Vat = vat,
+                ValidFrom = validFrom,
+            },
+        };
     }
 
     private static PnlQueryFilter BuildFilter()
@@ -556,7 +681,8 @@ public class GetPnlOverviewQueryHandlerTests
         };
     }
 
-    private static Mock<ITenantSettingsProvider> BuildSettingsProvider()
+    private static Mock<ITenantSettingsProvider> BuildSettingsProvider(
+        IReadOnlyList<TenantTaxProfileSnapshot>? taxProfiles = null)
     {
         Mock<ITenantSettingsProvider> provider = new Mock<ITenantSettingsProvider>();
 
@@ -566,7 +692,7 @@ public class GetPnlOverviewQueryHandlerTests
 
         provider
             .Setup(p => p.GetTaxProfileHistoryAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<TenantTaxProfileSnapshot>());
+            .ReturnsAsync(taxProfiles ?? new List<TenantTaxProfileSnapshot>());
 
         return provider;
     }

@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
+using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Finance.Application.Aggregation;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
+using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Application.Queries;
 using Delobytes.App.Backend.Finance.Application.ReadModels;
 
@@ -55,6 +57,12 @@ internal sealed class PnlReadStoreFake : IPnlReadStore
 
     /// <summary>Gets the filter the handler used to read product adjustments.</summary>
     public PnlLineFilter? LastProductAdjustmentFilter { get; private set; }
+
+    /// <summary>Gets the filter the handler used to read tax buckets.</summary>
+    public PnlLineFilter? LastTaxFilter { get; private set; }
+
+    /// <summary>Gets the number of times tax buckets were requested.</summary>
+    public int TaxReads { get; private set; }
 
     /// <summary>Gets the number of times the aggregated summary was requested.</summary>
     public int SummaryReads { get; private set; }
@@ -166,6 +174,58 @@ internal sealed class PnlReadStoreFake : IPnlReadStore
 
         return Task.FromResult<IReadOnlyDictionary<PnlSummaryGroupBy, List<PnlSummaryGroup>>>(
             folds.ToDictionary(axis => axis.Key, axis => axis.Value.Values.ToList()));
+    }
+
+    public Task<IReadOnlyList<PnlTaxBucket>> GetTaxBucketsAsync(
+        string currency,
+        PnlLineFilter filter,
+        TaxProfileTimeline timeline,
+        CancellationToken cancellationToken)
+    {
+        LastTaxFilter = filter;
+        TaxReads++;
+
+        Dictionary<(decimal UsnRate, decimal VatRate), PnlTaxBucket> buckets = new();
+
+        foreach (PnlLineRow row in SelectRows(filter))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!row.SaleDate.HasValue || !row.RevenueAmount.HasValue)
+            {
+                continue;
+            }
+
+            TenantTaxProfileSnapshot? profile = timeline.Resolve(row.SaleDate.Value);
+
+            if (profile == null)
+            {
+                continue;
+            }
+
+            decimal vatRate = PnlTaxCalculator.VatRate(profile.Vat);
+            decimal vatAmount = PnlTaxCalculator.EstimatedVat(row.RevenueAmount.Value, profile.Vat) ?? 0m;
+            decimal usnAmount = PnlTaxCalculator.EstimatedTax(row.RevenueAmount.Value, profile) ?? 0m;
+            (decimal UsnRate, decimal VatRate) key = (profile.RatePercent, vatRate);
+
+            if (!buckets.TryGetValue(key, out PnlTaxBucket? bucket))
+            {
+                bucket = new PnlTaxBucket
+                {
+                    UsnRatePercent = profile.RatePercent,
+                    VatRatePercent = vatRate,
+                };
+                buckets.Add(key, bucket);
+            }
+
+            bucket.Lines++;
+            bucket.RevenueAmount += row.RevenueAmount.Value;
+            bucket.VatAmount += vatAmount;
+            bucket.UsnAmount += usnAmount;
+        }
+
+        return Task.FromResult<IReadOnlyList<PnlTaxBucket>>(
+            buckets.Values.Where(bucket => bucket.Lines > 0).ToList());
     }
 
     public Task<IReadOnlyList<PnlProductAdjustment>> GetProductAdjustmentsAsync(

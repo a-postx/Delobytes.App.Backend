@@ -1,4 +1,5 @@
 using Delobytes.App.Backend.Finance.Application.Aggregation;
+using Delobytes.App.Backend.Finance.Application.Models;
 using Delobytes.App.Backend.Finance.Application.Queries;
 using Delobytes.App.Backend.Finance.Application.ReadModels;
 
@@ -49,6 +50,17 @@ public interface IPnlReadStore
         PnlLineFilter filter,
         IReadOnlyList<PnlSummaryGroupBy> groupBys,
         PnlPeriodGranularity granularity,
+        TaxProfileTimeline timeline,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the tax sums of the period grouped by the tax profile that applies to each line.
+    /// The profile resolves on the sale date, so a period that spans a profile change reports one
+    /// bucket per rate pair; lines without a sale date are excluded because they carry no tax.
+    /// </summary>
+    public Task<IReadOnlyList<PnlTaxBucket>> GetTaxBucketsAsync(
+        string currency,
+        PnlLineFilter filter,
         TaxProfileTimeline timeline,
         CancellationToken cancellationToken);
 

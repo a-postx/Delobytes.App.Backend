@@ -202,57 +202,7 @@ public class PnlReadStore : IPnlReadStore
         };
 
         string estimatedTaxExpression = BuildEstimatedTaxExpression(timeline, Parameter);
-
-        StringBuilder conditions = new();
-        conditions.Append($"l.\"TenantId\" = {Parameter(tenantId)}");
-        conditions.Append($" AND l.\"Currency\" = {Parameter(currency)}");
-
-        if (filter.ChannelId.HasValue)
-        {
-            conditions.Append($" AND r.\"ChannelId\" = {Parameter(filter.ChannelId.Value)}");
-        }
-
-        if (filter.ProductId.HasValue)
-        {
-            conditions.Append($" AND COALESCE(r.\"ProductId\", c.\"ProductId\") = {Parameter(filter.ProductId.Value)}");
-        }
-
-        if (filter.ProductIds is { Count: > 0 })
-        {
-            List<string> placeholders = filter.ProductIds.Select(id => Parameter(id)).ToList();
-            conditions.Append(
-                $" AND COALESCE(r.\"ProductId\", c.\"ProductId\") IN ({string.Join(", ", placeholders)})");
-        }
-
-        if (filter.ChannelProductId.HasValue)
-        {
-            conditions.Append($" AND r.\"ChannelProductId\" = {Parameter(filter.ChannelProductId.Value)}");
-        }
-
-        if (filter.From.HasValue)
-        {
-            conditions.Append(
-                $" AND COALESCE(l.\"SaleDate\", l.\"FinancialPeriodFrom\") >= {Parameter(filter.From.Value)}");
-        }
-
-        if (filter.To.HasValue)
-        {
-            conditions.Append(
-                $" AND COALESCE(l.\"SaleDate\", l.\"FinancialPeriodFrom\") <= {Parameter(filter.To.Value)}");
-        }
-
-        if (filter.State.HasValue)
-        {
-            conditions.Append($" AND l.\"State\" = {Parameter(filter.State.Value.ToString())}");
-        }
-
-        if (filter.CompletenessStates is { Count: > 0 })
-        {
-            List<string> placeholders = filter.CompletenessStates.Select(state => Parameter(state.ToString())).ToList();
-            conditions.Append($" AND l.\"CompletenessState\" IN ({string.Join(", ", placeholders)})");
-        }
-
-        conditions.Append(" AND COALESCE(l.\"SaleDate\", l.\"FinancialPeriodFrom\") IS NOT NULL");
+        string conditions = BuildLineConditions(tenantId, currency, filter, Parameter);
 
         string channelSelect = groupByChannel ? "\"ChannelId\"" : "NULL::uuid";
         string productSelect = groupByProduct ? "\"ProductId\"" : "NULL::uuid";
@@ -396,6 +346,165 @@ public class PnlReadStore : IPnlReadStore
         expression.Append("ELSE NULL END");
 
         return expression.ToString();
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<PnlTaxBucket>> GetTaxBucketsAsync(
+        string currency,
+        PnlLineFilter filter,
+        TaxProfileTimeline timeline,
+        CancellationToken cancellationToken)
+    {
+        EnsureTenant();
+        ArgumentNullException.ThrowIfNull(timeline);
+
+        (string sql, object[] parameters) = BuildTaxBucketsSql(
+            _tenantContext.TenantId!.Value,
+            currency,
+            filter,
+            timeline);
+
+        if (string.IsNullOrEmpty(sql))
+        {
+            return Array.Empty<PnlTaxBucket>();
+        }
+
+        List<PnlTaxBucket> buckets = await _context.Database
+            .SqlQueryRaw<PnlTaxBucket>(sql, parameters)
+            .ToListAsync(cancellationToken);
+
+        return buckets.Where(bucket => bucket.Lines > 0).ToList();
+    }
+
+    /// <summary>
+    /// Builds the tax bucket statement: one grouped select per profile version, each covering the
+    /// sale dates the version applies to. Internal so tests can pin the profile ranges and the sums.
+    /// </summary>
+    internal (string Sql, object[] Parameters) BuildTaxBucketsSql(
+        Guid tenantId,
+        string currency,
+        PnlLineFilter filter,
+        TaxProfileTimeline timeline)
+    {
+        List<object> parameters = new();
+
+        string Parameter(object value)
+        {
+            parameters.Add(value);
+            return "{" + (parameters.Count - 1).ToString(CultureInfo.InvariantCulture) + "}";
+        }
+
+        if (timeline.Profiles.Count == 0)
+        {
+            return (string.Empty, parameters.ToArray());
+        }
+
+        string conditions = BuildLineConditions(tenantId, currency, filter, Parameter);
+        List<string> selects = new();
+
+        for (int index = 0; index < timeline.Profiles.Count; index++)
+        {
+            TenantTaxProfileSnapshot profile = timeline.Profiles[index];
+            string validFrom = Parameter(profile.ValidFrom);
+            string rate = Parameter(profile.RatePercent);
+            string vat = Parameter(PnlTaxCalculator.VatRate(profile.Vat));
+            string upperBound = index + 1 < timeline.Profiles.Count
+                ? $" AND \"SaleDate\" < {Parameter(timeline.Profiles[index + 1].ValidFrom)}"
+                : string.Empty;
+
+            selects.Add(
+                $"""
+                SELECT
+                    {rate}::numeric AS "UsnRatePercent",
+                    {vat}::numeric AS "VatRatePercent",
+                    COUNT(*)::int AS "Lines",
+                    COALESCE(SUM("RevenueAmount"), 0)::numeric AS "RevenueAmount",
+                    COALESCE(SUM("RevenueAmount" * {vat} / (100 + {vat})), 0)::numeric AS "VatAmount",
+                    COALESCE(SUM(("RevenueAmount" - "RevenueAmount" * {vat} / (100 + {vat})) * {rate} / 100), 0)::numeric AS "UsnAmount"
+                FROM lines
+                WHERE "SaleDate" >= {validFrom}{upperBound}
+                """);
+        }
+
+        string sql =
+            $"""
+            WITH lines AS (
+                SELECT
+                    l."SaleDate" AS "SaleDate",
+                    l."RevenueAmount" AS "RevenueAmount"
+                FROM finance."PnlLines" AS l
+                INNER JOIN finance."OrderLineRefs" AS r
+                    ON l."OrderLineId" = r."OrderLineId"
+                    AND r."TenantId" = {Parameter(tenantId)}
+                LEFT JOIN finance."OrderLineCosts" AS c
+                    ON l."OrderLineId" = c."OrderLineId"
+                    AND c."TenantId" = {Parameter(tenantId)}
+                WHERE {conditions} AND l."SaleDate" IS NOT NULL AND l."RevenueAmount" IS NOT NULL
+            )
+            {string.Join("\nUNION ALL\n", selects)}
+            """;
+
+        return (sql, parameters.ToArray());
+    }
+
+    private static string BuildLineConditions(
+        Guid tenantId,
+        string currency,
+        PnlLineFilter filter,
+        Func<object, string> parameter)
+    {
+        StringBuilder conditions = new();
+        conditions.Append($"l.\"TenantId\" = {parameter(tenantId)}");
+        conditions.Append($" AND l.\"Currency\" = {parameter(currency)}");
+
+        if (filter.ChannelId.HasValue)
+        {
+            conditions.Append($" AND r.\"ChannelId\" = {parameter(filter.ChannelId.Value)}");
+        }
+
+        if (filter.ProductId.HasValue)
+        {
+            conditions.Append($" AND COALESCE(r.\"ProductId\", c.\"ProductId\") = {parameter(filter.ProductId.Value)}");
+        }
+
+        if (filter.ProductIds is { Count: > 0 })
+        {
+            List<string> placeholders = filter.ProductIds.Select(id => parameter(id)).ToList();
+            conditions.Append(
+                $" AND COALESCE(r.\"ProductId\", c.\"ProductId\") IN ({string.Join(", ", placeholders)})");
+        }
+
+        if (filter.ChannelProductId.HasValue)
+        {
+            conditions.Append($" AND r.\"ChannelProductId\" = {parameter(filter.ChannelProductId.Value)}");
+        }
+
+        if (filter.From.HasValue)
+        {
+            conditions.Append(
+                $" AND COALESCE(l.\"SaleDate\", l.\"FinancialPeriodFrom\") >= {parameter(filter.From.Value)}");
+        }
+
+        if (filter.To.HasValue)
+        {
+            conditions.Append(
+                $" AND COALESCE(l.\"SaleDate\", l.\"FinancialPeriodFrom\") <= {parameter(filter.To.Value)}");
+        }
+
+        if (filter.State.HasValue)
+        {
+            conditions.Append($" AND l.\"State\" = {parameter(filter.State.Value.ToString())}");
+        }
+
+        if (filter.CompletenessStates is { Count: > 0 })
+        {
+            List<string> placeholders = filter.CompletenessStates.Select(state => parameter(state.ToString())).ToList();
+            conditions.Append($" AND l.\"CompletenessState\" IN ({string.Join(", ", placeholders)})");
+        }
+
+        conditions.Append(" AND COALESCE(l.\"SaleDate\", l.\"FinancialPeriodFrom\") IS NOT NULL");
+
+        return conditions.ToString();
     }
 
     /// <inheritdoc/>

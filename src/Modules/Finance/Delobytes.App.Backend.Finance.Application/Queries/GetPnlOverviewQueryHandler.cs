@@ -100,6 +100,58 @@ public sealed class PnlOverviewMarginView
     public bool IsTaxAdjustedComplete { get; set; }
 }
 
+/// <summary>Kind of tax in the tenant's profile.</summary>
+public enum PnlTaxKind
+{
+    /// <summary>USN «Доходы» charged on the revenue without VAT.</summary>
+    UsnIncome = 0,
+
+    /// <summary>VAT contained in the gross revenue.</summary>
+    Vat = 1,
+}
+
+/// <summary>One tax line of the period: the rate, the base and the estimated amount.</summary>
+public sealed class PnlOverviewTaxLineView
+{
+    public PnlTaxKind Kind { get; set; }
+
+    public decimal RatePercent { get; set; }
+
+    /// <summary>Gets or sets the base the tax is charged on.</summary>
+    public decimal BaseAmount { get; set; }
+
+    public decimal Amount { get; set; }
+}
+
+/// <summary>
+/// Estimated taxes of the period split by kind and rate. The lines describe the same sale lines
+/// the tax layer covers; a period that spans a profile change reports a line per rate pair.
+/// </summary>
+public sealed class PnlOverviewTaxesView
+{
+    public bool HasTaxProfile { get; set; }
+
+    public bool IsComplete { get; set; }
+
+    /// <summary>Gets or sets the share of the period revenue the profile covers, in percent.</summary>
+    public decimal? CoveragePercent { get; set; }
+
+    public List<PnlOverviewTaxLineView> Lines { get; set; } = new();
+
+    public decimal? TotalTaxAmount { get; set; }
+}
+
+/// <summary>Profit left after the periodic expenses and every estimated tax of the period.</summary>
+public sealed class PnlOverviewNetProfitView
+{
+    public decimal? Amount { get; set; }
+
+    /// <summary>Gets or sets the net profit as a percentage of the period revenue.</summary>
+    public decimal? MarginPercent { get; set; }
+
+    public bool IsComplete { get; set; }
+}
+
 /// <summary>Channel of the period with its own figures and its share of the channel revenue.</summary>
 public sealed class PnlOverviewChannelView
 {
@@ -199,6 +251,14 @@ public sealed class PnlOverviewResponse
     public List<PnlOverviewKpiView> Kpis { get; set; } = new();
 
     public PnlOverviewMarginView Margin { get; set; } = new();
+
+    public PnlOverviewTaxesView Taxes { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets the profit after the periodic expenses and every estimated tax. Null when the
+    /// period expenses are not reported or no tax profile applies to the period.
+    /// </summary>
+    public PnlOverviewNetProfitView? NetProfit { get; set; }
 
     public List<PnlOverviewChannelView> Channels { get; set; } = new();
 
@@ -340,7 +400,24 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
                 request.ComparisonTo,
                 cancellationToken);
 
-        return BuildResponse(settings, request, filter, comparisonFilter, current, comparison, periodExpenses);
+        TaxProfileTimeline timeline = await PnlViewFactory.LoadTimelineAsync(
+            _settingsProvider,
+            cancellationToken);
+        IReadOnlyList<PnlTaxBucket> taxBuckets = await _store.GetTaxBucketsAsync(
+            settings.Currency,
+            filter,
+            timeline,
+            cancellationToken);
+
+        return BuildResponse(
+            settings,
+            request,
+            filter,
+            comparisonFilter,
+            current,
+            comparison,
+            periodExpenses,
+            taxBuckets);
     }
 
     internal static PnlOverviewResponse BuildResponse(
@@ -350,7 +427,8 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
         PnlLineFilter? comparisonFilter,
         PnlSummaryAggregationSet current,
         PnlSummaryAggregationSet? comparison,
-        PnlOverviewPeriodExpensesView? periodExpenses)
+        PnlOverviewPeriodExpensesView? periodExpenses,
+        IReadOnlyList<PnlTaxBucket> taxBuckets)
     {
         PnlSummaryRowView? totals = Project(current, PnlSummaryGroupBy.None, filter).FirstOrDefault();
         PnlSummaryRowView? previous = comparison != null && comparisonFilter != null
@@ -366,6 +444,9 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             ApplyOperatingProfit(periodExpenses, margin, previous, marginComparable);
         }
 
+        PnlOverviewTaxesView taxes = BuildTaxes(totals, taxBuckets);
+        PnlOverviewNetProfitView? netProfit = BuildNetProfit(totals, margin, periodExpenses, taxes);
+
         return new PnlOverviewResponse
         {
             From = filter.From ?? totals?.PeriodStart ?? default,
@@ -377,6 +458,8 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             PreviousTotals = previous,
             Kpis = BuildKpis(totals, previous),
             Margin = margin,
+            Taxes = taxes,
+            NetProfit = netProfit,
             Channels = BuildChannels(channels),
             Attention = BuildAttention(totals, products, current.ExcludedCurrencies),
             PeriodExpenses = periodExpenses,
@@ -600,6 +683,95 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             EstimatedTaxAmount = totals?.EstimatedTax,
             TaxAdjustedMarginAmount = totals?.TaxAdjustedMargin,
             IsTaxAdjustedComplete = totals?.IsTaxAdjustedMarginComplete ?? false,
+        };
+    }
+
+    private static PnlOverviewTaxesView BuildTaxes(
+        PnlSummaryRowView? totals,
+        IReadOnlyList<PnlTaxBucket> buckets)
+    {
+        List<PnlOverviewTaxLineView> lines = new();
+
+        foreach (IGrouping<(decimal UsnRate, decimal VatRate), PnlTaxBucket> group in buckets
+            .GroupBy(bucket => (UsnRate: bucket.UsnRatePercent, VatRate: bucket.VatRatePercent))
+            .OrderBy(group => group.Key.UsnRate)
+            .ThenBy(group => group.Key.VatRate))
+        {
+            decimal revenue = group.Sum(bucket => bucket.RevenueAmount);
+            decimal rawVat = group.Sum(bucket => bucket.VatAmount);
+            decimal rawUsn = group.Sum(bucket => bucket.UsnAmount);
+
+            lines.Add(new PnlOverviewTaxLineView
+            {
+                Kind = PnlTaxKind.UsnIncome,
+                RatePercent = group.Key.UsnRate,
+                BaseAmount = Math.Round(revenue - rawVat, 2, MidpointRounding.AwayFromZero),
+                Amount = Math.Round(rawUsn, 2, MidpointRounding.AwayFromZero),
+            });
+
+            if (group.Key.VatRate > 0m)
+            {
+                lines.Add(new PnlOverviewTaxLineView
+                {
+                    Kind = PnlTaxKind.Vat,
+                    RatePercent = group.Key.VatRate,
+                    BaseAmount = Math.Round(revenue, 2, MidpointRounding.AwayFromZero),
+                    Amount = Math.Round(rawVat, 2, MidpointRounding.AwayFromZero),
+                });
+            }
+        }
+
+        List<PnlOverviewTaxLineView> ordered = lines
+            .OrderBy(line => line.Kind)
+            .ThenByDescending(line => line.RatePercent)
+            .ToList();
+
+        // A period without a taxable sale still reports the profile, but there is no revenue share
+        // to measure the coverage against: the widget then shows the profile without tax lines.
+        bool hasTaxProfile = ordered.Count > 0 || totals?.EstimatedTax.HasValue == true;
+        decimal taxedRevenue = buckets.Sum(bucket => bucket.RevenueAmount);
+        decimal? coverage = totals is { RevenueAmount: > 0m } && buckets.Count > 0
+            ? Math.Round(taxedRevenue / totals.RevenueAmount.Value * 100m, 1)
+            : null;
+        bool isComplete = totals is { RevenueAmount: > 0m }
+            && taxedRevenue >= totals.RevenueAmount.Value - 0.01m;
+        decimal? totalTax = ordered.Count > 0
+            ? Math.Round(ordered.Sum(line => line.Amount), 2, MidpointRounding.AwayFromZero)
+            : hasTaxProfile ? 0m : null;
+
+        return new PnlOverviewTaxesView
+        {
+            HasTaxProfile = hasTaxProfile,
+            IsComplete = isComplete,
+            CoveragePercent = coverage,
+            Lines = ordered,
+            TotalTaxAmount = totalTax,
+        };
+    }
+
+    private static PnlOverviewNetProfitView? BuildNetProfit(
+        PnlSummaryRowView? totals,
+        PnlOverviewMarginView margin,
+        PnlOverviewPeriodExpensesView? periodExpenses,
+        PnlOverviewTaxesView taxes)
+    {
+        if (periodExpenses?.OperatingProfitAmount is not decimal operatingProfit
+            || !taxes.HasTaxProfile
+            || taxes.TotalTaxAmount is not decimal totalTax)
+        {
+            return null;
+        }
+
+        decimal amount = Math.Round(operatingProfit - totalTax, 2, MidpointRounding.AwayFromZero);
+        decimal? marginPercent = totals is { RevenueAmount: > 0m }
+            ? Math.Round(amount / totals.RevenueAmount.Value * 100m, 1)
+            : null;
+
+        return new PnlOverviewNetProfitView
+        {
+            Amount = amount,
+            MarginPercent = marginPercent,
+            IsComplete = margin.IsComplete && taxes.IsComplete,
         };
     }
 
