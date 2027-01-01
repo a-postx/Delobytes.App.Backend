@@ -200,6 +200,11 @@ public sealed class GetPnlOverviewSnapshotQueryHandler
                 maxGroups: null);
         }
 
+        IReadOnlyList<PnlTaxBucket> comparisonTaxBuckets =
+            comparisonSet != null && comparisonFilter != null
+                ? await _store.GetTaxBucketsAsync(settings.Currency, comparisonFilter, timeline, cancellationToken)
+                : Array.Empty<PnlTaxBucket>();
+
         PnlOverviewPeriodExpensesView? periodExpenses = GetPnlOverviewQueryHandler.HasProductScope(request.Filter)
             ? null
             : await GetPnlOverviewQueryHandler.BuildPeriodExpensesAsync(
@@ -225,7 +230,8 @@ public sealed class GetPnlOverviewSnapshotQueryHandler
             current,
             comparisonSet,
             periodExpenses,
-            taxBuckets);
+            taxBuckets,
+            comparisonTaxBuckets);
 
         List<PnlSummaryRowView> seriesRows = PnlSummaryProjector.BuildRows(
             seriesSet.Groups.TryGetValue(PnlSummaryGroupBy.None, out List<PnlSummaryGroup>? seriesGroupList)

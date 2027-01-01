@@ -558,6 +558,202 @@ public class GetPnlOverviewQueryHandlerTests
         response.NetProfit.IsComplete.Should().BeFalse();
     }
 
+    [Fact]
+    public async Task GetOverview_Statement_BuildsOrderedRowsWithSharesAndComparison()
+    {
+        Guid storageId = Guid.NewGuid();
+        Guid adsId = Guid.NewGuid();
+        Guid transportId = Guid.NewGuid();
+        InMemoryPnlExpenseStore expenses = new();
+
+        foreach ((Guid id, string name, int order) in new[]
+                 {
+                     (storageId, "Хранение", 10),
+                     (adsId, "Реклама", 20),
+                     (transportId, "Транспорт", 30),
+                 })
+        {
+            expenses.Categories.Add(new PnlExpenseCategory
+            {
+                Id = id,
+                Code = name,
+                Name = name,
+                IsSystem = false,
+                SortOrder = order,
+            });
+        }
+
+        AddExpense(expenses, storageId, 100m, new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 31));
+        AddExpense(expenses, adsId, 60m, new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 31));
+        AddExpense(expenses, storageId, 80m, new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31));
+        AddExpense(expenses, transportId, 30m, new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31));
+
+        List<PnlLineRow> rows = new()
+        {
+            Row(
+                new DateOnly(2026, 8, 1),
+                revenue: 1600m,
+                netRevenue: 1240m,
+                cost: 700m,
+                ChannelOne,
+                commission: -320m,
+                acquiring: -30m,
+                deliveryFee: -40m,
+                refund: -10m,
+                compensation: 50m,
+                penalty: -10m),
+            Row(
+                new DateOnly(2026, 7, 1),
+                revenue: 1000m,
+                netRevenue: 800m,
+                cost: 500m,
+                ChannelOne,
+                commission: -180m,
+                acquiring: -20m,
+                deliveryFee: -30m,
+                refund: -10m,
+                compensation: 50m,
+                penalty: -10m),
+        };
+
+        PnlOverviewResponse response = await BuildHandler(
+                new PnlReadStoreFake(rows) { AppliesPeriodFilter = true },
+                expenses,
+                SingleProfile(6m, VatType.None, new DateOnly(2026, 1, 1)))
+            .Handle(
+                new GetPnlOverviewQuery
+                {
+                    Filter = BuildFilter(),
+                    ComparisonFrom = new DateOnly(2026, 7, 1),
+                    ComparisonTo = new DateOnly(2026, 7, 31),
+                },
+                CancellationToken.None);
+
+        response.Statement.Should().NotBeNull();
+        List<PnlStatementRowView> statementRows = response.Statement!.Rows;
+
+        statementRows.Should().HaveCount(17);
+        statementRows[0].Key.Should().Be("revenue");
+        statementRows[0].Kind.Should().Be(PnlStatementRowKind.Group);
+        statementRows[0].Amount.Should().Be(1600m);
+        statementRows[0].PreviousAmount.Should().Be(1000m);
+        statementRows[0].DeltaAmount.Should().Be(600m);
+        statementRows[0].DeltaPercent.Should().Be(60m);
+        statementRows[0].ShareOfRevenue.Should().Be(100m);
+
+        PnlStatementRowView commission = statementRows.Single(row => row.Key == "commission");
+        commission.Kind.Should().Be(PnlStatementRowKind.Detail);
+        commission.ParentKey.Should().Be("revenue");
+        commission.Amount.Should().Be(-320m);
+        commission.PreviousAmount.Should().Be(-180m);
+        commission.DeltaAmount.Should().Be(-140m);
+        commission.DeltaPercent.Should().Be(-77.8m);
+        commission.ShareOfRevenue.Should().Be(-20m);
+
+        PnlStatementRowView productionCost = statementRows.Single(row => row.Key == "productionCost");
+        productionCost.Amount.Should().Be(-700m);
+        productionCost.PreviousAmount.Should().Be(-500m);
+        productionCost.DeltaAmount.Should().Be(-200m);
+        productionCost.DeltaPercent.Should().Be(-40m);
+
+        PnlStatementRowView margin = statementRows.Single(row => row.Key == "margin");
+        margin.Kind.Should().Be(PnlStatementRowKind.Total);
+        margin.Amount.Should().Be(540m);
+        margin.PreviousAmount.Should().Be(300m);
+        margin.DeltaPercent.Should().Be(80m);
+
+        PnlStatementRowView opex = statementRows.Single(row => row.Key == "opex");
+        opex.Kind.Should().Be(PnlStatementRowKind.Group);
+        opex.Amount.Should().Be(-160m);
+        opex.PreviousAmount.Should().Be(-110m);
+        opex.DeltaAmount.Should().Be(-50m);
+        opex.DeltaPercent.Should().Be(-45.5m);
+
+        PnlStatementRowView storage = statementRows.Single(row => row.Name == "Хранение");
+        storage.Key.Should().StartWith("opex:");
+        storage.ParentKey.Should().Be("opex");
+        storage.Amount.Should().Be(-100m);
+        storage.PreviousAmount.Should().Be(-80m);
+        storage.DeltaPercent.Should().Be(-25m);
+
+        PnlStatementRowView ads = statementRows.Single(row => row.Name == "Реклама");
+        ads.Amount.Should().Be(-60m);
+        ads.PreviousAmount.Should().Be(0m);
+        ads.DeltaAmount.Should().Be(-60m);
+        ads.DeltaPercent.Should().BeNull();
+
+        PnlStatementRowView transport = statementRows.Single(row => row.Name == "Транспорт");
+        transport.Amount.Should().Be(0m);
+        transport.PreviousAmount.Should().Be(-30m);
+        transport.DeltaAmount.Should().Be(30m);
+        transport.DeltaPercent.Should().Be(100m);
+
+        PnlStatementRowView operatingProfit = statementRows.Single(row => row.Key == "operatingProfit");
+        operatingProfit.Amount.Should().Be(380m);
+        operatingProfit.PreviousAmount.Should().Be(190m);
+        operatingProfit.DeltaAmount.Should().Be(190m);
+
+        PnlStatementRowView tax = statementRows.Single(row => row.Key == "tax");
+        tax.Amount.Should().Be(-96m);
+        tax.PreviousAmount.Should().Be(-60m);
+        tax.DeltaPercent.Should().Be(-60m);
+
+        PnlStatementRowView netProfit = statementRows[^1];
+        netProfit.Key.Should().Be("netProfit");
+        netProfit.Kind.Should().Be(PnlStatementRowKind.Result);
+        netProfit.Amount.Should().Be(284m);
+        netProfit.PreviousAmount.Should().Be(130m);
+        netProfit.DeltaAmount.Should().Be(154m);
+        netProfit.DeltaPercent.Should().Be(118.5m);
+        netProfit.ShareOfRevenue.Should().Be(17.8m);
+
+        response.PeriodExpenses!.Categories
+            .Should().Contain(item => item.Name == "Хранение" && item.PreviousAmount == 80m);
+    }
+
+    [Fact]
+    public async Task GetOverview_Statement_WithoutComparisonHasNoDeltasAndSkipsUnreportedComponents()
+    {
+        PnlOverviewResponse response = await BuildHandler(
+                new PnlReadStoreFake(BuildRows()) { AppliesPeriodFilter = true })
+            .Handle(new GetPnlOverviewQuery { Filter = BuildFilter() }, CancellationToken.None);
+
+        response.Statement.Should().NotBeNull();
+        List<PnlStatementRowView> rows = response.Statement!.Rows;
+
+        PnlStatementRowView revenue = rows.Single(row => row.Key == "revenue");
+        revenue.Amount.Should().Be(2000m);
+        revenue.PreviousAmount.Should().BeNull();
+        revenue.DeltaAmount.Should().BeNull();
+        revenue.DeltaPercent.Should().BeNull();
+        revenue.ShareOfRevenue.Should().Be(100m);
+
+        rows.Should().NotContain(row => row.Key == "commission");
+        rows.Should().ContainSingle(row => row.Key == "netProfit")
+            .Which.Kind.Should().Be(PnlStatementRowKind.Result);
+    }
+
+    private static void AddExpense(
+        InMemoryPnlExpenseStore expenses,
+        Guid categoryId,
+        decimal amount,
+        DateOnly from,
+        DateOnly to)
+    {
+        expenses.Entries.Add(new PnlExpenseEntry
+        {
+            Id = Guid.NewGuid(),
+            CategoryId = categoryId,
+            Amount = amount,
+            Direction = PnlEntryDirection.Expense,
+            Currency = "RUB",
+            DocumentDate = from,
+            PeriodFrom = from,
+            PeriodTo = to,
+            Source = PnlExpenseSource.Manual,
+        });
+    }
+
     private static GetPnlOverviewQueryHandler BuildHandler(
         PnlReadStoreFake store,
         IPnlExpenseStore? expenseStore = null,
@@ -652,7 +848,13 @@ public class GetPnlOverviewQueryHandlerTests
         bool costComplete = true,
         PnlLineCompleteness completeness = PnlLineCompleteness.Complete,
         int quantity = 1,
-        int returnedQuantity = 0)
+        int returnedQuantity = 0,
+        decimal? commission = null,
+        decimal? acquiring = null,
+        decimal? deliveryFee = null,
+        decimal? refund = null,
+        decimal? compensation = null,
+        decimal? penalty = null)
     {
         int soldUnits = Math.Max(0, quantity - returnedQuantity);
         decimal? unitCost = cost.HasValue && soldUnits > 0 ? cost.Value / soldUnits : null;
@@ -672,6 +874,12 @@ public class GetPnlOverviewQueryHandlerTests
             Quantity = quantity,
             ReturnedQuantity = returnedQuantity,
             RevenueAmount = revenue,
+            CommissionAmount = commission,
+            AcquiringAmount = acquiring,
+            DeliveryFeeAmount = deliveryFee,
+            RefundAmount = refund,
+            CompensationAmount = compensation,
+            PenaltyAmount = penalty,
             NetRevenueAmount = netRevenue,
             ProductionCostAmount = cost,
             ControlDifferenceAmount = 0m,

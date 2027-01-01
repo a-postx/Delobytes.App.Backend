@@ -199,6 +199,13 @@ public sealed class PnlOverviewExpenseCategoryView
     public string Name { get; set; } = default!;
 
     public decimal Amount { get; set; }
+
+    /// <summary>
+    /// Gets or sets the amount of the category in the comparison range, zero when the category had
+    /// no entries there, or null when no comparison range was requested. A previous-only category is
+    /// reported with a zero current amount so the statement can show the whole movement.
+    /// </summary>
+    public decimal? PreviousAmount { get; set; }
 }
 
 /// <summary>
@@ -271,6 +278,12 @@ public sealed class PnlOverviewResponse
     /// product, so reporting them against the selected items would produce a misleading figure.
     /// </summary>
     public PnlOverviewPeriodExpensesView? PeriodExpenses { get; set; }
+
+    /// <summary>
+    /// Gets or sets the ordered management P&amp;L statement of the period with shares and the
+    /// comparison, or null when the period holds no lines.
+    /// </summary>
+    public PnlStatementView? Statement { get; set; }
 
     /// <summary>
     /// Gets or sets the number of catalogue products the period holds. The rows themselves are not
@@ -408,6 +421,10 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             filter,
             timeline,
             cancellationToken);
+        IReadOnlyList<PnlTaxBucket> comparisonTaxBuckets =
+            comparison != null && comparisonFilter != null
+                ? await _store.GetTaxBucketsAsync(settings.Currency, comparisonFilter, timeline, cancellationToken)
+                : Array.Empty<PnlTaxBucket>();
 
         return BuildResponse(
             settings,
@@ -417,7 +434,8 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             current,
             comparison,
             periodExpenses,
-            taxBuckets);
+            taxBuckets,
+            comparisonTaxBuckets);
     }
 
     internal static PnlOverviewResponse BuildResponse(
@@ -428,7 +446,8 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
         PnlSummaryAggregationSet current,
         PnlSummaryAggregationSet? comparison,
         PnlOverviewPeriodExpensesView? periodExpenses,
-        IReadOnlyList<PnlTaxBucket> taxBuckets)
+        IReadOnlyList<PnlTaxBucket> taxBuckets,
+        IReadOnlyList<PnlTaxBucket> comparisonTaxBuckets)
     {
         PnlSummaryRowView? totals = Project(current, PnlSummaryGroupBy.None, filter).FirstOrDefault();
         PnlSummaryRowView? previous = comparison != null && comparisonFilter != null
@@ -445,7 +464,15 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
         }
 
         PnlOverviewTaxesView taxes = BuildTaxes(totals, taxBuckets);
+        PnlOverviewTaxesView previousTaxes = BuildTaxes(previous, comparisonTaxBuckets);
         PnlOverviewNetProfitView? netProfit = BuildNetProfit(totals, margin, periodExpenses, taxes);
+        PnlStatementView? statement = PnlStatementBuilder.Build(
+            totals,
+            previous,
+            taxes,
+            previousTaxes,
+            periodExpenses,
+            netProfit);
 
         return new PnlOverviewResponse
         {
@@ -463,6 +490,7 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             Channels = BuildChannels(channels),
             Attention = BuildAttention(totals, products, current.ExcludedCurrencies),
             PeriodExpenses = periodExpenses,
+            Statement = statement,
             ProductCount = products.Count(row => row.ProductId.HasValue),
             ExcludedByCurrency = current.ExcludedCurrencies.Sum(exclusion => exclusion.Lines),
             ExcludedCurrencies = current.ExcludedCurrencies,
@@ -525,23 +553,56 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
         PnlExpensePeriodTotal total = PnlExpenseCalculator.BuildTotal(
             ToAmountDictionary(currentAmounts),
             categoriesById);
-        decimal? previousTotal = hasComparison
-            ? PnlExpenseCalculator.BuildTotal(ToAmountDictionary(previousAmounts), categoriesById).Amount
+        PnlExpensePeriodTotal? previousTotal = hasComparison
+            ? PnlExpenseCalculator.BuildTotal(ToAmountDictionary(previousAmounts), categoriesById)
             : null;
+
+        Dictionary<Guid, decimal> currentByCategory = total.Categories.ToDictionary(
+            item => item.CategoryId,
+            item => item.Amount);
+        Dictionary<Guid, decimal> previousByCategory = previousTotal?.Categories.ToDictionary(
+            item => item.CategoryId,
+            item => item.Amount) ?? new Dictionary<Guid, decimal>();
+
+        List<PnlOverviewExpenseCategoryView> categoryViews = total.Categories
+            .Select(item => new PnlOverviewExpenseCategoryView
+            {
+                CategoryId = item.CategoryId,
+                Name = item.Name,
+                Amount = item.Amount,
+                PreviousAmount = hasComparison
+                    ? previousByCategory.GetValueOrDefault(item.CategoryId)
+                    : null,
+            })
+            .ToList();
+
+        if (previousTotal != null)
+        {
+            // A category that only existed in the comparison range still belongs to the statement:
+            // its current amount is zero, so the movement of the whole expense block adds up.
+            foreach (PnlExpenseCategoryTotal previousCategory in previousTotal.Categories)
+            {
+                if (currentByCategory.ContainsKey(previousCategory.CategoryId))
+                {
+                    continue;
+                }
+
+                categoryViews.Add(new PnlOverviewExpenseCategoryView
+                {
+                    CategoryId = previousCategory.CategoryId,
+                    Name = previousCategory.Name,
+                    Amount = 0m,
+                    PreviousAmount = previousCategory.Amount,
+                });
+            }
+        }
 
         return new PnlOverviewPeriodExpensesView
         {
             TotalAmount = total.Amount,
-            PreviousTotalAmount = previousTotal,
-            DeltaPercent = PercentDelta(total.Amount, previousTotal),
-            Categories = total.Categories
-                .Select(item => new PnlOverviewExpenseCategoryView
-                {
-                    CategoryId = item.CategoryId,
-                    Name = item.Name,
-                    Amount = item.Amount,
-                })
-                .ToList(),
+            PreviousTotalAmount = previousTotal?.Amount,
+            DeltaPercent = PercentDelta(total.Amount, previousTotal?.Amount),
+            Categories = categoryViews,
         };
     }
 
