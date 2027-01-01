@@ -16,13 +16,15 @@ public interface IOrderLineCostStore
         CancellationToken cancellationToken);
 
     /// <summary>
-    /// Stores <paramref name="cost"/> only when it is newer than the stored one. The comparison must
+    /// Stores the incoming costs only when they are newer than the stored ones. The comparison must
     /// be part of the write, not a read followed by a blind write: two consumers can resolve the same
-    /// line concurrently, and a row version alone does not order them. An implementation is free to
-    /// retry a lost insert race, but it must never overwrite an equal or newer <c>ResolvedAt</c>.
+    /// line concurrently, and a row version alone does not order them. An equal or older
+    /// <c>ResolvedAt</c> must never overwrite the stored row.
     /// </summary>
-    /// <param name="cost">The incoming cost result.</param>
+    /// <param name="costs">Incoming cost results of one event; duplicate line identifiers are resolved to the newest result.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>True when the incoming result was written; false when an equal or newer one exists.</returns>
-    public Task<bool> TryUpsertNewerAsync(OrderLineCost cost, CancellationToken cancellationToken);
+    /// <returns>Identifiers of the rows actually written; omitted results were equal to or older than the stored row.</returns>
+    public Task<IReadOnlyList<Guid>> UpsertNewerAsync(
+        IReadOnlyCollection<OrderLineCost> costs,
+        CancellationToken cancellationToken);
 }

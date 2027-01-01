@@ -1,9 +1,14 @@
+using System.Globalization;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
+using System.Text;
+using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Finance.Application.Aggregation;
 using Delobytes.App.Backend.Finance.Application.Attribution;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
 using Delobytes.App.Backend.Finance.Application.Models;
+using Delobytes.App.Backend.Finance.Application.Queries;
 using Delobytes.App.Backend.Finance.Application.ReadModels;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 using Delobytes.App.Backend.Finance.Domain.Enums;
@@ -86,6 +91,311 @@ public class PnlReadStore : IPnlReadStore
         {
             yield return row;
         }
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyDictionary<PnlSummaryGroupBy, List<PnlSummaryGroup>>> GetSummaryGroupsAsync(
+        string currency,
+        PnlLineFilter filter,
+        IReadOnlyList<PnlSummaryGroupBy> groupBys,
+        PnlPeriodGranularity granularity,
+        TaxProfileTimeline timeline,
+        CancellationToken cancellationToken)
+    {
+        EnsureTenant();
+        ArgumentNullException.ThrowIfNull(timeline);
+
+        List<PnlSummaryGroupBy> axes = groupBys.Distinct().ToList();
+        Dictionary<PnlSummaryGroupBy, List<PnlSummaryGroup>> groups = axes
+            .ToDictionary(axis => axis, _ => new List<PnlSummaryGroup>());
+
+        if (axes.Count == 0)
+        {
+            return groups;
+        }
+
+        (string sql, object[] parameters) = BuildSummaryGroupsSql(
+            _tenantContext.TenantId!.Value,
+            currency,
+            filter,
+            axes,
+            granularity,
+            timeline);
+
+        List<PnlSummaryGroupAggregate> aggregates = await _context.Database
+            .SqlQueryRaw<PnlSummaryGroupAggregate>(sql, parameters)
+            .ToListAsync(cancellationToken);
+
+        Dictionary<PnlSummaryGroupBy, Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroupAggregate>> merged =
+            axes.ToDictionary(
+                axis => axis,
+                _ => new Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroupAggregate>());
+
+        foreach (PnlSummaryGroupAggregate aggregate in aggregates)
+        {
+            foreach (PnlSummaryGroupBy axis in axes)
+            {
+                Guid? groupId = axis switch
+                {
+                    PnlSummaryGroupBy.Channel => aggregate.ChannelId,
+                    PnlSummaryGroupBy.Product => aggregate.ProductId,
+                    _ => null,
+                };
+
+                (Guid? GroupId, DateOnly PeriodStart) key = (groupId, aggregate.PeriodStart);
+                Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroupAggregate> axisGroups = merged[axis];
+
+                if (!axisGroups.TryGetValue(key, out PnlSummaryGroupAggregate? target))
+                {
+                    target = new PnlSummaryGroupAggregate { PeriodStart = aggregate.PeriodStart };
+                    axisGroups.Add(key, target);
+                }
+
+                target.Add(aggregate);
+            }
+        }
+
+        foreach (PnlSummaryGroupBy axis in axes)
+        {
+            foreach (KeyValuePair<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroupAggregate> pair in merged[axis])
+            {
+                PnlSummaryGroup group = new PnlSummaryGroup(pair.Key.GroupId, pair.Key.PeriodStart);
+                group.ApplyAggregate(pair.Value);
+                groups[axis].Add(group);
+            }
+        }
+
+        return groups;
+    }
+
+    /// <summary>
+    /// Builds the grouped aggregate statement. Internal so tests can pin that the sums, the period
+    /// buckets and every filter run in SQL rather than over a materialised stream of lines.
+    /// </summary>
+    internal (string Sql, object[] Parameters) BuildSummaryGroupsSql(
+        Guid tenantId,
+        string currency,
+        PnlLineFilter filter,
+        IReadOnlyList<PnlSummaryGroupBy> groupBys,
+        PnlPeriodGranularity granularity,
+        TaxProfileTimeline timeline)
+    {
+        List<object> parameters = new();
+
+        string Parameter(object value)
+        {
+            parameters.Add(value);
+            return "{" + (parameters.Count - 1).ToString(CultureInfo.InvariantCulture) + "}";
+        }
+
+        bool groupByChannel = groupBys.Contains(PnlSummaryGroupBy.Channel);
+        bool groupByProduct = groupBys.Contains(PnlSummaryGroupBy.Product);
+
+        string bucketExpression = granularity switch
+        {
+            PnlPeriodGranularity.Day => "COALESCE(l.\"SaleDate\", l.\"FinancialPeriodFrom\")",
+            PnlPeriodGranularity.Week =>
+                "(date_trunc('week', COALESCE(l.\"SaleDate\", l.\"FinancialPeriodFrom\")::timestamp))::date",
+            PnlPeriodGranularity.Month =>
+                "(date_trunc('month', COALESCE(l.\"SaleDate\", l.\"FinancialPeriodFrom\")::timestamp))::date",
+            _ => "DATE '0001-01-01'",
+        };
+
+        string estimatedTaxExpression = BuildEstimatedTaxExpression(timeline, Parameter);
+
+        StringBuilder conditions = new();
+        conditions.Append($"l.\"TenantId\" = {Parameter(tenantId)}");
+        conditions.Append($" AND l.\"Currency\" = {Parameter(currency)}");
+
+        if (filter.ChannelId.HasValue)
+        {
+            conditions.Append($" AND r.\"ChannelId\" = {Parameter(filter.ChannelId.Value)}");
+        }
+
+        if (filter.ProductId.HasValue)
+        {
+            conditions.Append($" AND COALESCE(r.\"ProductId\", c.\"ProductId\") = {Parameter(filter.ProductId.Value)}");
+        }
+
+        if (filter.ProductIds is { Count: > 0 })
+        {
+            List<string> placeholders = filter.ProductIds.Select(id => Parameter(id)).ToList();
+            conditions.Append(
+                $" AND COALESCE(r.\"ProductId\", c.\"ProductId\") IN ({string.Join(", ", placeholders)})");
+        }
+
+        if (filter.ChannelProductId.HasValue)
+        {
+            conditions.Append($" AND r.\"ChannelProductId\" = {Parameter(filter.ChannelProductId.Value)}");
+        }
+
+        if (filter.From.HasValue)
+        {
+            conditions.Append(
+                $" AND COALESCE(l.\"SaleDate\", l.\"FinancialPeriodFrom\") >= {Parameter(filter.From.Value)}");
+        }
+
+        if (filter.To.HasValue)
+        {
+            conditions.Append(
+                $" AND COALESCE(l.\"SaleDate\", l.\"FinancialPeriodFrom\") <= {Parameter(filter.To.Value)}");
+        }
+
+        if (filter.State.HasValue)
+        {
+            conditions.Append($" AND l.\"State\" = {Parameter(filter.State.Value.ToString())}");
+        }
+
+        if (filter.CompletenessStates is { Count: > 0 })
+        {
+            List<string> placeholders = filter.CompletenessStates.Select(state => Parameter(state.ToString())).ToList();
+            conditions.Append($" AND l.\"CompletenessState\" IN ({string.Join(", ", placeholders)})");
+        }
+
+        conditions.Append(" AND COALESCE(l.\"SaleDate\", l.\"FinancialPeriodFrom\") IS NOT NULL");
+
+        string channelSelect = groupByChannel ? "\"ChannelId\"" : "NULL::uuid";
+        string productSelect = groupByProduct ? "\"ProductId\"" : "NULL::uuid";
+        string groupByColumns = groupByChannel
+            ? groupByProduct ? "\"Bucket\", \"ChannelId\", \"ProductId\"" : "\"Bucket\", \"ChannelId\""
+            : groupByProduct ? "\"Bucket\", \"ProductId\"" : "\"Bucket\"";
+
+        string sql =
+            $"""
+            WITH lines AS (
+                SELECT
+                    COALESCE(l."SaleDate", l."FinancialPeriodFrom") AS "PeriodDate",
+                    {bucketExpression} AS "Bucket",
+                    r."ChannelId" AS "ChannelId",
+                    COALESCE(r."ProductId", c."ProductId") AS "ProductId",
+                    l."RevenueAmount" AS "RevenueAmount",
+                    l."CommissionAmount" AS "CommissionAmount",
+                    l."AcquiringAmount" AS "AcquiringAmount",
+                    l."DeliveryFeeAmount" AS "DeliveryFeeAmount",
+                    l."RefundAmount" AS "RefundAmount",
+                    l."CompensationAmount" AS "CompensationAmount",
+                    l."PenaltyAmount" AS "PenaltyAmount",
+                    l."NetRevenueAmount" AS "NetRevenueAmount",
+                    l."ControlDifferenceAmount" AS "ControlDifferenceAmount",
+                    l."ProductionCostAmount" AS "ProductionCostAmount",
+                    l."CompletenessState" AS "CompletenessState",
+                    r."Quantity" AS "Quantity",
+                    CASE
+                        WHEN l."SaleDate" IS NOT NULL
+                        THEN GREATEST(0, r."Quantity" - l."ReturnedQuantity")
+                        ELSE 0
+                    END AS "SoldUnits",
+                    CASE
+                        WHEN l."SaleDate" IS NOT NULL AND r."Quantity" - l."ReturnedQuantity" > 0
+                        THEN CASE
+                                 WHEN l."NetRevenueAmount" IS NOT NULL
+                                     AND l."ProductionCostAmount" IS NOT NULL
+                                     AND l."ProductionCostIsComplete" = TRUE
+                                 THEN l."NetRevenueAmount" - l."ProductionCostAmount"
+                                 ELSE NULL
+                             END
+                        ELSE l."NetRevenueAmount"
+                    END AS "Margin",
+                    {estimatedTaxExpression} AS "EstimatedTax"
+                FROM finance."PnlLines" AS l
+                INNER JOIN finance."OrderLineRefs" AS r
+                    ON l."OrderLineId" = r."OrderLineId"
+                    AND r."TenantId" = {Parameter(tenantId)}
+                LEFT JOIN finance."OrderLineCosts" AS c
+                    ON l."OrderLineId" = c."OrderLineId"
+                    AND c."TenantId" = {Parameter(tenantId)}
+                WHERE {conditions}
+            ),
+            enriched AS (
+                SELECT
+                    lines.*,
+                    CASE
+                        WHEN "Margin" IS NOT NULL AND "EstimatedTax" IS NOT NULL
+                        THEN "Margin" - "EstimatedTax"
+                        ELSE NULL
+                    END AS "TaxAdjustedMargin"
+                FROM lines
+            )
+            SELECT
+                "Bucket" AS "PeriodStart",
+                {channelSelect} AS "ChannelId",
+                {productSelect} AS "ProductId",
+                COUNT(*)::int AS "Lines",
+                SUM("RevenueAmount") AS "RevenueAmount",
+                SUM("CommissionAmount") AS "CommissionAmount",
+                SUM("AcquiringAmount") AS "AcquiringAmount",
+                SUM("DeliveryFeeAmount") AS "DeliveryFeeAmount",
+                SUM("RefundAmount") AS "RefundAmount",
+                SUM("CompensationAmount") AS "CompensationAmount",
+                SUM("PenaltyAmount") AS "PenaltyAmount",
+                SUM("NetRevenueAmount") AS "NetRevenueAmount",
+                SUM("ProductionCostAmount") AS "ProductionCostAmount",
+                SUM("EstimatedTax") AS "EstimatedTax",
+                SUM("Margin") AS "Margin",
+                SUM("Margin") FILTER (WHERE "SoldUnits" > 0) AS "MarginFromSalesAmount",
+                SUM("Margin") FILTER (WHERE "SoldUnits" = 0) AS "MarginWithoutSaleAmount",
+                SUM("TaxAdjustedMargin") AS "TaxAdjustedMargin",
+                SUM("ControlDifferenceAmount") AS "ControlDifferenceAmount",
+                COALESCE(SUM("Quantity"), 0)::int AS "QuantityOrdered",
+                COALESCE(SUM("SoldUnits"), 0)::int AS "QuantitySold",
+                COUNT(*) FILTER (WHERE "Margin" IS NOT NULL)::int AS "LinesWithMargin",
+                COUNT(*) FILTER (WHERE "TaxAdjustedMargin" IS NOT NULL)::int AS "LinesWithTaxAdjustedMargin",
+                COALESCE(SUM("RevenueAmount") FILTER (WHERE "Margin" IS NOT NULL), 0) AS "RevenueWithMarginAmount",
+                COALESCE(SUM("ProductionCostAmount") FILTER (WHERE "Margin" IS NOT NULL), 0) AS "ProductionCostWithMarginAmount",
+                COALESCE(SUM("NetRevenueAmount") FILTER (WHERE "Margin" IS NOT NULL), 0) AS "NetRevenueWithMarginAmount",
+                COALESCE(SUM("RevenueAmount") FILTER (WHERE "Margin" IS NULL), 0) AS "RevenueWithoutCostAmount",
+                COALESCE(SUM("NetRevenueAmount") FILTER (WHERE "Margin" IS NULL), 0) AS "NetRevenueWithoutCostAmount",
+                COALESCE(SUM("RevenueAmount") FILTER (WHERE "TaxAdjustedMargin" IS NOT NULL), 0) AS "RevenueWithTaxAdjustedMarginAmount",
+                COALESCE(SUM("NetRevenueAmount") FILTER (WHERE "TaxAdjustedMargin" IS NOT NULL), 0) AS "NetRevenueWithTaxAdjustedMarginAmount",
+                COALESCE(SUM("RevenueAmount") FILTER (WHERE "CompletenessState" IN ('Provisional', 'Overdue')), 0) AS "ProvisionalRevenueAmount",
+                COUNT(*) FILTER (WHERE "CompletenessState" = 'Overdue')::int AS "OverdueLines",
+                COALESCE(SUM("RevenueAmount") FILTER (WHERE "CompletenessState" = 'Overdue'), 0) AS "OverdueRevenueAmount",
+                COALESCE(SUM("RevenueAmount") FILTER (WHERE "CompletenessState" = 'ClosedWithException'), 0) AS "ClosedWithExceptionRevenueAmount",
+                MAX(CASE "CompletenessState"
+                        WHEN 'Overdue' THEN 3
+                        WHEN 'Provisional' THEN 2
+                        WHEN 'ClosedWithException' THEN 1
+                        ELSE 0
+                    END)::int AS "CompletenessSeverity",
+                MIN("PeriodDate") AS "EarliestPeriodDate",
+                MAX("PeriodDate") AS "LatestPeriodDate"
+            FROM enriched
+            GROUP BY {groupByColumns}
+            """;
+
+        return (sql, parameters.ToArray());
+    }
+
+    // The timeline is tiny and changes rarely, so the whole profile lookup is inlined as a CASE
+    // over the ordered ValidFrom bounds. A lateral subquery over the same list would be evaluated
+    // per row above the parallel scan and would also keep the aggregate from running in parallel.
+    private static string BuildEstimatedTaxExpression(
+        TaxProfileTimeline timeline,
+        Func<object, string> parameter)
+    {
+        if (timeline.Profiles.Count == 0)
+        {
+            return "CASE WHEN l.\"SaleDate\" IS NULL THEN 0::numeric ELSE NULL END";
+        }
+
+        StringBuilder expression = new();
+        expression.Append("CASE WHEN l.\"SaleDate\" IS NULL THEN 0::numeric ");
+        expression.Append("WHEN l.\"RevenueAmount\" IS NULL THEN NULL ");
+
+        for (int index = timeline.Profiles.Count - 1; index >= 0; index--)
+        {
+            TenantTaxProfileSnapshot profile = timeline.Profiles[index];
+            string validFrom = parameter(profile.ValidFrom);
+            string vat = parameter(PnlTaxCalculator.VatRate(profile.Vat));
+            string rate = parameter(profile.RatePercent);
+
+            expression.Append(
+                $"WHEN l.\"SaleDate\" >= {validFrom} THEN (l.\"RevenueAmount\" - l.\"RevenueAmount\" * {vat} / (100 + {vat})) * {rate} / 100 ");
+        }
+
+        expression.Append("ELSE NULL END");
+
+        return expression.ToString();
     }
 
     /// <inheritdoc/>

@@ -20,6 +20,11 @@ public sealed class TaxProfileTimeline
     }
 
     /// <summary>
+    /// Gets the profiles ordered by <c>ValidFrom</c>, the order the SQL profile lookup indexes them by.
+    /// </summary>
+    public IReadOnlyList<TenantTaxProfileSnapshot> Profiles => _profiles;
+
+    /// <summary>
     /// Returns the profile with the greatest <c>ValidFrom</c> that is not after the date.
     /// </summary>
     /// <param name="date">Calendar date of the tenant.</param>

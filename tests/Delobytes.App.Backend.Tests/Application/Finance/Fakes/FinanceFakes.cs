@@ -126,10 +126,14 @@ internal sealed class InMemoryOrderLineRefStore : IOrderLineRefStore
 {
     public Dictionary<Guid, OrderLineRef> Refs { get; } = new Dictionary<Guid, OrderLineRef>();
 
+    public int LoadCalls { get; private set; }
+
     public Task<IReadOnlyList<OrderLineRef>> LoadAsync(
         IReadOnlyCollection<Guid> orderLineIds,
         CancellationToken cancellationToken)
     {
+        LoadCalls++;
+
         IReadOnlyList<OrderLineRef> result = Refs.Values
             .Where(r => orderLineIds.Contains(r.OrderLineId))
             .ToList();
@@ -169,6 +173,8 @@ internal sealed class InMemoryOrderLineCostStore : IOrderLineCostStore
 {
     public Dictionary<Guid, OrderLineCost> Costs { get; } = new Dictionary<Guid, OrderLineCost>();
 
+    public int UpsertCalls { get; private set; }
+
     public Task<IReadOnlyList<OrderLineCost>> LoadAsync(
         IReadOnlyCollection<Guid> orderLineIds,
         CancellationToken cancellationToken)
@@ -180,17 +186,29 @@ internal sealed class InMemoryOrderLineCostStore : IOrderLineCostStore
         return Task.FromResult(result);
     }
 
-    public Task<bool> TryUpsertNewerAsync(OrderLineCost cost, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<Guid>> UpsertNewerAsync(
+        IReadOnlyCollection<OrderLineCost> costs,
+        CancellationToken cancellationToken)
     {
-        if (Costs.TryGetValue(cost.OrderLineId, out OrderLineCost? existing)
-            && existing.ResolvedAt >= cost.ResolvedAt)
+        UpsertCalls++;
+
+        List<Guid> accepted = new();
+
+        foreach (OrderLineCost cost in costs
+                     .GroupBy(c => c.OrderLineId)
+                     .Select(group => group.OrderByDescending(c => c.ResolvedAt).First()))
         {
-            return Task.FromResult(false);
+            if (Costs.TryGetValue(cost.OrderLineId, out OrderLineCost? existing)
+                && existing.ResolvedAt >= cost.ResolvedAt)
+            {
+                continue;
+            }
+
+            Costs[cost.OrderLineId] = cost;
+            accepted.Add(cost.OrderLineId);
         }
 
-        Costs[cost.OrderLineId] = cost;
-
-        return Task.FromResult(true);
+        return Task.FromResult<IReadOnlyList<Guid>>(accepted);
     }
 }
 

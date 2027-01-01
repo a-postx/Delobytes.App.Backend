@@ -193,13 +193,16 @@ public sealed class GetMarginDashboardQueryHandler : IRequestHandler<GetMarginDa
     private const decimal MarginCoverageWarnPercent = 90m;
 
     private readonly IPnlReadStore _store;
+    private readonly IPnlReadSnapshot _readSnapshot;
     private readonly ITenantSettingsProvider _settingsProvider;
 
     public GetMarginDashboardQueryHandler(
         IPnlReadStore store,
+        IPnlReadSnapshot readSnapshot,
         ITenantSettingsProvider settingsProvider)
     {
         _store = store;
+        _readSnapshot = readSnapshot;
         _settingsProvider = settingsProvider;
     }
 
@@ -223,24 +226,11 @@ public sealed class GetMarginDashboardQueryHandler : IRequestHandler<GetMarginDa
                 request.Filter.Completeness ?? PnlCompletenessFilter.All),
         };
 
-        PnlSummaryAggregationSet current = await PnlSummaryAggregator.AggregateAsync(
-            _store,
-            _settingsProvider,
-            settings.Currency,
-            filter,
-            new[] { PnlSummaryGroupBy.None, PnlSummaryGroupBy.Channel },
-            PnlPeriodGranularity.Total,
-            maxGroups: null,
-            cancellationToken);
-
-        PnlSummaryRowView? totals = Project(current, PnlSummaryGroupBy.None, filter).FirstOrDefault();
-        List<PnlSummaryRowView> channelRows = Project(current, PnlSummaryGroupBy.Channel, filter);
-
-        PnlSummaryRowView? previous = null;
+        PnlLineFilter? comparisonFilter = null;
 
         if (request.ComparisonFrom.HasValue && request.ComparisonTo.HasValue)
         {
-            PnlLineFilter comparisonFilter = new()
+            comparisonFilter = new PnlLineFilter
             {
                 ChannelId = filter.ChannelId,
                 ProductId = filter.ProductId,
@@ -250,26 +240,103 @@ public sealed class GetMarginDashboardQueryHandler : IRequestHandler<GetMarginDa
                 To = request.ComparisonTo,
                 CompletenessStates = filter.CompletenessStates,
             };
+        }
 
-            PnlSummaryAggregationSet comparison = await PnlSummaryAggregator.AggregateAsync(
-                _store,
-                _settingsProvider,
+        DateOnly seriesFrom = filter.From ?? filter.To ?? default;
+        DateOnly seriesTo = filter.To ?? filter.From ?? default;
+        PnlPeriodGranularity granularity = request.Horizon switch
+        {
+            MarginHorizon.Week => PnlPeriodGranularity.Week,
+            MarginHorizon.Day => PnlPeriodGranularity.Day,
+            _ => PnlPeriodGranularity.Month,
+        };
+
+        PnlLineFilter seriesFilter = new()
+        {
+            ChannelId = filter.ChannelId,
+            ProductId = filter.ProductId,
+            ProductIds = filter.ProductIds,
+            ChannelProductId = filter.ChannelProductId,
+            From = seriesFrom,
+            To = seriesTo,
+            CompletenessStates = filter.CompletenessStates,
+        };
+        PnlSummaryGroupBy[] seriesAxes = { PnlSummaryGroupBy.None, PnlSummaryGroupBy.Channel };
+
+        TaxProfileTimeline timeline = await PnlViewFactory.LoadTimelineAsync(
+            _settingsProvider,
+            cancellationToken);
+
+        await using IAsyncDisposable snapshot = await _readSnapshot.BeginAsync(cancellationToken);
+
+        IReadOnlyList<PnlProductAdjustment> adjustments = await _store.GetProductAdjustmentsAsync(
+            filter,
+            cancellationToken);
+        IReadOnlyDictionary<PnlSummaryGroupBy, List<PnlSummaryGroup>> seriesGroups =
+            await _store.GetSummaryGroupsAsync(
+                settings.Currency,
+                seriesFilter,
+                seriesAxes,
+                granularity,
+                timeline,
+                cancellationToken);
+        PnlSummaryAggregationSet seriesSet = PnlSummaryAggregator.BuildSet(
+            seriesGroups,
+            adjustments,
+            lineExclusions: null,
+            settings.Currency,
+            seriesFilter,
+            seriesAxes,
+            granularity,
+            maxGroups: null);
+
+        List<PnlSummaryGroup> channelSeriesGroups = seriesSet.Groups.TryGetValue(
+            PnlSummaryGroupBy.Channel,
+            out List<PnlSummaryGroup>? channelGroups)
+            ? channelGroups
+            : new List<PnlSummaryGroup>();
+        (PnlSummaryGroup? totalGroup, List<PnlSummaryGroup> periodChannelGroups) =
+            RollUpToTotal(channelSeriesGroups);
+
+        PnlSummaryRowView? totals = totalGroup == null
+            ? null
+            : ProjectTotal(new[] { totalGroup }, PnlSummaryGroupBy.None, filter).FirstOrDefault();
+        List<PnlSummaryRowView> channelRows = ProjectTotal(periodChannelGroups, PnlSummaryGroupBy.Channel, filter);
+
+        PnlSummaryRowView? previous = null;
+
+        if (comparisonFilter != null)
+        {
+            IReadOnlyList<PnlProductAdjustment> comparisonAdjustments =
+                await _store.GetProductAdjustmentsAsync(comparisonFilter, cancellationToken);
+            IReadOnlyDictionary<PnlSummaryGroupBy, List<PnlSummaryGroup>> comparisonGroups =
+                await _store.GetSummaryGroupsAsync(
+                    settings.Currency,
+                    comparisonFilter,
+                    new[] { PnlSummaryGroupBy.None },
+                    PnlPeriodGranularity.Total,
+                    timeline,
+                    cancellationToken);
+            PnlSummaryAggregationSet comparison = PnlSummaryAggregator.BuildSet(
+                comparisonGroups,
+                comparisonAdjustments,
+                lineExclusions: null,
                 settings.Currency,
                 comparisonFilter,
                 new[] { PnlSummaryGroupBy.None },
                 PnlPeriodGranularity.Total,
-                maxGroups: null,
-                cancellationToken);
+                maxGroups: null);
 
             previous = Project(comparison, PnlSummaryGroupBy.None, comparisonFilter).FirstOrDefault();
         }
 
-        PnlMarginDashboardSeriesView series = await BuildSeriesAsync(
+        PnlMarginDashboardSeriesView series = BuildSeriesView(
             request,
-            filter,
-            settings.Currency,
-            channelRows,
-            cancellationToken);
+            seriesSet,
+            seriesFrom,
+            seriesTo,
+            granularity,
+            channelRows);
 
         return new PnlMarginDashboardResponse
         {
@@ -283,6 +350,38 @@ public sealed class GetMarginDashboardQueryHandler : IRequestHandler<GetMarginDa
             Channels = BuildChannels(channelRows, totals),
             Series = series,
         };
+    }
+
+    private static (PnlSummaryGroup? Total, List<PnlSummaryGroup> Channels) RollUpToTotal(
+        IReadOnlyList<PnlSummaryGroup> channelSeriesGroups)
+    {
+        Dictionary<Guid?, PnlSummaryGroup> channels = new();
+        PnlSummaryGroup? total = null;
+
+        foreach (PnlSummaryGroup group in channelSeriesGroups)
+        {
+            if (group.IsEmptyPeriod)
+            {
+                continue;
+            }
+
+            if (!channels.TryGetValue(group.GroupId, out PnlSummaryGroup? channel))
+            {
+                channel = new PnlSummaryGroup(group.GroupId, DateOnly.MinValue);
+                channels.Add(group.GroupId, channel);
+            }
+
+            channel.Merge(group);
+
+            if (total == null)
+            {
+                total = new PnlSummaryGroup(null, DateOnly.MinValue);
+            }
+
+            total.Merge(group);
+        }
+
+        return (total, channels.Values.ToList());
     }
 
     private static List<PnlSummaryRowView> Project(
@@ -300,43 +399,27 @@ public sealed class GetMarginDashboardQueryHandler : IRequestHandler<GetMarginDa
             filter.To);
     }
 
-    private async Task<PnlMarginDashboardSeriesView> BuildSeriesAsync(
-        GetMarginDashboardQuery request,
-        PnlLineFilter periodFilter,
-        string currency,
-        List<PnlSummaryRowView> periodChannels,
-        CancellationToken cancellationToken)
+    private static List<PnlSummaryRowView> ProjectTotal(
+        IReadOnlyList<PnlSummaryGroup> groups,
+        PnlSummaryGroupBy groupBy,
+        PnlLineFilter filter)
     {
-        DateOnly seriesFrom = periodFilter.From ?? periodFilter.To ?? default;
-        DateOnly seriesTo = periodFilter.To ?? periodFilter.From ?? default;
-        PnlPeriodGranularity granularity = request.Horizon switch
-        {
-            MarginHorizon.Week => PnlPeriodGranularity.Week,
-            MarginHorizon.Day => PnlPeriodGranularity.Day,
-            _ => PnlPeriodGranularity.Month,
-        };
+        return PnlSummaryProjector.BuildRows(
+            groups,
+            groupBy,
+            PnlPeriodGranularity.Total,
+            filter.From,
+            filter.To);
+    }
 
-        PnlLineFilter seriesFilter = new()
-        {
-            ChannelId = periodFilter.ChannelId,
-            ProductId = periodFilter.ProductId,
-            ProductIds = periodFilter.ProductIds,
-            ChannelProductId = periodFilter.ChannelProductId,
-            From = seriesFrom,
-            To = seriesTo,
-            CompletenessStates = periodFilter.CompletenessStates,
-        };
-
-        PnlSummaryAggregationSet seriesSet = await PnlSummaryAggregator.AggregateAsync(
-            _store,
-            _settingsProvider,
-            currency,
-            seriesFilter,
-            new[] { PnlSummaryGroupBy.None, PnlSummaryGroupBy.Channel },
-            granularity,
-            maxGroups: null,
-            cancellationToken);
-
+    private static PnlMarginDashboardSeriesView BuildSeriesView(
+        GetMarginDashboardQuery request,
+        PnlSummaryAggregationSet seriesSet,
+        DateOnly seriesFrom,
+        DateOnly seriesTo,
+        PnlPeriodGranularity granularity,
+        List<PnlSummaryRowView> periodChannels)
+    {
         List<PnlSummaryRowView> totalRows = PnlSummaryProjector.BuildRows(
             seriesSet.Groups.TryGetValue(PnlSummaryGroupBy.None, out List<PnlSummaryGroup>? totalGroups)
                 ? totalGroups

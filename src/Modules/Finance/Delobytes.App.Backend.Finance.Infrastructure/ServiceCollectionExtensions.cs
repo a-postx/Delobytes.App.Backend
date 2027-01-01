@@ -50,6 +50,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPnlExpectationStore, PnlExpectationStore>();
         services.AddScoped<IPnlLineStore, PnlLineStore>();
         services.AddScoped<IPnlReadStore, PnlReadStore>();
+        services.AddScoped<IPnlReadSnapshot, FinanceReadSnapshot>();
         services.AddScoped<IPnlFeedStateStore, PnlFeedStateStore>();
         services.AddScoped<IPnlExpenseStore, PnlExpenseStore>();
         services.AddScoped<JournalAppender>();

@@ -1,5 +1,7 @@
 using System.Runtime.CompilerServices;
+using Delobytes.App.Backend.Finance.Application.Aggregation;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
+using Delobytes.App.Backend.Finance.Application.Queries;
 using Delobytes.App.Backend.Finance.Application.ReadModels;
 
 namespace Delobytes.App.Backend.Tests.Application.Finance.Fakes;
@@ -54,11 +56,17 @@ internal sealed class PnlReadStoreFake : IPnlReadStore
     /// <summary>Gets the filter the handler used to read product adjustments.</summary>
     public PnlLineFilter? LastProductAdjustmentFilter { get; private set; }
 
-    /// <summary>Gets the number of times the summary stream was opened.</summary>
-    public int StreamCount { get; private set; }
+    /// <summary>Gets the number of times the aggregated summary was requested.</summary>
+    public int SummaryReads { get; private set; }
 
-    /// <summary>Gets the number of rows the handler pulled from the stream.</summary>
-    public int PulledRows { get; private set; }
+    /// <summary>Gets the number of times product adjustments were requested.</summary>
+    public int AdjustmentReads { get; private set; }
+
+    /// <summary>Gets the number of times currency exclusions were requested.</summary>
+    public int ExclusionReads { get; private set; }
+
+    /// <summary>Gets the number of rows the fake folded into summary groups.</summary>
+    public int SummarizedRows { get; private set; }
 
     public Task<PnlLinePage> GetLinesAsync(
         string currency,
@@ -81,6 +89,7 @@ internal sealed class PnlReadStoreFake : IPnlReadStore
         CancellationToken cancellationToken)
     {
         LastCurrencyFilter = filter;
+        ExclusionReads++;
 
         return Task.FromResult(CurrencyExclusions);
     }
@@ -91,8 +100,96 @@ internal sealed class PnlReadStoreFake : IPnlReadStore
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         LastFilter = filter;
-        StreamCount++;
 
+        foreach (PnlLineRow row in SelectRows(filter))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            yield return row;
+        }
+
+        await Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyDictionary<PnlSummaryGroupBy, List<PnlSummaryGroup>>> GetSummaryGroupsAsync(
+        string currency,
+        PnlLineFilter filter,
+        IReadOnlyList<PnlSummaryGroupBy> groupBys,
+        PnlPeriodGranularity granularity,
+        TaxProfileTimeline timeline,
+        CancellationToken cancellationToken)
+    {
+        LastFilter = filter;
+        SummaryReads++;
+
+        List<PnlSummaryGroupBy> axes = groupBys.Distinct().ToList();
+        Dictionary<PnlSummaryGroupBy, Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroup>> folds =
+            axes.ToDictionary(
+                axis => axis,
+                _ => new Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroup>());
+
+        foreach (PnlLineRow row in SelectRows(filter))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            SummarizedRows++;
+
+            PnlLineView view = PnlViewFactory.BuildRow(row, timeline);
+
+            if (!view.PeriodDate.HasValue)
+            {
+                continue;
+            }
+
+            DateOnly periodStart = PnlPeriodBuckets.StartOf(view.PeriodDate.Value, granularity);
+
+            foreach (PnlSummaryGroupBy axis in axes)
+            {
+                (Guid? GroupId, DateOnly PeriodStart) key = (
+                    axis switch
+                    {
+                        PnlSummaryGroupBy.Channel => view.ChannelId,
+                        PnlSummaryGroupBy.None => null,
+                        _ => view.ProductId,
+                    },
+                    periodStart);
+
+                Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroup> groups = folds[axis];
+
+                if (!groups.TryGetValue(key, out PnlSummaryGroup? group))
+                {
+                    group = new PnlSummaryGroup(key.GroupId, key.PeriodStart);
+                    groups.Add(key, group);
+                }
+
+                group.Add(view, row.ControlDifferenceAmount);
+            }
+        }
+
+        return Task.FromResult<IReadOnlyDictionary<PnlSummaryGroupBy, List<PnlSummaryGroup>>>(
+            folds.ToDictionary(axis => axis.Key, axis => axis.Value.Values.ToList()));
+    }
+
+    public Task<IReadOnlyList<PnlProductAdjustment>> GetProductAdjustmentsAsync(
+        PnlLineFilter filter,
+        CancellationToken cancellationToken)
+    {
+        LastProductAdjustmentFilter = filter;
+        AdjustmentReads++;
+
+        return Task.FromResult(ProductAdjustments);
+    }
+
+    public Task<PnlDiagnosticsResult> GetDiagnosticsAsync(
+        string currency,
+        Guid? channelId,
+        DateOnly from,
+        DateOnly to,
+        CancellationToken cancellationToken)
+    {
+        return Task.FromResult(new PnlDiagnosticsResult());
+    }
+
+    private IEnumerable<PnlLineRow> SelectRows(PnlLineFilter filter)
+    {
         IEnumerable<PnlLineRow> selected = _rows;
 
         if (AppliesPeriodFilter)
@@ -110,33 +207,7 @@ internal sealed class PnlReadStoreFake : IPnlReadStore
             }
         }
 
-        foreach (PnlLineRow row in selected)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            PulledRows++;
-            yield return row;
-        }
-
-        await Task.CompletedTask;
-    }
-
-    public Task<IReadOnlyList<PnlProductAdjustment>> GetProductAdjustmentsAsync(
-        PnlLineFilter filter,
-        CancellationToken cancellationToken)
-    {
-        LastProductAdjustmentFilter = filter;
-
-        return Task.FromResult(ProductAdjustments);
-    }
-
-    public Task<PnlDiagnosticsResult> GetDiagnosticsAsync(
-        string currency,
-        Guid? channelId,
-        DateOnly from,
-        DateOnly to,
-        CancellationToken cancellationToken)
-    {
-        return Task.FromResult(new PnlDiagnosticsResult());
+        return selected;
     }
 
     private static IEnumerable<PnlLineRow> SelectByPeriod(

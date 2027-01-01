@@ -439,8 +439,8 @@ public class GetPnlSummaryQueryHandlerTests
     [Fact]
     public async Task GetSummary_ReadsTheLinesOnceAndWithoutMaterialisingThem()
     {
-        // The summary must fold rows as they arrive: one pass over the stream, every row pulled.
-        // A second enumeration would mean the store was asked for the page twice.
+        // The database returns the folded groups once, even though the summary needs the totals
+        // along the requested dimension.
         List<PnlLineRow> rows = new()
         {
             PnlTestData.Row(new DateOnly(2026, 8, 1), 100m, 90m, 10m),
@@ -458,8 +458,8 @@ public class GetPnlSummaryQueryHandlerTests
             CancellationToken.None);
 
         response.Rows.Should().ContainSingle();
-        store.StreamCount.Should().Be(1);
-        store.PulledRows.Should().Be(2);
+        store.SummaryReads.Should().Be(1);
+        store.SummarizedRows.Should().Be(2);
     }
 
     [Fact]
@@ -1199,10 +1199,10 @@ public class GetPnlSummaryQueryHandlerTests
     }
 
     [Fact]
-    public async Task GetSummary_OverTheResponseBudget_IsRejectedBeforeTheWholeFold()
+    public async Task GetSummary_OverTheResponseBudget_IsRejected()
     {
-        // Arrange: one product group per row, far above the response budget. The handler must stop
-        // as soon as the budget is exceeded instead of folding the whole history.
+        // Arrange: one product group per row, far above the response budget. The aggregated groups
+        // are rejected instead of being turned into an oversized response.
         List<PnlLineRow> rows = new();
 
         for (int index = 0; index < 20_000; index++)
@@ -1228,8 +1228,6 @@ public class GetPnlSummaryQueryHandlerTests
         // Assert
         await act.Should().ThrowAsync<ValidationException>()
             .WithMessage($"*{GetPnlSummaryQueryHandler.MaxResponseRows}*");
-
-        store.PulledRows.Should().Be(GetPnlSummaryQueryHandler.MaxResponseRows + 1);
     }
 
     [Fact]

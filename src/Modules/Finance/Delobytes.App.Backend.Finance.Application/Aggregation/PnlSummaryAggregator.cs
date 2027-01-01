@@ -68,9 +68,9 @@ public static class PnlSummaryAggregator
     }
 
     /// <summary>
-    /// Folds the lines once and reports them along every requested dimension. A caller that shows
-    /// totals, channels and products side by side reads the period once instead of once per axis;
-    /// the peak memory stays bounded by the sum of the group counts.
+    /// Folds the lines once and reports them along every requested dimension. The database computes
+    /// the sums of every axis in one grouped statement, so the request never materialises one object
+    /// per line; the peak memory follows the number of groups (products or channels, times periods).
     /// </summary>
     /// <param name="store">Read port of the P&amp;L lines.</param>
     /// <param name="settingsProvider">Provider of the tax profile timeline.</param>
@@ -94,48 +94,67 @@ public static class PnlSummaryAggregator
             settingsProvider,
             cancellationToken);
 
-        // Grouped by the period date rather than by the sale date: a non-buyout never sold, but its
-        // delivery charge is money of the period it was booked in and must be reported. Rows are
-        // folded as they arrive, so the request never holds the whole history: peak memory follows
-        // the number of groups (products or channels, times periods), not the number of lines.
-        Dictionary<PnlSummaryGroupBy, Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroup>> folds =
-            groupBys
-                .Distinct()
-                .ToDictionary(
-                    axis => axis,
-                    axis => new Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroup>());
+        List<PnlSummaryGroupBy> axes = groupBys.Distinct().ToList();
 
         IReadOnlyList<PnlProductAdjustment> adjustments = await store.GetProductAdjustmentsAsync(
             filter,
             cancellationToken);
 
-        await foreach (PnlLineRow row in store
-            .StreamForSummaryAsync(currency, filter, cancellationToken)
-            .WithCancellation(cancellationToken))
-        {
-            PnlLineView view = PnlViewFactory.BuildRow(row, timeline);
+        IReadOnlyDictionary<PnlSummaryGroupBy, List<PnlSummaryGroup>> aggregated =
+            await store.GetSummaryGroupsAsync(currency, filter, axes, granularity, timeline, cancellationToken);
 
-            // A line without any date belongs to no period and is not reported.
-            if (!view.PeriodDate.HasValue)
+        IReadOnlyList<PnlCurrencyExclusion> excludedCurrencies = await store.GetCurrencyExclusionsAsync(
+            currency,
+            filter,
+            cancellationToken);
+
+        return BuildSet(
+            aggregated,
+            adjustments,
+            excludedCurrencies,
+            currency,
+            filter,
+            axes,
+            granularity,
+            maxGroups);
+    }
+
+    /// <summary>
+    /// Folds already loaded database groups, product adjustments and currency exclusions into a
+    /// summary set. A page snapshot loads the period once and calls this for every view of the same
+    /// lines, so the period is never re-read for a second axis or a second block of the page.
+    /// </summary>
+    public static PnlSummaryAggregationSet BuildSet(
+        IReadOnlyDictionary<PnlSummaryGroupBy, List<PnlSummaryGroup>> aggregated,
+        IReadOnlyList<PnlProductAdjustment> adjustments,
+        IReadOnlyList<PnlCurrencyExclusion>? lineExclusions,
+        string currency,
+        PnlLineFilter filter,
+        IReadOnlyList<PnlSummaryGroupBy> groupBys,
+        PnlPeriodGranularity granularity,
+        int? maxGroups)
+    {
+        // Grouped by the period date rather than by the sale date: a non-buyout never sold, but its
+        // delivery charge is money of the period it was booked in and must be reported.
+        List<PnlSummaryGroupBy> axes = groupBys.Distinct().ToList();
+        Dictionary<PnlSummaryGroupBy, Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroup>> folds =
+            axes.ToDictionary(
+                axis => axis,
+                axis => new Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroup>());
+
+        foreach (PnlSummaryGroupBy axis in axes)
+        {
+            Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroup> groups = folds[axis];
+
+            if (!aggregated.TryGetValue(axis, out List<PnlSummaryGroup>? axisGroups))
             {
                 continue;
             }
 
-            DateOnly periodStart = PnlPeriodBuckets.StartOf(view.PeriodDate.Value, granularity);
-
-            foreach ((PnlSummaryGroupBy axis, Dictionary<(Guid? GroupId, DateOnly PeriodStart), PnlSummaryGroup> groups) in folds)
+            foreach (PnlSummaryGroup group in axisGroups)
             {
-                (Guid? GroupId, DateOnly PeriodStart) key = (
-                    axis switch
-                    {
-                        PnlSummaryGroupBy.Channel => view.ChannelId,
-                        PnlSummaryGroupBy.None => null,
-                        _ => view.ProductId,
-                    },
-                    periodStart);
-
-                PnlSummaryGroup group = GetOrCreateGroup(groups, key.GroupId, key.PeriodStart, maxGroups);
-                group.Add(view, row.ControlDifferenceAmount);
+                EnsureGroupBudget(groups.Count, maxGroups);
+                groups.Add((group.GroupId, group.PeriodStart), group);
             }
         }
 
@@ -178,14 +197,9 @@ public static class PnlSummaryAggregator
 
         // The fold reads one currency only. The money of the other currencies is reported next to
         // the totals rather than dropped: a report that silently loses revenue cannot be reconciled.
-        IReadOnlyList<PnlCurrencyExclusion> excludedCurrencies = await store.GetCurrencyExclusionsAsync(
-            currency,
-            filter,
-            cancellationToken);
-        List<PnlCurrencyExclusion> mergedExclusions = PnlProductAdjustmentExclusions.Merge(
-            excludedCurrencies,
-            adjustments,
-            currency);
+        List<PnlCurrencyExclusion> mergedExclusions = lineExclusions == null
+            ? new List<PnlCurrencyExclusion>()
+            : PnlProductAdjustmentExclusions.Merge(lineExclusions, adjustments, currency);
 
         return new PnlSummaryAggregationSet
         {
@@ -207,7 +221,17 @@ public static class PnlSummaryAggregator
             return group;
         }
 
-        if (groups.Count >= MaxSummaryRows)
+        EnsureGroupBudget(groups.Count, maxGroups);
+
+        group = new PnlSummaryGroup(groupId, periodStart);
+        groups.Add(key, group);
+
+        return group;
+    }
+
+    private static void EnsureGroupBudget(int currentCount, int? maxGroups)
+    {
+        if (currentCount >= MaxSummaryRows)
         {
             throw new ValidationException(new[]
             {
@@ -217,9 +241,9 @@ public static class PnlSummaryAggregator
             });
         }
 
-        // A response budget, unlike the OOM ceiling above: stop as soon as the payload is
-        // known to be too large, instead of folding the whole history first.
-        if (maxGroups.HasValue && groups.Count >= maxGroups.Value)
+        // A response budget, unlike the OOM ceiling above: the query result is rejected as soon as
+        // its size would exceed the payload budget.
+        if (maxGroups.HasValue && currentCount >= maxGroups.Value)
         {
             throw new ValidationException(new[]
             {
@@ -228,11 +252,6 @@ public static class PnlSummaryAggregator
                     $"Сводка превышает лимит {maxGroups.Value} строк ответа. Сузьте диапазон, выберите гранулярность week или month либо ограничьте товары через productIds (до {PnlQueryFilter.MaxProductIds})."),
             });
         }
-
-        group = new PnlSummaryGroup(groupId, periodStart);
-        groups.Add(key, group);
-
-        return group;
     }
 
     // Adds a zero row for every period of the dimensionless series that has no lines, so a chart

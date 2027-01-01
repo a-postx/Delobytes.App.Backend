@@ -1,4 +1,6 @@
+using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
+using Delobytes.App.Backend.Finance.Application.Queries;
 using Delobytes.App.Backend.Finance.Application.ReadModels;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 using Delobytes.App.Backend.Finance.Domain.Enums;
@@ -322,6 +324,118 @@ public class PnlReadStoreSqlTests
 
         sql.Should().Contain("= ANY");
         sql.Should().Contain("\"ProductId\"");
+    }
+
+    [Fact]
+    public void BuildSummaryGroupsSql_AggregatesAllRequestedAxesInOneGroupedStatement()
+    {
+        using FinanceDbContext context = CreateContext();
+        PnlReadStore store = new PnlReadStore(context, CreateTenantContext());
+        TaxProfileTimeline timeline = new(new List<TenantTaxProfileSnapshot>());
+
+        Guid channelId = Guid.NewGuid();
+        Guid firstProductId = Guid.NewGuid();
+        Guid secondProductId = Guid.NewGuid();
+
+        (string sql, object[] parameters) = store.BuildSummaryGroupsSql(
+            TenantId,
+            "RUB",
+            new PnlLineFilter
+            {
+                ChannelId = channelId,
+                ProductIds = new[] { firstProductId, secondProductId },
+                From = new DateOnly(2026, 1, 1),
+                To = new DateOnly(2026, 3, 31),
+                CompletenessStates = new[] { PnlLineCompleteness.Complete },
+            },
+            new[] { PnlSummaryGroupBy.None, PnlSummaryGroupBy.Channel, PnlSummaryGroupBy.Product },
+            PnlPeriodGranularity.Month,
+            timeline);
+
+        sql.Should().Contain("GROUP BY \"Bucket\", \"ChannelId\", \"ProductId\"");
+        sql.Should().NotContain("GROUPING SETS");
+        sql.Should().Contain("date_trunc('month'");
+        sql.Should().Contain("SUM(\"RevenueAmount\")");
+        sql.Should().Contain("FILTER");
+        sql.Should().Contain("COALESCE(l.\"SaleDate\", l.\"FinancialPeriodFrom\")");
+
+        // Filter values travel as parameters: the statement text carries no literals and cannot be
+        // built differently for two requests with the same shape.
+        sql.Should().NotContain("2026-01-01");
+        sql.Should().NotContain(channelId.ToString());
+        parameters.Should().Contain("RUB");
+        parameters.Should().Contain(channelId);
+        parameters.Should().Contain(firstProductId);
+        parameters.Should().Contain(secondProductId);
+        parameters.Should().Contain(new DateOnly(2026, 1, 1));
+        parameters.Should().Contain(new DateOnly(2026, 3, 31));
+        parameters.Should().Contain(nameof(PnlLineCompleteness.Complete));
+    }
+
+    [Fact]
+    public void BuildSummaryGroupsSql_UsesWeekBucketAndTotalSentinel()
+    {
+        using FinanceDbContext context = CreateContext();
+        PnlReadStore store = new PnlReadStore(context, CreateTenantContext());
+        TaxProfileTimeline timeline = new(new List<TenantTaxProfileSnapshot>());
+
+        (string weekSql, _) = store.BuildSummaryGroupsSql(
+            TenantId,
+            "RUB",
+            new PnlLineFilter(),
+            new[] { PnlSummaryGroupBy.Product },
+            PnlPeriodGranularity.Week,
+            timeline);
+
+        weekSql.Should().Contain("date_trunc('week'");
+        weekSql.Should().Contain("GROUP BY \"Bucket\", \"ProductId\"");
+        weekSql.Should().Contain("NULL::uuid AS \"ChannelId\"");
+
+        (string totalSql, _) = store.BuildSummaryGroupsSql(
+            TenantId,
+            "RUB",
+            new PnlLineFilter(),
+            new[] { PnlSummaryGroupBy.None },
+            PnlPeriodGranularity.Total,
+            timeline);
+
+        totalSql.Should().Contain("DATE '0001-01-01'");
+        totalSql.Should().Contain("GROUP BY \"Bucket\"");
+        totalSql.Should().Contain("NULL::uuid AS \"ChannelId\"");
+        totalSql.Should().Contain("NULL::uuid AS \"ProductId\"");
+    }
+
+    [Fact]
+    public void BuildSummaryGroupsSql_InlinesTheTaxProfileTimelineAsParameters()
+    {
+        using FinanceDbContext context = CreateContext();
+        PnlReadStore store = new PnlReadStore(context, CreateTenantContext());
+        TaxProfileTimeline timeline = new(new List<TenantTaxProfileSnapshot>
+        {
+            new()
+            {
+                Regime = TaxRegime.UsnIncome,
+                RatePercent = 6m,
+                Vat = VatType.Five,
+                ValidFrom = new DateOnly(2026, 1, 1),
+            },
+        });
+
+        (string sql, object[] parameters) = store.BuildSummaryGroupsSql(
+            TenantId,
+            "RUB",
+            new PnlLineFilter(),
+            new[] { PnlSummaryGroupBy.None },
+            PnlPeriodGranularity.Month,
+            timeline);
+
+        sql.Should().Contain("CASE WHEN l.\"SaleDate\" IS NULL THEN 0::numeric");
+        sql.Should().Contain("WHEN l.\"SaleDate\" >= {");
+        sql.Should().NotContain("jsonb_to_recordset");
+        sql.Should().NotContain("2026-01-01");
+        parameters.Should().Contain(new DateOnly(2026, 1, 1));
+        parameters.Should().Contain(5m);
+        parameters.Should().Contain(6m);
     }
 
     private static PnlEntry Entry(string? externalLineId, string? externalOrderId)

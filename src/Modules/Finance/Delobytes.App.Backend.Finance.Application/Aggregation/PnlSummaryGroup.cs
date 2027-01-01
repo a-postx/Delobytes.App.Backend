@@ -59,6 +59,12 @@ public sealed class PnlSummaryGroup
     public DateOnly PeriodStart { get; }
 
     /// <summary>
+    /// Gets a value indicating whether the group is a synthetic zero row of a contiguity fill. Such
+    /// a row is never merged into a total: it carries no lines and exists only so a chart has no holes.
+    /// </summary>
+    public bool IsEmptyPeriod { get; private set; }
+
+    /// <summary>
     /// Gets the earliest period date folded into the group. A total-period group is keyed by a
     /// sentinel, so this is what the reported period start falls back to.
     /// </summary>
@@ -76,6 +82,7 @@ public sealed class PnlSummaryGroup
     {
         return new PnlSummaryGroup(groupId, periodStart)
         {
+            IsEmptyPeriod = true,
             _revenue = 0m,
             _commission = 0m,
             _acquiring = 0m,
@@ -197,6 +204,109 @@ public sealed class PnlSummaryGroup
     }
 
     /// <summary>
+    /// Loads the group from the aggregate PostgreSQL computed over the same lines and filters. The
+    /// sums carry the null of an unknown money value, so the state is the one the line fold would
+    /// have produced.
+    /// </summary>
+    public void ApplyAggregate(PnlSummaryGroupAggregate aggregate)
+    {
+        ArgumentNullException.ThrowIfNull(aggregate);
+
+        _lines = aggregate.Lines;
+        _revenue = aggregate.RevenueAmount;
+        _commission = aggregate.CommissionAmount;
+        _acquiring = aggregate.AcquiringAmount;
+        _deliveryFee = aggregate.DeliveryFeeAmount;
+        _refund = aggregate.RefundAmount;
+        _compensation = aggregate.CompensationAmount;
+        _penalty = aggregate.PenaltyAmount;
+        _netRevenue = aggregate.NetRevenueAmount;
+        _productionCost = aggregate.ProductionCostAmount;
+        _estimatedTax = aggregate.EstimatedTax;
+        _margin = aggregate.Margin;
+        _marginFromSales = aggregate.MarginFromSalesAmount;
+        _marginWithoutSale = aggregate.MarginWithoutSaleAmount;
+        _taxAdjustedMargin = aggregate.TaxAdjustedMargin;
+        _controlDifference = aggregate.ControlDifferenceAmount;
+        _revenueWithMargin = aggregate.RevenueWithMarginAmount;
+        _productionCostWithMargin = aggregate.ProductionCostWithMarginAmount;
+        _revenueWithoutCost = aggregate.RevenueWithoutCostAmount;
+        _netRevenueWithMargin = aggregate.NetRevenueWithMarginAmount;
+        _netRevenueWithoutCost = aggregate.NetRevenueWithoutCostAmount;
+        _taxAdjustedRevenue = aggregate.RevenueWithTaxAdjustedMarginAmount;
+        _taxAdjustedNetRevenue = aggregate.NetRevenueWithTaxAdjustedMarginAmount;
+        _provisionalRevenue = aggregate.ProvisionalRevenueAmount;
+        _overdueRevenue = aggregate.OverdueRevenueAmount;
+        _closedWithExceptionRevenue = aggregate.ClosedWithExceptionRevenueAmount;
+        _linesWithMargin = aggregate.LinesWithMargin;
+        _overdueLines = aggregate.OverdueLines;
+        _linesWithTaxAdjustedMargin = aggregate.LinesWithTaxAdjustedMargin;
+        _quantityOrdered = aggregate.QuantityOrdered;
+        _quantitySold = aggregate.QuantitySold;
+        _worst = StateOfSeverity(aggregate.CompletenessSeverity);
+        EarliestPeriodDate = aggregate.EarliestPeriodDate;
+        LatestPeriodDate = aggregate.LatestPeriodDate;
+    }
+
+    /// <summary>
+    /// Adds the accumulators of another group of the same granularity. Used to roll a period series
+    /// up to its total: every sum is additive and the completeness keeps the worst state.
+    /// </summary>
+    public void Merge(PnlSummaryGroup other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        _lines += other._lines;
+        _revenue = Accumulate(_revenue, other._revenue);
+        _commission = Accumulate(_commission, other._commission);
+        _acquiring = Accumulate(_acquiring, other._acquiring);
+        _deliveryFee = Accumulate(_deliveryFee, other._deliveryFee);
+        _refund = Accumulate(_refund, other._refund);
+        _compensation = Accumulate(_compensation, other._compensation);
+        _penalty = Accumulate(_penalty, other._penalty);
+        _netRevenue = Accumulate(_netRevenue, other._netRevenue);
+        _productionCost = Accumulate(_productionCost, other._productionCost);
+        _estimatedTax = Accumulate(_estimatedTax, other._estimatedTax);
+        _margin = Accumulate(_margin, other._margin);
+        _marginFromSales = Accumulate(_marginFromSales, other._marginFromSales);
+        _marginWithoutSale = Accumulate(_marginWithoutSale, other._marginWithoutSale);
+        _taxAdjustedMargin = Accumulate(_taxAdjustedMargin, other._taxAdjustedMargin);
+        _controlDifference = Accumulate(_controlDifference, other._controlDifference);
+        _revenueWithMargin += other._revenueWithMargin;
+        _productionCostWithMargin += other._productionCostWithMargin;
+        _revenueWithoutCost += other._revenueWithoutCost;
+        _netRevenueWithMargin += other._netRevenueWithMargin;
+        _netRevenueWithoutCost += other._netRevenueWithoutCost;
+        _taxAdjustedRevenue += other._taxAdjustedRevenue;
+        _taxAdjustedNetRevenue += other._taxAdjustedNetRevenue;
+        _provisionalRevenue += other._provisionalRevenue;
+        _overdueRevenue += other._overdueRevenue;
+        _closedWithExceptionRevenue += other._closedWithExceptionRevenue;
+        _linesWithMargin += other._linesWithMargin;
+        _overdueLines += other._overdueLines;
+        _linesWithTaxAdjustedMargin += other._linesWithTaxAdjustedMargin;
+        _quantityOrdered += other._quantityOrdered;
+        _quantitySold += other._quantitySold;
+
+        if (Severity(other._worst) > Severity(_worst))
+        {
+            _worst = other._worst;
+        }
+
+        if (other.EarliestPeriodDate.HasValue
+            && (!EarliestPeriodDate.HasValue || other.EarliestPeriodDate < EarliestPeriodDate))
+        {
+            EarliestPeriodDate = other.EarliestPeriodDate;
+        }
+
+        if (other.LatestPeriodDate.HasValue
+            && (!LatestPeriodDate.HasValue || other.LatestPeriodDate > LatestPeriodDate))
+        {
+            LatestPeriodDate = other.LatestPeriodDate;
+        }
+    }
+
+    /// <summary>
     /// Folds a product-level adjustment into the group. It carries money but is not a line, so it
     /// must not change the line count, completeness or tax coverage of the group.
     /// </summary>
@@ -299,6 +409,17 @@ public sealed class PnlSummaryGroup
             PnlLineCompleteness.Provisional => 2,
             PnlLineCompleteness.ClosedWithException => 1,
             _ => 0,
+        };
+    }
+
+    private static PnlLineCompleteness StateOfSeverity(int severity)
+    {
+        return severity switch
+        {
+            3 => PnlLineCompleteness.Overdue,
+            2 => PnlLineCompleteness.Provisional,
+            1 => PnlLineCompleteness.ClosedWithException,
+            _ => PnlLineCompleteness.Complete,
         };
     }
 

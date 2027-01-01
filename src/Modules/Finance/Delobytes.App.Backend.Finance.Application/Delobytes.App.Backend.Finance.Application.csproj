@@ -16,6 +16,11 @@
     <PackageReference Include="MediatR" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Delobytes.App.Backend.Tests" />
+    <InternalsVisibleTo Include="Delobytes.App.Backend.Postgres.Tests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

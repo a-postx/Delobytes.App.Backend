@@ -2,6 +2,8 @@ using System.Data.Common;
 using System.Reflection;
 using Delobytes.App.Backend.Billing.Infrastructure.Persistence.Repositories;
 using Delobytes.App.Backend.Catalog.Infrastructure.Persistence;
+using Delobytes.App.Backend.Finance.Infrastructure.Persistence;
+using Delobytes.App.Backend.Finance.Infrastructure.Persistence.Stores;
 using Delobytes.App.Backend.Identity.Infrastructure.Persistence.Repositories;
 using Delobytes.App.Backend.Integrations.Infrastructure.Persistence.Repositories;
 using Delobytes.App.Backend.Notifications.Infrastructure.Persistence.Repositories;
@@ -40,6 +42,18 @@ public class RawSqlAllowlistTests
         // Advisory transaction lock serializes global invoice sequence allocation per sequence
         // name; the billing sequence table is not tenant-scoped.
         [MethodKey(typeof(BillingSequenceStore), "LockSequenceAsync")] = 1,
+
+        // Repeatable-read page snapshot needs SET TRANSACTION READ ONLY, which LINQ cannot express;
+        // the statement touches no table data.
+        [MethodKey(typeof(FinanceReadSnapshot), nameof(FinanceReadSnapshot.BeginAsync))] = 1,
+
+        // Batch guarded upsert needs INSERT ... ON CONFLICT ... DO UPDATE ... RETURNING, which LINQ
+        // cannot express; ResolvedAt and TenantId are checked inside the write itself.
+        [MethodKey(typeof(OrderLineCostStore), nameof(OrderLineCostStore.UpsertNewerAsync))] = 1,
+
+        // Batched summary aggregation needs a GROUP BY over the tax profile CASE expression, which
+        // LINQ cannot project into a single grouped query; tenantId is an explicit SQL parameter.
+        [MethodKey(typeof(PnlReadStore), nameof(PnlReadStore.GetSummaryGroupsAsync))] = 1,
     };
 
     private static readonly string EfRelationalAssemblyName =

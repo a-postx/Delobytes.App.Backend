@@ -66,8 +66,8 @@ public class GetMarginDashboardQueryHandlerTests
         response.Channels[1].CoveragePercent.Should().Be(62.5m);
         response.Channels[1].SharePercent.Should().Be(33.3m);
 
-        // One fold of the period plus one fold of the series; no other read is needed.
-        store.StreamCount.Should().Be(2);
+        // One period series read serves both the totals/channels and the dynamics; no second read.
+        store.SummaryReads.Should().Be(1);
     }
 
     [Fact]
@@ -95,8 +95,8 @@ public class GetMarginDashboardQueryHandlerTests
         response.Margin.DeltaPercent.Should().Be(100m);
         response.Margin.DeltaAmount.Should().Be(300m);
 
-        // Period fold, comparison fold and the series fold.
-        store.StreamCount.Should().Be(3);
+        // Period series read and comparison read.
+        store.SummaryReads.Should().Be(2);
     }
 
     [Fact]
@@ -276,6 +276,7 @@ public class GetMarginDashboardQueryHandlerTests
     {
         return new GetMarginDashboardQueryHandler(
             store,
+            new PnlReadSnapshotFake(),
             BuildSettingsProvider().Object);
     }
 

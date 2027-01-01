@@ -64,6 +64,64 @@ public class OrderLineCostsResolvedConsumerTests
     }
 
     [Fact]
+    public async Task Consume_Batch_UpsertsOnceAndRecomputesOnce()
+    {
+        // Arrange
+        Guid channelId = Guid.NewGuid();
+        Guid lineA = Guid.NewGuid();
+        Guid lineB = Guid.NewGuid();
+        Guid staleLine = Guid.NewGuid();
+
+        InMemoryOrderLineRefStore refs = new InMemoryOrderLineRefStore();
+        refs.Refs[lineA] = Ref(lineA, channelId, "srid-a");
+        refs.Refs[lineB] = Ref(lineB, channelId, "srid-b");
+        refs.Refs[staleLine] = Ref(staleLine, channelId, "srid-c");
+
+        InMemoryOrderLineCostStore costs = new InMemoryOrderLineCostStore();
+        costs.Costs[staleLine] = StoredCost(staleLine, DomainCostStatus.Resolved, 100m, Now.AddMinutes(5));
+
+        InMemoryPnlLineStore lines = new InMemoryPnlLineStore();
+        FixedTimeProvider timeProvider = new FixedTimeProvider(Now);
+
+        PnlLineProjector projector = new PnlLineProjector(
+            new InMemoryPnlJournalStore(),
+            refs,
+            costs,
+            new InMemoryPnlExpectationStore(),
+            lines,
+            timeProvider,
+            NullLogger<PnlLineProjector>.Instance);
+
+        OrderLineCostsResolvedConsumer consumer = new OrderLineCostsResolvedConsumer(
+            costs, projector, timeProvider, NullLogger<OrderLineCostsResolvedConsumer>.Instance);
+
+        Mock<ConsumeContext<OrderLineCostsResolvedEvent>> context = new Mock<ConsumeContext<OrderLineCostsResolvedEvent>>();
+
+        context.SetupGet(c => c.Message).Returns(new OrderLineCostsResolvedEvent
+        {
+            Results = new List<OrderLineCostResult>
+            {
+                Result(lineA, ContractCostStatus.Resolved, 50m, Now),
+                Result(lineB, ContractCostStatus.Resolved, 70m, Now),
+                Result(staleLine, ContractCostStatus.Resolved, 10m, Now),
+            },
+        });
+
+        context.SetupGet(c => c.CancellationToken).Returns(CancellationToken.None);
+
+        // Act
+        await consumer.Consume(context.Object);
+
+        // Assert
+        costs.UpsertCalls.Should().Be(1);
+        refs.LoadCalls.Should().Be(1);
+        costs.Costs[staleLine].TotalCost.Should().Be(100m);
+        lines.Lines.Should().ContainKey(lineA);
+        lines.Lines.Should().ContainKey(lineB);
+        lines.Lines.Should().NotContainKey(staleLine);
+    }
+
+    [Fact]
     public async Task Consume_NotLinkedReplacedByResolved_IsAcceptedAndRecomputes()
     {
         // Arrange: the line was not linked when the previous result arrived.

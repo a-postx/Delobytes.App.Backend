@@ -47,14 +47,11 @@ public class OrderLineCostsResolvedConsumer : IConsumer<OrderLineCostsResolvedEv
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
-
-        int accepted = 0;
-        int ignored = 0;
-        int recomputeFailed = 0;
+        List<OrderLineCost> costs = new(results.Count);
 
         foreach (OrderLineCostResult result in results)
         {
-            OrderLineCost cost = new OrderLineCost
+            costs.Add(new OrderLineCost
             {
                 OrderLineId = result.OrderLineId,
                 Status = MapStatus(result.Status),
@@ -73,29 +70,27 @@ public class OrderLineCostsResolvedConsumer : IConsumer<OrderLineCostsResolvedEv
                 ResolvedAt = result.ResolvedAt,
                 CreatedAt = now,
                 UpdatedAt = now,
-            };
+            });
+        }
 
-            bool written = await _costs.TryUpsertNewerAsync(cost, context.CancellationToken);
+        IReadOnlyList<Guid> acceptedIds = await _costs.UpsertNewerAsync(costs, context.CancellationToken);
+        PnlRecomputeResult recomputeResult = await _projector.RecomputeAsync(acceptedIds, context.CancellationToken);
 
-            if (!written)
-            {
-                ignored++;
-                continue;
-            }
-
-            accepted++;
-
-            PnlRecomputeResult recomputeResult = await _projector.RecomputeAsync(
-                new[] { result.OrderLineId }, context.CancellationToken);
-
-            recomputeFailed += recomputeResult.Failed;
+        if (recomputeResult.Failed > 0)
+        {
+            _logger.LogWarning(
+                "Some P&L lines could not be recomputed. FailedCount={FailedCount}, FailedOrderLineIds={FailedOrderLineIds}",
+                recomputeResult.Failed,
+                recomputeResult.FailedOrderLineIds);
         }
 
         _logger.LogInformation(
-            "Stored order line costs. Accepted={Accepted}, Ignored={Ignored}, RecomputeFailed={RecomputeFailed}",
-            accepted,
-            ignored,
-            recomputeFailed);
+            "Stored order line costs. ResultsCount={ResultsCount}, Accepted={Accepted}, Ignored={Ignored}, RecomputeSucceeded={RecomputeSucceeded}, RecomputeFailed={RecomputeFailed}",
+            results.Count,
+            acceptedIds.Count,
+            results.Count - acceptedIds.Count,
+            recomputeResult.Succeeded,
+            recomputeResult.Failed);
     }
 
     private static Finance.Domain.Enums.OrderLineCostStatus MapStatus(Catalog.Contracts.Events.OrderLineCostStatus status)

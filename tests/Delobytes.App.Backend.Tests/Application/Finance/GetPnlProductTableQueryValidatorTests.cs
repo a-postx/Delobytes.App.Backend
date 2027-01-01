@@ -85,6 +85,40 @@ public class GetPnlProductTableQueryValidatorTests
         _validator.Validate(query).IsValid.Should().BeFalse();
     }
 
+    [Fact]
+    public void MissingPeriodDates_AreRejected()
+    {
+        GetPnlProductTableQuery query = new() { Filter = new PnlQueryFilter() };
+
+        ValidationResult result = _validator.Validate(query);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().Contain(error =>
+            error.PropertyName == $"{nameof(GetPnlProductTableQuery.Filter)}.{nameof(PnlQueryFilter.From)}");
+        result.Errors.Should().Contain(error =>
+            error.PropertyName == $"{nameof(GetPnlProductTableQuery.Filter)}.{nameof(PnlQueryFilter.To)}");
+    }
+
+    [Fact]
+    public void PeriodOf366Days_IsAllowed()
+    {
+        GetPnlProductTableQuery query = Query();
+        query.Filter.From = new DateOnly(2026, 1, 1);
+        query.Filter.To = new DateOnly(2027, 1, 1);
+
+        _validator.Validate(query).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void PeriodOf367Days_IsRejected()
+    {
+        GetPnlProductTableQuery query = Query();
+        query.Filter.From = new DateOnly(2026, 1, 1);
+        query.Filter.To = new DateOnly(2027, 1, 2);
+
+        _validator.Validate(query).IsValid.Should().BeFalse();
+    }
+
     private static GetPnlProductTableQuery Query()
     {
         return new GetPnlProductTableQuery

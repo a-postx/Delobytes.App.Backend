@@ -303,13 +303,12 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             maxGroups: null,
             cancellationToken);
 
-        PnlSummaryRowView? totals = Project(current, PnlSummaryGroupBy.None, filter).FirstOrDefault();
-
-        PnlSummaryRowView? previous = null;
+        PnlLineFilter? comparisonFilter = null;
+        PnlSummaryAggregationSet? comparison = null;
 
         if (request.ComparisonFrom.HasValue && request.ComparisonTo.HasValue)
         {
-            PnlLineFilter comparisonFilter = new()
+            comparisonFilter = new PnlLineFilter
             {
                 ChannelId = filter.ChannelId,
                 ProductId = filter.ProductId,
@@ -320,7 +319,7 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
                 CompletenessStates = filter.CompletenessStates,
             };
 
-            PnlSummaryAggregationSet comparison = await PnlSummaryAggregator.AggregateAsync(
+            comparison = await PnlSummaryAggregator.AggregateAsync(
                 _store,
                 _settingsProvider,
                 settings.Currency,
@@ -329,21 +328,37 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
                 PnlPeriodGranularity.Total,
                 maxGroups: null,
                 cancellationToken);
-
-            previous = Project(comparison, PnlSummaryGroupBy.None, comparisonFilter).FirstOrDefault();
         }
-
-        List<PnlSummaryRowView> channels = Project(current, PnlSummaryGroupBy.Channel, filter);
-        List<PnlSummaryRowView> products = Project(current, PnlSummaryGroupBy.Product, filter);
 
         PnlOverviewPeriodExpensesView? periodExpenses = HasProductScope(request.Filter)
             ? null
             : await BuildPeriodExpensesAsync(
+                _expenseStore,
                 filter,
                 settings.Currency,
                 request.ComparisonFrom,
                 request.ComparisonTo,
                 cancellationToken);
+
+        return BuildResponse(settings, request, filter, comparisonFilter, current, comparison, periodExpenses);
+    }
+
+    internal static PnlOverviewResponse BuildResponse(
+        TenantAccountingSettings settings,
+        GetPnlOverviewQuery request,
+        PnlLineFilter filter,
+        PnlLineFilter? comparisonFilter,
+        PnlSummaryAggregationSet current,
+        PnlSummaryAggregationSet? comparison,
+        PnlOverviewPeriodExpensesView? periodExpenses)
+    {
+        PnlSummaryRowView? totals = Project(current, PnlSummaryGroupBy.None, filter).FirstOrDefault();
+        PnlSummaryRowView? previous = comparison != null && comparisonFilter != null
+            ? Project(comparison, PnlSummaryGroupBy.None, comparisonFilter).FirstOrDefault()
+            : null;
+        List<PnlSummaryRowView> channels = Project(current, PnlSummaryGroupBy.Channel, filter);
+        List<PnlSummaryRowView> products = Project(current, PnlSummaryGroupBy.Product, filter);
+
         PnlOverviewMarginView margin = BuildMargin(totals, previous, out bool marginComparable);
 
         if (periodExpenses != null)
@@ -371,14 +386,15 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
         };
     }
 
-    private static bool HasProductScope(PnlQueryFilter filter)
+    internal static bool HasProductScope(PnlQueryFilter filter)
     {
         return filter.ProductId.HasValue
             || filter.ProductIds is { Length: > 0 }
             || filter.ChannelProductId.HasValue;
     }
 
-    private async Task<PnlOverviewPeriodExpensesView> BuildPeriodExpensesAsync(
+    internal static async Task<PnlOverviewPeriodExpensesView> BuildPeriodExpensesAsync(
+        IPnlExpenseStore expenseStore,
         PnlLineFilter filter,
         string currency,
         DateOnly? comparisonFrom,
@@ -392,7 +408,7 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
 
         bool hasComparison = comparisonFrom.HasValue && comparisonTo.HasValue;
 
-        IReadOnlyList<PnlExpenseCategoryAmount> currentAmounts = await _expenseStore.SumCurrentByCategoryAsync(
+        IReadOnlyList<PnlExpenseCategoryAmount> currentAmounts = await expenseStore.SumCurrentByCategoryAsync(
             filter.From.Value,
             filter.To.Value,
             filter.ChannelId,
@@ -401,7 +417,7 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             cancellationToken);
 
         IReadOnlyList<PnlExpenseCategoryAmount> previousAmounts = hasComparison
-            ? await _expenseStore.SumCurrentByCategoryAsync(
+            ? await expenseStore.SumCurrentByCategoryAsync(
                 comparisonFrom!.Value,
                 comparisonTo!.Value,
                 filter.ChannelId,
@@ -418,7 +434,7 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             };
         }
 
-        IReadOnlyList<PnlExpenseCategory> categories = await _expenseStore.GetCategoriesAsync(
+        IReadOnlyList<PnlExpenseCategory> categories = await expenseStore.GetCategoriesAsync(
             ensureSystemDefaults: false,
             cancellationToken);
 

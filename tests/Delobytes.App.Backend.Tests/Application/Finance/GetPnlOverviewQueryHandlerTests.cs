@@ -32,7 +32,7 @@ public class GetPnlOverviewQueryHandlerTests
 
         // The period is read once: totals, channels and products are different views of the same
         // snapshot, not three queries that may see different imports.
-        store.StreamCount.Should().Be(1);
+        store.SummaryReads.Should().Be(1);
 
         response.Totals!.RevenueAmount.Should().Be(2000m);
         response.Totals.Lines.Should().Be(4);
@@ -59,7 +59,7 @@ public class GetPnlOverviewQueryHandlerTests
             CancellationToken.None);
 
         // The comparison covers a different range, so it cannot be derived from the first fold.
-        store.StreamCount.Should().Be(2);
+        store.SummaryReads.Should().Be(2);
         store.LastFilter!.From.Should().Be(new DateOnly(2026, 7, 1));
     }
 

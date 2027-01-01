@@ -30,23 +30,63 @@ public sealed class ExecuteUpdateDeleteTests : PostgresTestBase
     }
 
     [Fact]
-    public async Task OrderLineCostStore_GuardedUpsertUpdatesOnlyNewerRows()
+    public async Task OrderLineCostStore_BatchUpsertWritesOnlyNewerRows()
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         Guid tenantId = Guid.NewGuid();
-        Guid orderLineId = Guid.NewGuid();
+        Guid updatedLineId = Guid.NewGuid();
+        Guid insertedLineId = Guid.NewGuid();
 
-        OrderLineCost older = NewCost(orderLineId, Now, totalCost: 100m);
-        OrderLineCost newer = NewCost(orderLineId, Now.AddMinutes(1), totalCost: 250m);
-        OrderLineCost stale = NewCost(orderLineId, Now, totalCost: 999m);
+        OrderLineCost older = NewCost(updatedLineId, Now, totalCost: 100m);
+        OrderLineCost newer = NewCost(updatedLineId, Now.AddMinutes(1), totalCost: 250m);
+        OrderLineCost stale = NewCost(updatedLineId, Now, totalCost: 999m);
+        OrderLineCost inserted = NewCost(insertedLineId, Now, totalCost: 70m);
 
         await using (FinanceDbContext context = PostgresContextFactory.Finance(ConnectionString, tenantId))
         {
             OrderLineCostStore store = new(context, new TestTenantContext(tenantId));
 
-            (await store.TryUpsertNewerAsync(older, cancellationToken)).Should().BeTrue();
-            (await store.TryUpsertNewerAsync(newer, cancellationToken)).Should().BeTrue();
-            (await store.TryUpsertNewerAsync(stale, cancellationToken)).Should().BeFalse();
+            (await store.UpsertNewerAsync(new[] { older }, cancellationToken)).Should().Equal(updatedLineId);
+
+            IReadOnlyList<Guid> accepted = await store.UpsertNewerAsync(
+                new[] { stale, newer, inserted },
+                cancellationToken);
+
+            accepted.Should().BeEquivalentTo(new[] { updatedLineId, insertedLineId });
+        }
+
+        await using FinanceDbContext verify = PostgresContextFactory.Finance(ConnectionString, tenantId);
+        OrderLineCost stored = await verify.OrderLineCosts
+            .AsNoTracking()
+            .SingleAsync(cost => cost.OrderLineId == updatedLineId, cancellationToken);
+        OrderLineCost created = await verify.OrderLineCosts
+            .AsNoTracking()
+            .SingleAsync(cost => cost.OrderLineId == insertedLineId, cancellationToken);
+
+        stored.TotalCost.Should().Be(250m);
+        stored.ResolvedAt.Should().Be(newer.ResolvedAt);
+        stored.Status.Should().Be(newer.Status);
+        stored.WarningTypes.Should().Equal(newer.WarningTypes);
+        created.TotalCost.Should().Be(70m);
+    }
+
+    [Fact]
+    public async Task OrderLineCostStore_BatchUpsertIgnoresEqualAndStale()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Guid tenantId = Guid.NewGuid();
+        Guid orderLineId = Guid.NewGuid();
+
+        OrderLineCost storedCost = NewCost(orderLineId, Now, totalCost: 100m);
+        OrderLineCost equal = NewCost(orderLineId, Now, totalCost: 999m);
+        OrderLineCost stale = NewCost(orderLineId, Now.AddMinutes(-1), totalCost: 888m);
+
+        await using (FinanceDbContext context = PostgresContextFactory.Finance(ConnectionString, tenantId))
+        {
+            OrderLineCostStore store = new(context, new TestTenantContext(tenantId));
+
+            (await store.UpsertNewerAsync(new[] { storedCost }, cancellationToken)).Should().Equal(orderLineId);
+            (await store.UpsertNewerAsync(new[] { equal, stale }, cancellationToken)).Should().BeEmpty();
         }
 
         await using FinanceDbContext verify = PostgresContextFactory.Finance(ConnectionString, tenantId);
@@ -54,9 +94,8 @@ public sealed class ExecuteUpdateDeleteTests : PostgresTestBase
             .AsNoTracking()
             .SingleAsync(cost => cost.OrderLineId == orderLineId, cancellationToken);
 
-        stored.TotalCost.Should().Be(250m);
-        stored.ResolvedAt.Should().Be(newer.ResolvedAt);
-        stored.Status.Should().Be(newer.Status);
+        stored.TotalCost.Should().Be(100m);
+        stored.ResolvedAt.Should().Be(Now);
     }
 
     [Fact]

@@ -1,3 +1,5 @@
+using Delobytes.App.Backend.Finance.Application.Aggregation;
+using Delobytes.App.Backend.Finance.Application.Queries;
 using Delobytes.App.Backend.Finance.Application.ReadModels;
 
 namespace Delobytes.App.Backend.Finance.Application.Interfaces;
@@ -35,6 +37,19 @@ public interface IPnlReadStore
     public IAsyncEnumerable<PnlLineRow> StreamForSummaryAsync(
         string currency,
         PnlLineFilter filter,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Returns the summary groups of every requested dimension folded by the database over the same
+    /// lines and filters <see cref="StreamForSummaryAsync"/> reads. Sums stay in SQL, so a report
+    /// never materialises one object per line.
+    /// </summary>
+    public Task<IReadOnlyDictionary<PnlSummaryGroupBy, List<PnlSummaryGroup>>> GetSummaryGroupsAsync(
+        string currency,
+        PnlLineFilter filter,
+        IReadOnlyList<PnlSummaryGroupBy> groupBys,
+        PnlPeriodGranularity granularity,
+        TaxProfileTimeline timeline,
         CancellationToken cancellationToken);
 
     /// <summary>

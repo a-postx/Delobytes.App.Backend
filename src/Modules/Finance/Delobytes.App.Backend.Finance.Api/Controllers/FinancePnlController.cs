@@ -223,6 +223,79 @@ public class FinancePnlController : ControllerBase
     }
 
     /// <summary>
+    /// Returns the whole overview page in one repeatable-read snapshot: the overview with its
+    /// comparison, the dynamics series at the requested granularity and both product rankings.
+    /// </summary>
+    [HttpGet("overview-snapshot")]
+    [ProducesResponseType(typeof(PnlOverviewSnapshotResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PnlOverviewSnapshotResponse>> GetOverviewSnapshot(
+        [FromQuery] Guid? channelId,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        [FromQuery] DateOnly? compareFrom,
+        [FromQuery] DateOnly? compareTo,
+        [FromQuery] string? granularity,
+        [FromQuery] string? completeness,
+        [FromQuery] int? take,
+        [FromQuery] string? coverage,
+        CancellationToken cancellationToken)
+    {
+        (DateOnly periodFrom, DateOnly periodTo) = PnlPeriodQuery.Require(from, to);
+
+        ValidateCompleteness(completeness);
+
+        PnlPeriodGranularity parsedGranularity = PnlPeriodGranularity.Day;
+
+        if (granularity != null
+            && (!Enum.TryParse(granularity, ignoreCase: true, out parsedGranularity)
+                || !Enum.IsDefined(parsedGranularity)))
+        {
+            throw new ValidationException(
+                new[]
+                {
+                    new ValidationFailure(
+                        nameof(granularity),
+                        "Гранулярность должна быть одной из: day, week, month, total."),
+                });
+        }
+
+        PnlRankingCoverage parsedCoverage = PnlRankingCoverage.Complete;
+
+        if (coverage != null
+            && (!Enum.TryParse(coverage, ignoreCase: true, out parsedCoverage)
+                || !Enum.IsDefined(parsedCoverage)))
+        {
+            throw new ValidationException(
+                new[]
+                {
+                    new ValidationFailure(nameof(coverage), "Покрытие должно быть одним из: any, complete."),
+                });
+        }
+
+        PnlOverviewSnapshotResponse response = await _mediator.Send(
+            new GetPnlOverviewSnapshotQuery
+            {
+                Filter = new PnlQueryFilter
+                {
+                    ChannelId = channelId,
+                    From = periodFrom,
+                    To = periodTo,
+                    Completeness = string.IsNullOrWhiteSpace(completeness)
+                        ? PnlCompletenessFilter.All
+                        : completeness,
+                },
+                ComparisonFrom = compareFrom,
+                ComparisonTo = compareTo,
+                Granularity = parsedGranularity,
+                RankingTake = take ?? 5,
+                RankingCoverage = parsedCoverage,
+            },
+            cancellationToken);
+
+        return Ok(response);
+    }
+
+    /// <summary>
     /// Returns the products ranked by one metric over the whole requested range. A ranking has no
     /// period or grouping axis: one row per product, <c>rank</c> assigned from 1, and the counts of
     /// the population the slice was taken from. A row without the ranked metric never enters the
