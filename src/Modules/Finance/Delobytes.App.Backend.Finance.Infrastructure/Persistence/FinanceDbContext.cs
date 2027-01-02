@@ -57,6 +57,15 @@ public class FinanceDbContext : TenantScopedDbContext
     /// </summary>
     public DbSet<PnlExpenseEntry> PnlExpenseEntries => Set<PnlExpenseEntry>();
 
+    /// <summary>
+    /// Gets the daily P&amp;L aggregates of the tenant.
+    /// </summary>
+    public DbSet<PnlDailyAggregate> PnlDailyAggregates => Set<PnlDailyAggregate>();
+
+    /// <summary>
+    /// Gets the daily tax buckets of the tenant.
+    /// </summary>
+    public DbSet<PnlDailyTaxBucket> PnlDailyTaxBuckets => Set<PnlDailyTaxBucket>();
 
     /// <inheritdoc/>
     protected override void OnModelCreating(ModelBuilder modelBuilder)

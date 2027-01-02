@@ -3,6 +3,7 @@ using Delobytes.App.Backend.Finance.Application.Attribution;
 using Delobytes.App.Backend.Finance.Application.Expectation;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
 using Delobytes.App.Backend.Finance.Application.Models;
+using Delobytes.App.Backend.Finance.Contracts.Events;
 using Delobytes.App.Backend.Finance.Domain.Calculation;
 using Delobytes.App.Backend.Finance.Domain.Entities;
 using Delobytes.App.Backend.Finance.Domain.Enums;
@@ -24,6 +25,7 @@ public class PnlLineProjector
     private readonly IPnlLineStore _lines;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<PnlLineProjector> _logger;
+    private readonly IEventPublisher? _eventPublisher;
 
     /// <param name="journal">Journal persistence port.</param>
     /// <param name="orderLineRefs">Order line projection port.</param>
@@ -32,6 +34,7 @@ public class PnlLineProjector
     /// <param name="lines">P&amp;L line persistence port.</param>
     /// <param name="timeProvider">Clock source.</param>
     /// <param name="logger">Logger instance.</param>
+    /// <param name="eventPublisher">Publisher of the P&amp;L update notification, or null when disabled.</param>
     public PnlLineProjector(
         IPnlJournalStore journal,
         IOrderLineRefStore orderLineRefs,
@@ -39,7 +42,8 @@ public class PnlLineProjector
         IPnlExpectationStore expectations,
         IPnlLineStore lines,
         TimeProvider timeProvider,
-        ILogger<PnlLineProjector> logger)
+        ILogger<PnlLineProjector> logger,
+        IEventPublisher? eventPublisher = null)
     {
         _journal = journal;
         _orderLineRefs = orderLineRefs;
@@ -48,6 +52,7 @@ public class PnlLineProjector
         _lines = lines;
         _timeProvider = timeProvider;
         _logger = logger;
+        _eventPublisher = eventPublisher;
     }
 
     /// <summary>
@@ -144,6 +149,8 @@ public class PnlLineProjector
 
         int succeeded = 0;
         List<Guid> failedOrderLineIds = new();
+        DateOnly? affectedFrom = null;
+        DateOnly? affectedTo = null;
 
         foreach (OrderLineRef orderLineRef in refs)
         {
@@ -160,6 +167,7 @@ public class PnlLineProjector
                 int soldUnits = Math.Max(0, orderLineRef.Quantity - totals.ReturnedQuantity);
 
                 bool isNewLine = !linesByOrderLine.TryGetValue(orderLineRef.OrderLineId, out PnlLine? line);
+                DateOnly? previousPeriod = line != null ? line.SaleDate ?? line.FinancialPeriodFrom : null;
 
                 line ??= new PnlLine
                 {
@@ -196,6 +204,8 @@ public class PnlLineProjector
                     _expectations.Add(createdExpectation);
                 }
 
+                TrackPeriod(previousPeriod, ref affectedFrom, ref affectedTo);
+                TrackPeriod(line.SaleDate ?? line.FinancialPeriodFrom, ref affectedFrom, ref affectedTo);
                 succeeded++;
             }
             catch (Exception ex)
@@ -213,7 +223,37 @@ public class PnlLineProjector
 
         await _lines.SaveChangesAsync(cancellationToken);
 
+        if (_eventPublisher != null && succeeded > 0 && affectedFrom.HasValue && affectedTo.HasValue)
+        {
+            await _eventPublisher.PublishAsync(
+                new PnlUpdatedEvent
+                {
+                    From = affectedFrom.Value,
+                    To = affectedTo.Value,
+                    OccurredAt = now,
+                },
+                cancellationToken);
+        }
+
         return new PnlRecomputeResult(succeeded, failedOrderLineIds.Count, failedOrderLineIds);
+    }
+
+    private static void TrackPeriod(DateOnly? period, ref DateOnly? from, ref DateOnly? to)
+    {
+        if (!period.HasValue)
+        {
+            return;
+        }
+
+        if (!from.HasValue || period.Value < from.Value)
+        {
+            from = period.Value;
+        }
+
+        if (!to.HasValue || period.Value > to.Value)
+        {
+            to = period.Value;
+        }
     }
 
     private static void ApplyTotals(

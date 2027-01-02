@@ -296,6 +296,54 @@ public class FinancePnlController : ControllerBase
     }
 
     /// <summary>
+    /// Returns the management P&amp;L statement as a matrix of week or month columns plus the total
+    /// column and the dynamics series. Every column carries the dates included in the requested
+    /// range so a link to the overview can open exactly the period the column shows.
+    /// </summary>
+    [HttpGet("pnl-periods")]
+    [ProducesResponseType(typeof(PnlPeriodsResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PnlPeriodsResponse>> GetPeriods(
+        [FromQuery] Guid? channelId,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        [FromQuery] string? granularity,
+        CancellationToken cancellationToken)
+    {
+        (DateOnly periodFrom, DateOnly periodTo) = PnlPeriodQuery.Require(from, to);
+
+        PnlPeriodGranularity parsedGranularity = PnlPeriodGranularity.Month;
+
+        if (granularity != null
+            && (!Enum.TryParse(granularity, ignoreCase: true, out parsedGranularity)
+                || (parsedGranularity != PnlPeriodGranularity.Week
+                    && parsedGranularity != PnlPeriodGranularity.Month)))
+        {
+            throw new ValidationException(
+                new[]
+                {
+                    new ValidationFailure(
+                        nameof(granularity),
+                        "Гранулярность должна быть одной из: week, month."),
+                });
+        }
+
+        PnlPeriodsResponse response = await _mediator.Send(
+            new GetPnlPeriodsQuery
+            {
+                Filter = new PnlQueryFilter
+                {
+                    ChannelId = channelId,
+                    From = periodFrom,
+                    To = periodTo,
+                },
+                Granularity = parsedGranularity,
+            },
+            cancellationToken);
+
+        return Ok(response);
+    }
+
+    /// <summary>
     /// Returns the products ranked by one metric over the whole requested range. A ranking has no
     /// period or grouping axis: one row per product, <c>rank</c> assigned from 1, and the counts of
     /// the population the slice was taken from. A row without the ranked metric never enters the

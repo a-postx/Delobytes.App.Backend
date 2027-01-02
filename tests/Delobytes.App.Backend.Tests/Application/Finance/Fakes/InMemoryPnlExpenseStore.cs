@@ -115,6 +115,19 @@ internal sealed class InMemoryPnlExpenseStore : IPnlExpenseStore
         return Task.FromResult(result);
     }
 
+    public Task<IReadOnlyList<PnlExpenseEntry>> LoadCurrentEntriesAsync(
+        DateOnly from,
+        DateOnly to,
+        Guid? channelId,
+        string currency,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<PnlExpenseEntry> result = FilterEntries(from, to, channelId, categoryId: null, currency)
+            .ToList();
+
+        return Task.FromResult(result);
+    }
+
     public Task<PnlExpenseEntry?> FindEntryAsync(Guid entryId, CancellationToken cancellationToken)
     {
         return Task.FromResult(Entries.FirstOrDefault(entry =>

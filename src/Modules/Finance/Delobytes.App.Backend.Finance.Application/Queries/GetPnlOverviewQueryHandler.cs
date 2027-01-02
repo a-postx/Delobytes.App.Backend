@@ -804,7 +804,7 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
         };
     }
 
-    private static PnlOverviewTaxesView BuildTaxes(
+    internal static PnlOverviewTaxesView BuildTaxes(
         PnlSummaryRowView? totals,
         IReadOnlyList<PnlTaxBucket> buckets)
     {
@@ -867,7 +867,7 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
         };
     }
 
-    private static PnlOverviewNetProfitView? BuildNetProfit(
+    internal static PnlOverviewNetProfitView? BuildNetProfit(
         PnlSummaryRowView? totals,
         PnlOverviewMarginView margin,
         PnlOverviewPeriodExpensesView? periodExpenses,

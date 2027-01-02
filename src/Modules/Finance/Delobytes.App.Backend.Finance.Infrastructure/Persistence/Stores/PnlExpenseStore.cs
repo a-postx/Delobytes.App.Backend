@@ -136,6 +136,19 @@ public class PnlExpenseStore : IPnlExpenseStore
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyList<PnlExpenseEntry>> LoadCurrentEntriesAsync(
+        DateOnly from,
+        DateOnly to,
+        Guid? channelId,
+        string currency,
+        CancellationToken cancellationToken)
+    {
+        return await BuildOverlapQuery(from, to, channelId, categoryId: null, currency)
+            .Where(entry => entry.SupersededByEntryId == null)
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public Task<PnlExpenseEntry?> FindEntryAsync(Guid entryId, CancellationToken cancellationToken)
     {
         return _context.PnlExpenseEntries

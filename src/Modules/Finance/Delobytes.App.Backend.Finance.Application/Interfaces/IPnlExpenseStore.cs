@@ -50,6 +50,17 @@ public interface IPnlExpenseStore
         string? currency,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Returns the current expense entries whose period overlaps the requested range, so a report
+    /// can prorate them into its own periods without rounding intermediate shares.
+    /// </summary>
+    public Task<IReadOnlyList<PnlExpenseEntry>> LoadCurrentEntriesAsync(
+        DateOnly from,
+        DateOnly to,
+        Guid? channelId,
+        string currency,
+        CancellationToken cancellationToken);
+
     public Task<PnlExpenseEntry?> FindEntryAsync(Guid entryId, CancellationToken cancellationToken);
 
     public Task AddEntryAsync(PnlExpenseEntry entry, CancellationToken cancellationToken);

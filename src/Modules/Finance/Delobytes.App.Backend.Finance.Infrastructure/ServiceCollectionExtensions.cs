@@ -1,10 +1,12 @@
 using System.Reflection;
 using Delobytes.App.Backend.Contracts.Modules;
+using Delobytes.App.Backend.Finance.Application.Aggregation;
 using Delobytes.App.Backend.Finance.Application.Expectation;
 using Delobytes.App.Backend.Finance.Application.Ingestion;
 using Delobytes.App.Backend.Finance.Application.Interfaces;
 using Delobytes.App.Backend.Finance.Application.Journal;
 using Delobytes.App.Backend.Finance.Application.Projection;
+using Delobytes.App.Backend.Finance.Infrastructure.Aggregation;
 using Delobytes.App.Backend.Finance.Infrastructure.BackgroundServices;
 using Delobytes.App.Backend.Finance.Infrastructure.Messaging;
 using Delobytes.App.Backend.Finance.Infrastructure.Persistence;
@@ -53,6 +55,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPnlReadSnapshot, FinanceReadSnapshot>();
         services.AddScoped<IPnlFeedStateStore, PnlFeedStateStore>();
         services.AddScoped<IPnlExpenseStore, PnlExpenseStore>();
+        services.AddScoped<IPnlAggregateStore, PnlAggregateStore>();
+        services.AddScoped<PnlAggregateRebuilder>();
+        services.AddSingleton<PnlAggregateRebuildQueue>();
         services.AddScoped<JournalAppender>();
         services.AddScoped<PnlLineProjector>();
         services.AddScoped<SaleCostRequestPublisher>();
@@ -66,6 +71,7 @@ public static class ServiceCollectionExtensions
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
 
         services.AddModuleHostedService<ExpectationAgingHostedService>(configuration);
+        services.AddModuleHostedService<PnlAggregateRebuildHostedService>(configuration);
 
         return services;
     }
