@@ -375,19 +375,26 @@ public class PnlReadStore : IPnlReadStore
 
     /// <inheritdoc/>
     public async Task<IReadOnlyList<PnlTaxBucket>> GetTaxBucketsAsync(
-        string currency,
+        string? currency,
         PnlLineFilter filter,
         TaxProfileTimeline timeline,
+        PnlTaxBucketGrouping grouping,
         CancellationToken cancellationToken)
     {
         EnsureTenant();
         ArgumentNullException.ThrowIfNull(timeline);
 
+        if (grouping == PnlTaxBucketGrouping.TaxProfile && string.IsNullOrEmpty(currency))
+        {
+            throw new ArgumentException("A currency is required for the tax profile grouping.", nameof(currency));
+        }
+
         (string sql, object[] parameters) = BuildTaxBucketsSql(
             _tenantContext.TenantId!.Value,
             currency,
             filter,
-            timeline);
+            timeline,
+            grouping);
 
         if (string.IsNullOrEmpty(sql))
         {
@@ -407,9 +414,10 @@ public class PnlReadStore : IPnlReadStore
     /// </summary>
     internal (string Sql, object[] Parameters) BuildTaxBucketsSql(
         Guid tenantId,
-        string currency,
+        string? currency,
         PnlLineFilter filter,
-        TaxProfileTimeline timeline)
+        TaxProfileTimeline timeline,
+        PnlTaxBucketGrouping grouping)
     {
         List<object> parameters = new();
 
@@ -424,6 +432,7 @@ public class PnlReadStore : IPnlReadStore
             return (string.Empty, parameters.ToArray());
         }
 
+        bool groupDaily = grouping == PnlTaxBucketGrouping.DailyChannelCurrency;
         string conditions = BuildLineConditions(tenantId, currency, filter, Parameter);
         List<string> selects = new();
 
@@ -436,10 +445,20 @@ public class PnlReadStore : IPnlReadStore
             string upperBound = index + 1 < timeline.Profiles.Count
                 ? $" AND \"SaleDate\" < {Parameter(timeline.Profiles[index + 1].ValidFrom)}"
                 : string.Empty;
+            string groupedColumns = groupDaily
+                ? "\n                    \"SaleDate\" AS \"PeriodDate\","
+                    + "\n                    \"ChannelId\" AS \"ChannelId\","
+                    + "\n                    \"Currency\" AS \"Currency\","
+                : "\n                    NULL::date AS \"PeriodDate\","
+                    + "\n                    NULL::uuid AS \"ChannelId\","
+                    + "\n                    NULL::text AS \"Currency\",";
+            string groupByClause = groupDaily
+                ? "\n                GROUP BY \"SaleDate\", \"ChannelId\", \"Currency\""
+                : string.Empty;
 
             selects.Add(
                 $"""
-                SELECT
+                SELECT{groupedColumns}
                     {rate}::numeric AS "UsnRatePercent",
                     {vat}::numeric AS "VatRatePercent",
                     COUNT(*)::int AS "Lines",
@@ -447,7 +466,7 @@ public class PnlReadStore : IPnlReadStore
                     COALESCE(SUM("RevenueAmount" * {vat} / (100 + {vat})), 0)::numeric AS "VatAmount",
                     COALESCE(SUM(("RevenueAmount" - "RevenueAmount" * {vat} / (100 + {vat})) * {rate} / 100), 0)::numeric AS "UsnAmount"
                 FROM lines
-                WHERE "SaleDate" >= {validFrom}{upperBound}
+                WHERE "SaleDate" >= {validFrom}{upperBound}{groupByClause}
                 """);
         }
 
@@ -456,6 +475,8 @@ public class PnlReadStore : IPnlReadStore
             WITH lines AS (
                 SELECT
                     l."SaleDate" AS "SaleDate",
+                    r."ChannelId" AS "ChannelId",
+                    l."Currency" AS "Currency",
                     l."RevenueAmount" AS "RevenueAmount"
                 FROM finance."PnlLines" AS l
                 INNER JOIN finance."OrderLineRefs" AS r
@@ -474,13 +495,17 @@ public class PnlReadStore : IPnlReadStore
 
     private static string BuildLineConditions(
         Guid tenantId,
-        string currency,
+        string? currency,
         PnlLineFilter filter,
         Func<object, string> parameter)
     {
         StringBuilder conditions = new();
         conditions.Append($"l.\"TenantId\" = {parameter(tenantId)}");
-        conditions.Append($" AND l.\"Currency\" = {parameter(currency)}");
+
+        if (!string.IsNullOrEmpty(currency))
+        {
+            conditions.Append($" AND l.\"Currency\" = {parameter(currency)}");
+        }
 
         if (filter.ChannelId.HasValue)
         {

@@ -68,10 +68,16 @@ public interface IPnlReadStore
     /// The profile resolves on the sale date, so a period that spans a profile change reports one
     /// bucket per rate pair; lines without a sale date are excluded because they carry no tax.
     /// </summary>
+    /// <param name="currency">Reporting currency, or null to cover every currency (daily grouping only).</param>
+    /// <param name="filter">Filters of the lines.</param>
+    /// <param name="timeline">Tax profile timeline.</param>
+    /// <param name="grouping">Whether to fold by tax profile or by day, channel and currency.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
     public Task<IReadOnlyList<PnlTaxBucket>> GetTaxBucketsAsync(
-        string currency,
+        string? currency,
         PnlLineFilter filter,
         TaxProfileTimeline timeline,
+        PnlTaxBucketGrouping grouping,
         CancellationToken cancellationToken);
 
     /// <summary>

@@ -192,15 +192,18 @@ internal sealed class PnlReadStoreFake : IPnlReadStore
     }
 
     public Task<IReadOnlyList<PnlTaxBucket>> GetTaxBucketsAsync(
-        string currency,
+        string? currency,
         PnlLineFilter filter,
         TaxProfileTimeline timeline,
+        PnlTaxBucketGrouping grouping,
         CancellationToken cancellationToken)
     {
         LastTaxFilter = filter;
         TaxReads++;
 
-        Dictionary<(decimal UsnRate, decimal VatRate), PnlTaxBucket> buckets = new();
+        bool groupDaily = grouping == PnlTaxBucketGrouping.DailyChannelCurrency;
+        Dictionary<(DateOnly? PeriodDate, Guid? ChannelId, string? Currency, decimal UsnRate, decimal VatRate), PnlTaxBucket>
+            buckets = new();
 
         foreach (PnlLineRow row in SelectRows(filter))
         {
@@ -221,12 +224,17 @@ internal sealed class PnlReadStoreFake : IPnlReadStore
             decimal vatRate = PnlTaxCalculator.VatRate(profile.Vat);
             decimal vatAmount = PnlTaxCalculator.EstimatedVat(row.RevenueAmount.Value, profile.Vat) ?? 0m;
             decimal usnAmount = PnlTaxCalculator.EstimatedTax(row.RevenueAmount.Value, profile) ?? 0m;
-            (decimal UsnRate, decimal VatRate) key = (profile.RatePercent, vatRate);
+            (DateOnly? PeriodDate, Guid? ChannelId, string? Currency, decimal UsnRate, decimal VatRate) key = groupDaily
+                ? (row.SaleDate, row.ChannelId, row.Currency, profile.RatePercent, vatRate)
+                : (null, null, null, profile.RatePercent, vatRate);
 
             if (!buckets.TryGetValue(key, out PnlTaxBucket? bucket))
             {
                 bucket = new PnlTaxBucket
                 {
+                    PeriodDate = key.PeriodDate,
+                    ChannelId = key.ChannelId,
+                    Currency = key.Currency,
                     UsnRatePercent = profile.RatePercent,
                     VatRatePercent = vatRate,
                 };

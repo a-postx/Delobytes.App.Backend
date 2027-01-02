@@ -139,6 +139,7 @@ public sealed class GetPnlOverviewSnapshotQueryHandler
             settings.Currency,
             filter,
             timeline,
+            PnlTaxBucketGrouping.TaxProfile,
             cancellationToken);
 
         IReadOnlyDictionary<PnlSummaryGroupBy, List<PnlSummaryGroup>> currentGroups =
@@ -205,7 +206,12 @@ public sealed class GetPnlOverviewSnapshotQueryHandler
 
         IReadOnlyList<PnlTaxBucket> comparisonTaxBuckets =
             comparisonSet != null && comparisonFilter != null
-                ? await _store.GetTaxBucketsAsync(settings.Currency, comparisonFilter, timeline, cancellationToken)
+                ? await _store.GetTaxBucketsAsync(
+                    settings.Currency,
+                    comparisonFilter,
+                    timeline,
+                    PnlTaxBucketGrouping.TaxProfile,
+                    cancellationToken)
                 : Array.Empty<PnlTaxBucket>();
 
         PnlOverviewPeriodExpensesView? periodExpenses = GetPnlOverviewQueryHandler.HasProductScope(request.Filter)

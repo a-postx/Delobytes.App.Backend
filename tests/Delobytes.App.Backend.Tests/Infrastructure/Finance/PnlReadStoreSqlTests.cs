@@ -469,7 +469,8 @@ public class PnlReadStoreSqlTests
                 From = new DateOnly(2026, 1, 1),
                 To = new DateOnly(2026, 3, 31),
             },
-            timeline);
+            timeline,
+            PnlTaxBucketGrouping.TaxProfile);
 
         sql.Should().Contain("UNION ALL");
         sql.Should().Contain("\"UsnRatePercent\"");
@@ -480,6 +481,9 @@ public class PnlReadStoreSqlTests
         sql.Should().Contain("\"SaleDate\" < ");
         sql.Should().Contain("l.\"SaleDate\" IS NOT NULL");
         sql.Should().Contain("l.\"RevenueAmount\" IS NOT NULL");
+        sql.Should().Contain("NULL::date AS \"PeriodDate\"");
+        sql.Should().Contain("NULL::uuid AS \"ChannelId\"");
+        sql.Should().Contain("NULL::text AS \"Currency\"");
         sql.Should().NotContain("2026-02-01");
 
         parameters.Should().Contain(TenantId);
@@ -492,6 +496,42 @@ public class PnlReadStoreSqlTests
     }
 
     [Fact]
+    public void BuildTaxBucketsSql_GroupsByDayChannelAndCurrencyWithoutACurrencyFilter()
+    {
+        using FinanceDbContext context = CreateContext();
+        PnlReadStore store = new PnlReadStore(context, CreateTenantContext());
+        TaxProfileTimeline timeline = new(new List<TenantTaxProfileSnapshot>
+        {
+            new()
+            {
+                Regime = TaxRegime.UsnIncome,
+                RatePercent = 6m,
+                Vat = VatType.Five,
+                ValidFrom = new DateOnly(2025, 1, 1),
+            },
+        });
+
+        (string sql, object[] parameters) = store.BuildTaxBucketsSql(
+            TenantId,
+            currency: null,
+            new PnlLineFilter
+            {
+                From = new DateOnly(2026, 1, 1),
+                To = new DateOnly(2026, 1, 31),
+            },
+            timeline,
+            PnlTaxBucketGrouping.DailyChannelCurrency);
+
+        sql.Should().Contain("\"SaleDate\" AS \"PeriodDate\"");
+        sql.Should().Contain("\"ChannelId\" AS \"ChannelId\"");
+        sql.Should().Contain("\"Currency\" AS \"Currency\"");
+        sql.Should().Contain("GROUP BY \"SaleDate\", \"ChannelId\", \"Currency\"");
+        sql.Should().NotContain("l.\"Currency\" =");
+        parameters.Should().Contain(TenantId);
+        parameters.OfType<string>().Should().NotContain("RUB");
+    }
+
+    [Fact]
     public void BuildTaxBucketsSql_IsEmptyWithoutATaxProfile()
     {
         using FinanceDbContext context = CreateContext();
@@ -501,7 +541,8 @@ public class PnlReadStoreSqlTests
             TenantId,
             "RUB",
             new PnlLineFilter(),
-            new TaxProfileTimeline(new List<TenantTaxProfileSnapshot>()));
+            new TaxProfileTimeline(new List<TenantTaxProfileSnapshot>()),
+            PnlTaxBucketGrouping.TaxProfile);
 
         sql.Should().BeEmpty();
         parameters.Should().BeEmpty();

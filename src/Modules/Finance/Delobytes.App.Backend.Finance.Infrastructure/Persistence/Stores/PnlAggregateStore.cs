@@ -1,4 +1,3 @@
-using System.Globalization;
 using Delobytes.App.Backend.Contracts.Accounting;
 using Delobytes.App.Backend.Contracts.Interfaces;
 using Delobytes.App.Backend.Finance.Application.Aggregation;
@@ -136,97 +135,28 @@ public class PnlAggregateStore : IPnlAggregateStore
         EnsureTenantContext();
         ArgumentNullException.ThrowIfNull(timeline);
 
-        (string sql, object[] parameters) = BuildDailyTaxBucketsSql(
-            _tenantContext.TenantId!.Value,
-            from,
-            to,
-            timeline);
+        PnlLineFilter filter = new() { From = from, To = to };
+        IReadOnlyList<PnlTaxBucket> buckets = await _readStore.GetTaxBucketsAsync(
+            currency: null,
+            filter,
+            timeline,
+            PnlTaxBucketGrouping.DailyChannelCurrency,
+            cancellationToken);
 
-        if (string.IsNullOrEmpty(sql))
-        {
-            return Array.Empty<PnlDailyTaxBucketData>();
-        }
-
-        return await _context.Database
-            .SqlQueryRaw<PnlDailyTaxBucketData>(sql, parameters)
-            .ToListAsync(cancellationToken);
-    }
-
-    /// <summary>
-    /// Builds the daily tax bucket statement: one grouped select per profile version, each covering
-    /// the sale dates the version applies to, split by sale date, channel and currency.
-    /// </summary>
-    internal (string Sql, object[] Parameters) BuildDailyTaxBucketsSql(
-        Guid tenantId,
-        DateOnly from,
-        DateOnly to,
-        TaxProfileTimeline timeline)
-    {
-        List<object> parameters = new();
-
-        string Parameter(object value)
-        {
-            parameters.Add(value);
-            return "{" + (parameters.Count - 1).ToString(CultureInfo.InvariantCulture) + "}";
-        }
-
-        if (timeline.Profiles.Count == 0)
-        {
-            return (string.Empty, parameters.ToArray());
-        }
-
-        List<string> selects = new();
-
-        for (int index = 0; index < timeline.Profiles.Count; index++)
-        {
-            TenantTaxProfileSnapshot profile = timeline.Profiles[index];
-            string validFrom = Parameter(profile.ValidFrom);
-            string rate = Parameter(profile.RatePercent);
-            string vat = Parameter(PnlTaxCalculator.VatRate(profile.Vat));
-            string upperBound = index + 1 < timeline.Profiles.Count
-                ? $" AND \"SaleDate\" < {Parameter(timeline.Profiles[index + 1].ValidFrom)}"
-                : string.Empty;
-
-            selects.Add(
-                $"""
-                SELECT
-                    "SaleDate" AS "PeriodDate",
-                    "ChannelId" AS "ChannelId",
-                    "Currency" AS "Currency",
-                    {rate}::numeric AS "UsnRatePercent",
-                    {vat}::numeric AS "VatRatePercent",
-                    COUNT(*)::int AS "Lines",
-                    COALESCE(SUM("RevenueAmount"), 0)::numeric AS "RevenueAmount",
-                    COALESCE(SUM("RevenueAmount" * {vat} / (100 + {vat})), 0)::numeric AS "VatAmount",
-                    COALESCE(SUM(("RevenueAmount" - "RevenueAmount" * {vat} / (100 + {vat})) * {rate} / 100), 0)::numeric AS "UsnAmount"
-                FROM lines
-                WHERE "SaleDate" >= {validFrom}{upperBound}
-                GROUP BY "SaleDate", "ChannelId", "Currency"
-                """);
-        }
-
-        string sql =
-            $"""
-            WITH lines AS (
-                SELECT
-                    l."SaleDate" AS "SaleDate",
-                    r."ChannelId" AS "ChannelId",
-                    l."Currency" AS "Currency",
-                    l."RevenueAmount" AS "RevenueAmount"
-                FROM finance."PnlLines" AS l
-                INNER JOIN finance."OrderLineRefs" AS r
-                    ON l."OrderLineId" = r."OrderLineId"
-                    AND r."TenantId" = {Parameter(tenantId)}
-                WHERE l."TenantId" = {Parameter(tenantId)}
-                    AND l."SaleDate" IS NOT NULL
-                    AND l."RevenueAmount" IS NOT NULL
-                    AND l."SaleDate" >= {Parameter(from)}
-                    AND l."SaleDate" <= {Parameter(to)}
-            )
-            {string.Join("\nUNION ALL\n", selects)}
-            """;
-
-        return (sql, parameters.ToArray());
+        return buckets
+            .Select(bucket => new PnlDailyTaxBucketData
+            {
+                PeriodDate = bucket.PeriodDate ?? default,
+                ChannelId = bucket.ChannelId,
+                Currency = bucket.Currency ?? string.Empty,
+                UsnRatePercent = bucket.UsnRatePercent,
+                VatRatePercent = bucket.VatRatePercent,
+                Lines = bucket.Lines,
+                RevenueAmount = bucket.RevenueAmount,
+                VatAmount = bucket.VatAmount,
+                UsnAmount = bucket.UsnAmount,
+            })
+            .ToList();
     }
 
     /// <inheritdoc/>

@@ -58,6 +58,13 @@ public class RawSqlAllowlistTests
         // Tax buckets group lines by the resolved tax profile version, which needs the same CASE
         // over the profile history as the summary; tenantId is an explicit SQL parameter.
         [MethodKey(typeof(PnlReadStore), nameof(PnlReadStore.GetTaxBucketsAsync))] = 1,
+
+        // Global maintenance scan looks for tenants without daily aggregates; it runs outside a
+        // tenant scope by design and returns only TenantId with date bounds, no tenant data.
+        [MethodKey(typeof(PnlAggregateStore), nameof(PnlAggregateStore.LoadTenantsMissingAggregatesAsync))] = 1,
+
+        // Advisory lock takes no table data; the lock key is derived from the resolved tenant.
+        [MethodKey(typeof(PnlAggregateStore), nameof(PnlAggregateStore.ReplaceRangeAsync))] = 1,
     };
 
     private static readonly string EfRelationalAssemblyName =

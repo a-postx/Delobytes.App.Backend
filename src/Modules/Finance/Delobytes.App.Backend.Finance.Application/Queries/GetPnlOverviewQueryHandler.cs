@@ -430,10 +430,16 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             settings.Currency,
             filter,
             timeline,
+            PnlTaxBucketGrouping.TaxProfile,
             cancellationToken);
         IReadOnlyList<PnlTaxBucket> comparisonTaxBuckets =
             comparison != null && comparisonFilter != null
-                ? await _store.GetTaxBucketsAsync(settings.Currency, comparisonFilter, timeline, cancellationToken)
+                ? await _store.GetTaxBucketsAsync(
+                    settings.Currency,
+                    comparisonFilter,
+                    timeline,
+                    PnlTaxBucketGrouping.TaxProfile,
+                    cancellationToken)
                 : Array.Empty<PnlTaxBucket>();
 
         TimeZoneInfo timeZone = TenantTimeZones.ResolveOrUtc(settings.TimeZoneId);
