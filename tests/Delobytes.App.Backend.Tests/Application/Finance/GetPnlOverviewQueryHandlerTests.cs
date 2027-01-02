@@ -97,6 +97,43 @@ public class GetPnlOverviewQueryHandlerTests
     }
 
     [Fact]
+    public async Task GetOverview_IncompletePeriodCoverage_WithholdsDeltasAndReportsTheGap()
+    {
+        // The channel's report covers the period through August 28 only: the last three days of
+        // the range are expected but empty, so the period totals are the minimum known so far.
+        PnlReadStoreFake store = new PnlReadStoreFake(BuildRows()) { AppliesPeriodFilter = true };
+        store.ChannelCoverage = new[]
+        {
+            new PnlChannelCoverage { ChannelId = ChannelOne, CoveredThrough = new DateOnly(2026, 8, 28) },
+        };
+
+        PnlOverviewResponse response = await BuildHandler(store).Handle(
+            new GetPnlOverviewQuery
+            {
+                Filter = BuildFilter(),
+                ComparisonFrom = new DateOnly(2026, 7, 1),
+                ComparisonTo = new DateOnly(2026, 7, 31),
+            },
+            CancellationToken.None);
+
+        response.Coverage.IsComplete.Should().BeFalse();
+        response.Coverage.UncoveredDays.Should().Be(3);
+        response.Coverage.Days.Select(day => day.Date).Should().Equal(
+            new DateOnly(2026, 8, 29),
+            new DateOnly(2026, 8, 30),
+            new DateOnly(2026, 8, 31));
+        response.Coverage.CoveredThrough.Should().Be(new DateOnly(2026, 8, 28));
+        response.Coverage.Channels.Should().ContainSingle()
+            .Which.CoveredThrough.Should().Be(new DateOnly(2026, 8, 28));
+
+        response.Kpis.Should().OnlyContain(kpi =>
+            kpi.DeltaPercent == null && kpi.DeltaPoints == null);
+        response.Margin.DeltaPercent.Should().BeNull();
+        response.Statement!.Rows.Should().OnlyContain(row =>
+            row.DeltaAmount == null && row.DeltaPercent == null);
+    }
+
+    [Fact]
     public async Task GetOverview_MarginDelta_StaysHiddenWhileTheCoverageIsTooLow()
     {
         // The comparison covers the whole revenue while the period covers a tenth of it: the two
@@ -777,7 +814,8 @@ public class GetPnlOverviewQueryHandlerTests
         return new GetPnlOverviewQueryHandler(
             store,
             expenseStore ?? new InMemoryPnlExpenseStore(),
-            BuildSettingsProvider(taxProfiles).Object);
+            BuildSettingsProvider(taxProfiles).Object,
+            new Delobytes.Testing.FixedTimeProvider(new DateTimeOffset(2026, 9, 15, 12, 0, 0, TimeSpan.Zero)));
     }
 
     private static InMemoryPnlExpenseStore BuildExpenses(Guid categoryId, decimal amount, DateOnly from, DateOnly to)

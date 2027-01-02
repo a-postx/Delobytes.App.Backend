@@ -176,6 +176,21 @@ internal sealed class PnlReadStoreFake : IPnlReadStore
             folds.ToDictionary(axis => axis.Key, axis => axis.Value.Values.ToList()));
     }
 
+    /// <summary>Gets or sets the last covered day per channel.</summary>
+    public IReadOnlyList<PnlChannelCoverage> ChannelCoverage { get; set; } =
+        Array.Empty<PnlChannelCoverage>();
+
+    public Task<IReadOnlyList<PnlChannelCoverage>> GetChannelCoverageAsync(
+        Guid? channelId,
+        CancellationToken cancellationToken)
+    {
+        IReadOnlyList<PnlChannelCoverage> coverage = channelId.HasValue
+            ? ChannelCoverage.Where(channel => channel.ChannelId == channelId.Value).ToList()
+            : ChannelCoverage;
+
+        return Task.FromResult(coverage);
+    }
+
     public Task<IReadOnlyList<PnlTaxBucket>> GetTaxBucketsAsync(
         string currency,
         PnlLineFilter filter,

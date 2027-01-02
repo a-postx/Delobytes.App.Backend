@@ -54,6 +54,16 @@ public interface IPnlReadStore
         CancellationToken cancellationToken);
 
     /// <summary>
+    /// Returns the last day each channel's financial reports cover: the maximum period end of its
+    /// journal entries. A channel without entries is absent from the answer.
+    /// </summary>
+    /// <param name="channelId">Channel filter, or null for every channel of the tenant.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    public Task<IReadOnlyList<PnlChannelCoverage>> GetChannelCoverageAsync(
+        Guid? channelId,
+        CancellationToken cancellationToken);
+
+    /// <summary>
     /// Returns the tax sums of the period grouped by the tax profile that applies to each line.
     /// The profile resolves on the sale date, so a period that spans a profile change reports one
     /// bucket per rate pair; lines without a sale date are excluded because they carry no tax.

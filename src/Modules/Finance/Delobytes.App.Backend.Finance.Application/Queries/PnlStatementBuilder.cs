@@ -75,7 +75,8 @@ internal static class PnlStatementBuilder
         PnlOverviewTaxesView taxes,
         PnlOverviewTaxesView previousTaxes,
         PnlOverviewPeriodExpensesView? periodExpenses,
-        PnlOverviewNetProfitView? netProfit)
+        PnlOverviewNetProfitView? netProfit,
+        bool comparisonComparable = true)
     {
         if (totals is null)
         {
@@ -144,6 +145,18 @@ internal static class PnlStatementBuilder
             ? Math.Round(previousOperatingProfit - previousTax, 2, MidpointRounding.AwayFromZero)
             : null;
         rows.Add(Row("netProfit", PnlStatementRowKind.Result, netProfit?.Amount, previousNetProfit, revenue, isExpense: false));
+
+        if (!comparisonComparable)
+        {
+            // A delta of an incomplete period would compare different populations, so the change is
+            // withheld while the period is not fully covered by the channel reports.
+            foreach (PnlStatementRowView row in rows)
+            {
+                row.DeltaAmount = null;
+                row.DeltaPercent = null;
+                row.Effect = PnlStatementRowEffect.Neutral;
+            }
+        }
 
         return new PnlStatementView { Rows = rows };
     }

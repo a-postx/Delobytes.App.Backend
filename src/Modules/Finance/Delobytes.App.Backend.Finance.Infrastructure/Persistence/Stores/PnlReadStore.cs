@@ -349,6 +349,31 @@ public class PnlReadStore : IPnlReadStore
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyList<PnlChannelCoverage>> GetChannelCoverageAsync(
+        Guid? channelId,
+        CancellationToken cancellationToken)
+    {
+        EnsureTenant();
+
+        IQueryable<PnlEntry> query = _context.PnlEntries.AsNoTracking();
+
+        if (channelId.HasValue)
+        {
+            Guid channel = channelId.Value;
+            query = query.Where(entry => entry.ChannelId == channel);
+        }
+
+        return await query
+            .GroupBy(entry => entry.ChannelId)
+            .Select(group => new PnlChannelCoverage
+            {
+                ChannelId = group.Key,
+                CoveredThrough = group.Max(entry => entry.PeriodTo),
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    /// <inheritdoc/>
     public async Task<IReadOnlyList<PnlTaxBucket>> GetTaxBucketsAsync(
         string currency,
         PnlLineFilter filter,

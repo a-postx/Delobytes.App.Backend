@@ -78,7 +78,8 @@ public class GetPnlOverviewSnapshotQueryHandlerTests
             new InMemoryPnlExpenseStore(),
             snapshot,
             PnlTestData.SettingsProvider().Object,
-            PnlTestData.Lookup().Object);
+            PnlTestData.Lookup().Object,
+            new Delobytes.Testing.FixedTimeProvider(new DateTimeOffset(2026, 9, 15, 12, 0, 0, TimeSpan.Zero)));
     }
 
     private static PnlQueryFilter BuildFilter()

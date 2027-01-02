@@ -68,19 +68,22 @@ public sealed class GetPnlOverviewSnapshotQueryHandler
     private readonly IPnlReadSnapshot _readSnapshot;
     private readonly ITenantSettingsProvider _settingsProvider;
     private readonly IProductSkuLookup _skuLookup;
+    private readonly TimeProvider _timeProvider;
 
     public GetPnlOverviewSnapshotQueryHandler(
         IPnlReadStore store,
         IPnlExpenseStore expenseStore,
         IPnlReadSnapshot readSnapshot,
         ITenantSettingsProvider settingsProvider,
-        IProductSkuLookup skuLookup)
+        IProductSkuLookup skuLookup,
+        TimeProvider timeProvider)
     {
         _store = store;
         _expenseStore = expenseStore;
         _readSnapshot = readSnapshot;
         _settingsProvider = settingsProvider;
         _skuLookup = skuLookup;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -222,6 +225,24 @@ public sealed class GetPnlOverviewSnapshotQueryHandler
             ComparisonTo = request.ComparisonTo,
         };
 
+        TimeZoneInfo timeZone = TenantTimeZones.ResolveOrUtc(settings.TimeZoneId);
+        DateOnly today = TenantTimeZones.DateAt(_timeProvider.GetUtcNow(), timeZone);
+        IReadOnlyList<PnlChannelCoverage> channelCoverage = await _store.GetChannelCoverageAsync(
+            filter.ChannelId,
+            cancellationToken);
+        PnlCoverageView coverage = PnlCoverageBuilder.Build(channelCoverage, filter.From, filter.To, today);
+        bool comparisonComparable = true;
+
+        if (comparisonFilter != null)
+        {
+            PnlCoverageView comparisonCoverage = PnlCoverageBuilder.Build(
+                channelCoverage,
+                comparisonFilter.From,
+                comparisonFilter.To,
+                today);
+            comparisonComparable = comparisonCoverage.IsComplete;
+        }
+
         PnlOverviewResponse overview = GetPnlOverviewQueryHandler.BuildResponse(
             settings,
             overviewQuery,
@@ -231,7 +252,9 @@ public sealed class GetPnlOverviewSnapshotQueryHandler
             comparisonSet,
             periodExpenses,
             taxBuckets,
-            comparisonTaxBuckets);
+            comparisonTaxBuckets,
+            coverage,
+            comparisonComparable);
 
         List<PnlSummaryRowView> seriesRows = PnlSummaryProjector.BuildRows(
             seriesSet.Groups.TryGetValue(PnlSummaryGroupBy.None, out List<PnlSummaryGroup>? seriesGroupList)

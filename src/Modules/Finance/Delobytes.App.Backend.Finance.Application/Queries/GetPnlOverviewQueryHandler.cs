@@ -294,6 +294,13 @@ public sealed class PnlOverviewResponse
     public int ExcludedByCurrency { get; set; }
 
     public List<PnlCurrencyExclusion> ExcludedCurrencies { get; set; } = new();
+
+    /// <summary>
+    /// Gets or sets the data coverage of the period: the days its channels' financial reports do
+    /// not cover yet. Figures of an incomplete period are the minimum known so far, so every
+    /// comparison delta against another period is withheld.
+    /// </summary>
+    public PnlCoverageView Coverage { get; set; } = new();
 }
 
 /// <summary>
@@ -330,15 +337,18 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
     private readonly IPnlReadStore _store;
     private readonly IPnlExpenseStore _expenseStore;
     private readonly ITenantSettingsProvider _settingsProvider;
+    private readonly TimeProvider _timeProvider;
 
     public GetPnlOverviewQueryHandler(
         IPnlReadStore store,
         IPnlExpenseStore expenseStore,
-        ITenantSettingsProvider settingsProvider)
+        ITenantSettingsProvider settingsProvider,
+        TimeProvider timeProvider)
     {
         _store = store;
         _expenseStore = expenseStore;
         _settingsProvider = settingsProvider;
+        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc/>
@@ -426,6 +436,24 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
                 ? await _store.GetTaxBucketsAsync(settings.Currency, comparisonFilter, timeline, cancellationToken)
                 : Array.Empty<PnlTaxBucket>();
 
+        TimeZoneInfo timeZone = TenantTimeZones.ResolveOrUtc(settings.TimeZoneId);
+        DateOnly today = TenantTimeZones.DateAt(_timeProvider.GetUtcNow(), timeZone);
+        IReadOnlyList<PnlChannelCoverage> channelCoverage = await _store.GetChannelCoverageAsync(
+            filter.ChannelId,
+            cancellationToken);
+        PnlCoverageView coverage = PnlCoverageBuilder.Build(channelCoverage, filter.From, filter.To, today);
+        bool comparisonComparable = true;
+
+        if (comparisonFilter != null)
+        {
+            PnlCoverageView comparisonCoverage = PnlCoverageBuilder.Build(
+                channelCoverage,
+                comparisonFilter.From,
+                comparisonFilter.To,
+                today);
+            comparisonComparable = comparisonCoverage.IsComplete;
+        }
+
         return BuildResponse(
             settings,
             request,
@@ -435,7 +463,9 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             comparison,
             periodExpenses,
             taxBuckets,
-            comparisonTaxBuckets);
+            comparisonTaxBuckets,
+            coverage,
+            comparisonComparable);
     }
 
     internal static PnlOverviewResponse BuildResponse(
@@ -447,7 +477,9 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
         PnlSummaryAggregationSet? comparison,
         PnlOverviewPeriodExpensesView? periodExpenses,
         IReadOnlyList<PnlTaxBucket> taxBuckets,
-        IReadOnlyList<PnlTaxBucket> comparisonTaxBuckets)
+        IReadOnlyList<PnlTaxBucket> comparisonTaxBuckets,
+        PnlCoverageView? coverage = null,
+        bool comparisonComparable = true)
     {
         PnlSummaryRowView? totals = Project(current, PnlSummaryGroupBy.None, filter).FirstOrDefault();
         PnlSummaryRowView? previous = comparison != null && comparisonFilter != null
@@ -456,10 +488,20 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
         List<PnlSummaryRowView> channels = Project(current, PnlSummaryGroupBy.Channel, filter);
         List<PnlSummaryRowView> products = Project(current, PnlSummaryGroupBy.Product, filter);
 
-        PnlOverviewMarginView margin = BuildMargin(totals, previous, out bool marginComparable);
+        // An incomplete period understates its figures, so a delta against another period would be
+        // read as a real change of the business: the comparison is withheld until the data arrives.
+        bool periodCoverageComplete = coverage?.IsComplete ?? true;
+        bool deltasComparable = periodCoverageComplete && comparisonComparable;
+
+        PnlOverviewMarginView margin = BuildMargin(totals, previous, out bool marginComparable, deltasComparable);
 
         if (periodExpenses != null)
         {
+            if (!deltasComparable)
+            {
+                periodExpenses.DeltaPercent = null;
+            }
+
             ApplyOperatingProfit(periodExpenses, margin, previous, marginComparable);
         }
 
@@ -472,7 +514,8 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             taxes,
             previousTaxes,
             periodExpenses,
-            netProfit);
+            netProfit,
+            deltasComparable);
 
         return new PnlOverviewResponse
         {
@@ -483,7 +526,7 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             Currency = settings.Currency,
             Totals = totals,
             PreviousTotals = previous,
-            Kpis = BuildKpis(totals, previous),
+            Kpis = BuildKpis(totals, previous, deltasComparable),
             Margin = margin,
             Taxes = taxes,
             NetProfit = netProfit,
@@ -494,6 +537,7 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
             ProductCount = products.Count(row => row.ProductId.HasValue),
             ExcludedByCurrency = current.ExcludedCurrencies.Sum(exclusion => exclusion.Lines),
             ExcludedCurrencies = current.ExcludedCurrencies,
+            Coverage = coverage ?? new PnlCoverageView(),
         };
     }
 
@@ -670,7 +714,8 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
 
     private static List<PnlOverviewKpiView> BuildKpis(
         PnlSummaryRowView? totals,
-        PnlSummaryRowView? previous)
+        PnlSummaryRowView? previous,
+        bool deltasComparable)
     {
         decimal? averageCheck = AverageCheck(totals);
         decimal? buyout = BuyoutPercent(totals);
@@ -682,35 +727,45 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
                 Key = PnlOverviewKpiKey.Revenue,
                 Value = totals?.RevenueAmount,
                 PreviousValue = previous?.RevenueAmount,
-                DeltaPercent = PercentDelta(totals?.RevenueAmount, previous?.RevenueAmount),
+                DeltaPercent = deltasComparable
+                    ? PercentDelta(totals?.RevenueAmount, previous?.RevenueAmount)
+                    : null,
             },
             new()
             {
                 Key = PnlOverviewKpiKey.NetRevenue,
                 Value = totals?.NetRevenueAmount,
                 PreviousValue = previous?.NetRevenueAmount,
-                DeltaPercent = PercentDelta(totals?.NetRevenueAmount, previous?.NetRevenueAmount),
+                DeltaPercent = deltasComparable
+                    ? PercentDelta(totals?.NetRevenueAmount, previous?.NetRevenueAmount)
+                    : null,
             },
             new()
             {
                 Key = PnlOverviewKpiKey.Sold,
                 Value = totals?.QuantitySold,
                 PreviousValue = previous?.QuantitySold,
-                DeltaPercent = PercentDelta(totals?.QuantitySold, previous?.QuantitySold),
+                DeltaPercent = deltasComparable
+                    ? PercentDelta(totals?.QuantitySold, previous?.QuantitySold)
+                    : null,
             },
             new()
             {
                 Key = PnlOverviewKpiKey.AverageCheck,
                 Value = averageCheck,
                 PreviousValue = AverageCheck(previous),
-                DeltaPercent = PercentDelta(averageCheck, AverageCheck(previous)),
+                DeltaPercent = deltasComparable
+                    ? PercentDelta(averageCheck, AverageCheck(previous))
+                    : null,
             },
             new()
             {
                 Key = PnlOverviewKpiKey.Buyout,
                 Value = buyout,
                 PreviousValue = BuyoutPercent(previous),
-                DeltaPoints = PointDelta(buyout, BuyoutPercent(previous)),
+                DeltaPoints = deltasComparable
+                    ? PointDelta(buyout, BuyoutPercent(previous))
+                    : null,
             },
         };
     }
@@ -718,14 +773,16 @@ public sealed class GetPnlOverviewQueryHandler : IRequestHandler<GetPnlOverviewQ
     private static PnlOverviewMarginView BuildMargin(
         PnlSummaryRowView? totals,
         PnlSummaryRowView? previous,
-        out bool comparable)
+        out bool comparable,
+        bool deltasComparable)
     {
         decimal? coverage = CoveragePercent(totals);
         decimal? previousCoverage = CoveragePercent(previous);
 
         // A delta of a partially covered margin compares different populations, so it is reported
         // only when both sides are covered enough for the change to mean a change of the same figure.
-        comparable = coverage >= MarginCoverageWarnPercent
+        comparable = deltasComparable
+            && coverage >= MarginCoverageWarnPercent
             && previousCoverage >= MarginCoverageWarnPercent;
 
         return new PnlOverviewMarginView
