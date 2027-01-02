@@ -640,63 +640,76 @@ public class GetPnlOverviewQueryHandlerTests
         statementRows[0].DeltaAmount.Should().Be(600m);
         statementRows[0].DeltaPercent.Should().Be(60m);
         statementRows[0].ShareOfRevenue.Should().Be(100m);
+        statementRows[0].Effect.Should().Be(PnlStatementRowEffect.Favourable);
 
         PnlStatementRowView commission = statementRows.Single(row => row.Key == "commission");
         commission.Kind.Should().Be(PnlStatementRowKind.Detail);
         commission.ParentKey.Should().Be("revenue");
         commission.Amount.Should().Be(-320m);
         commission.PreviousAmount.Should().Be(-180m);
-        commission.DeltaAmount.Should().Be(-140m);
-        commission.DeltaPercent.Should().Be(-77.8m);
+        commission.DeltaAmount.Should().Be(140m);
+        commission.DeltaPercent.Should().Be(77.8m);
+        commission.Effect.Should().Be(PnlStatementRowEffect.Unfavourable);
         commission.ShareOfRevenue.Should().Be(-20m);
 
         PnlStatementRowView productionCost = statementRows.Single(row => row.Key == "productionCost");
         productionCost.Amount.Should().Be(-700m);
         productionCost.PreviousAmount.Should().Be(-500m);
-        productionCost.DeltaAmount.Should().Be(-200m);
-        productionCost.DeltaPercent.Should().Be(-40m);
+        productionCost.DeltaAmount.Should().Be(200m);
+        productionCost.DeltaPercent.Should().Be(40m);
+        productionCost.Effect.Should().Be(PnlStatementRowEffect.Unfavourable);
 
         PnlStatementRowView margin = statementRows.Single(row => row.Key == "margin");
         margin.Kind.Should().Be(PnlStatementRowKind.Total);
         margin.Amount.Should().Be(540m);
         margin.PreviousAmount.Should().Be(300m);
+        margin.DeltaAmount.Should().Be(240m);
         margin.DeltaPercent.Should().Be(80m);
+        margin.Effect.Should().Be(PnlStatementRowEffect.Favourable);
 
         PnlStatementRowView opex = statementRows.Single(row => row.Key == "opex");
         opex.Kind.Should().Be(PnlStatementRowKind.Group);
         opex.Amount.Should().Be(-160m);
         opex.PreviousAmount.Should().Be(-110m);
-        opex.DeltaAmount.Should().Be(-50m);
-        opex.DeltaPercent.Should().Be(-45.5m);
+        opex.DeltaAmount.Should().Be(50m);
+        opex.DeltaPercent.Should().Be(45.5m);
+        opex.Effect.Should().Be(PnlStatementRowEffect.Unfavourable);
 
         PnlStatementRowView storage = statementRows.Single(row => row.Name == "Хранение");
         storage.Key.Should().StartWith("opex:");
         storage.ParentKey.Should().Be("opex");
         storage.Amount.Should().Be(-100m);
         storage.PreviousAmount.Should().Be(-80m);
-        storage.DeltaPercent.Should().Be(-25m);
+        storage.DeltaAmount.Should().Be(20m);
+        storage.DeltaPercent.Should().Be(25m);
+        storage.Effect.Should().Be(PnlStatementRowEffect.Unfavourable);
 
         PnlStatementRowView ads = statementRows.Single(row => row.Name == "Реклама");
         ads.Amount.Should().Be(-60m);
         ads.PreviousAmount.Should().Be(0m);
-        ads.DeltaAmount.Should().Be(-60m);
+        ads.DeltaAmount.Should().Be(60m);
         ads.DeltaPercent.Should().BeNull();
+        ads.Effect.Should().Be(PnlStatementRowEffect.Unfavourable);
 
         PnlStatementRowView transport = statementRows.Single(row => row.Name == "Транспорт");
         transport.Amount.Should().Be(0m);
         transport.PreviousAmount.Should().Be(-30m);
-        transport.DeltaAmount.Should().Be(30m);
-        transport.DeltaPercent.Should().Be(100m);
+        transport.DeltaAmount.Should().Be(-30m);
+        transport.DeltaPercent.Should().Be(-100m);
+        transport.Effect.Should().Be(PnlStatementRowEffect.Favourable);
 
         PnlStatementRowView operatingProfit = statementRows.Single(row => row.Key == "operatingProfit");
         operatingProfit.Amount.Should().Be(380m);
         operatingProfit.PreviousAmount.Should().Be(190m);
         operatingProfit.DeltaAmount.Should().Be(190m);
+        operatingProfit.Effect.Should().Be(PnlStatementRowEffect.Favourable);
 
         PnlStatementRowView tax = statementRows.Single(row => row.Key == "tax");
         tax.Amount.Should().Be(-96m);
         tax.PreviousAmount.Should().Be(-60m);
-        tax.DeltaPercent.Should().Be(-60m);
+        tax.DeltaAmount.Should().Be(36m);
+        tax.DeltaPercent.Should().Be(60m);
+        tax.Effect.Should().Be(PnlStatementRowEffect.Unfavourable);
 
         PnlStatementRowView netProfit = statementRows[^1];
         netProfit.Key.Should().Be("netProfit");
@@ -705,6 +718,7 @@ public class GetPnlOverviewQueryHandlerTests
         netProfit.PreviousAmount.Should().Be(130m);
         netProfit.DeltaAmount.Should().Be(154m);
         netProfit.DeltaPercent.Should().Be(118.5m);
+        netProfit.Effect.Should().Be(PnlStatementRowEffect.Favourable);
         netProfit.ShareOfRevenue.Should().Be(17.8m);
 
         response.PeriodExpenses!.Categories
@@ -726,6 +740,7 @@ public class GetPnlOverviewQueryHandlerTests
         revenue.PreviousAmount.Should().BeNull();
         revenue.DeltaAmount.Should().BeNull();
         revenue.DeltaPercent.Should().BeNull();
+        revenue.Effect.Should().Be(PnlStatementRowEffect.Neutral);
         revenue.ShareOfRevenue.Should().Be(100m);
 
         rows.Should().NotContain(row => row.Key == "commission");

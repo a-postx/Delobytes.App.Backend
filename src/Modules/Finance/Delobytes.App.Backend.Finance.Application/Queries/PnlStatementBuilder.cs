@@ -16,6 +16,14 @@ public enum PnlStatementRowKind
     Result = 3,
 }
 
+/// <summary>Effect of the row change on profit, used to colour the variance columns.</summary>
+public enum PnlStatementRowEffect
+{
+    Neutral = 0,
+    Favourable = 1,
+    Unfavourable = 2,
+}
+
 /// <summary>One row of the management P&amp;L statement with its share and comparison.</summary>
 public sealed class PnlStatementRowView
 {
@@ -37,9 +45,16 @@ public sealed class PnlStatementRowView
 
     public decimal? PreviousAmount { get; set; }
 
+    /// <summary>
+    /// Gets or sets the change of the row magnitude: expenses are compared by their magnitude, so
+    /// a growing expense reports a positive delta and a shrinking one a negative delta.
+    /// </summary>
     public decimal? DeltaAmount { get; set; }
 
     public decimal? DeltaPercent { get; set; }
+
+    /// <summary>Gets or sets whether the change improved or worsened profit.</summary>
+    public PnlStatementRowEffect Effect { get; set; }
 }
 
 /// <summary>The canonical management P&amp;L statement of one period.</summary>
@@ -70,27 +85,28 @@ internal static class PnlStatementBuilder
         decimal? revenue = totals.RevenueAmount;
         List<PnlStatementRowView> rows = new();
 
-        rows.Add(Row("revenue", PnlStatementRowKind.Group, totals.RevenueAmount, previous?.RevenueAmount, revenue));
-        AddDetail(rows, "compensation", "revenue", totals.CompensationAmount, previous?.CompensationAmount, revenue);
-        AddDetail(rows, "commission", "revenue", totals.CommissionAmount, previous?.CommissionAmount, revenue);
-        AddDetail(rows, "acquiring", "revenue", totals.AcquiringAmount, previous?.AcquiringAmount, revenue);
-        AddDetail(rows, "deliveryFee", "revenue", totals.DeliveryFeeAmount, previous?.DeliveryFeeAmount, revenue);
-        AddDetail(rows, "refund", "revenue", totals.RefundAmount, previous?.RefundAmount, revenue);
-        AddDetail(rows, "penalty", "revenue", totals.PenaltyAmount, previous?.PenaltyAmount, revenue);
-        rows.Add(Row("netRevenue", PnlStatementRowKind.Total, totals.NetRevenueAmount, previous?.NetRevenueAmount, revenue));
+        rows.Add(Row("revenue", PnlStatementRowKind.Group, totals.RevenueAmount, previous?.RevenueAmount, revenue, isExpense: false));
+        AddDetail(rows, "compensation", "revenue", totals.CompensationAmount, previous?.CompensationAmount, revenue, isExpense: false);
+        AddDetail(rows, "commission", "revenue", totals.CommissionAmount, previous?.CommissionAmount, revenue, isExpense: true);
+        AddDetail(rows, "acquiring", "revenue", totals.AcquiringAmount, previous?.AcquiringAmount, revenue, isExpense: true);
+        AddDetail(rows, "deliveryFee", "revenue", totals.DeliveryFeeAmount, previous?.DeliveryFeeAmount, revenue, isExpense: true);
+        AddDetail(rows, "refund", "revenue", totals.RefundAmount, previous?.RefundAmount, revenue, isExpense: true);
+        AddDetail(rows, "penalty", "revenue", totals.PenaltyAmount, previous?.PenaltyAmount, revenue, isExpense: true);
+        rows.Add(Row("netRevenue", PnlStatementRowKind.Total, totals.NetRevenueAmount, previous?.NetRevenueAmount, revenue, isExpense: false));
         rows.Add(Row(
             "productionCost",
             PnlStatementRowKind.Detail,
             Negate(totals.ProductionCostAmount),
             Negate(previous?.ProductionCostAmount),
-            revenue));
-        rows.Add(Row("margin", PnlStatementRowKind.Total, totals.Margin, previous?.Margin, revenue));
+            revenue,
+            isExpense: true));
+        rows.Add(Row("margin", PnlStatementRowKind.Total, totals.Margin, previous?.Margin, revenue, isExpense: false));
 
         decimal? opexAmount = periodExpenses is null ? null : -periodExpenses.TotalAmount;
         decimal? previousOpexAmount = periodExpenses?.PreviousTotalAmount is decimal previousExpenseTotal
             ? -previousExpenseTotal
             : null;
-        rows.Add(Row("opex", PnlStatementRowKind.Group, opexAmount, previousOpexAmount, revenue));
+        rows.Add(Row("opex", PnlStatementRowKind.Group, opexAmount, previousOpexAmount, revenue, isExpense: true));
 
         if (periodExpenses is not null)
         {
@@ -105,6 +121,7 @@ internal static class PnlStatementBuilder
                     -category.Amount,
                     previousCategoryAmount,
                     revenue,
+                    isExpense: true,
                     parentKey: "opex",
                     name: category.Name));
             }
@@ -115,17 +132,18 @@ internal static class PnlStatementBuilder
             PnlStatementRowKind.Total,
             periodExpenses?.OperatingProfitAmount,
             periodExpenses?.PreviousOperatingProfitAmount,
-            revenue));
+            revenue,
+            isExpense: false));
 
         decimal? taxAmount = Negate(taxes.TotalTaxAmount);
         decimal? previousTaxAmount = Negate(previousTaxes.TotalTaxAmount);
-        rows.Add(Row("tax", PnlStatementRowKind.Detail, taxAmount, previousTaxAmount, revenue));
+        rows.Add(Row("tax", PnlStatementRowKind.Detail, taxAmount, previousTaxAmount, revenue, isExpense: true));
 
         decimal? previousNetProfit = periodExpenses?.PreviousOperatingProfitAmount is decimal previousOperatingProfit
             && previousTaxes.TotalTaxAmount is decimal previousTax
             ? Math.Round(previousOperatingProfit - previousTax, 2, MidpointRounding.AwayFromZero)
             : null;
-        rows.Add(Row("netProfit", PnlStatementRowKind.Result, netProfit?.Amount, previousNetProfit, revenue));
+        rows.Add(Row("netProfit", PnlStatementRowKind.Result, netProfit?.Amount, previousNetProfit, revenue, isExpense: false));
 
         return new PnlStatementView { Rows = rows };
     }
@@ -136,7 +154,8 @@ internal static class PnlStatementBuilder
         string parentKey,
         decimal? amount,
         decimal? previousAmount,
-        decimal? revenue)
+        decimal? revenue,
+        bool isExpense)
     {
         // Not reported is not zero: a component neither period reported stays out of the statement.
         if (!amount.HasValue && !previousAmount.HasValue)
@@ -144,7 +163,14 @@ internal static class PnlStatementBuilder
             return;
         }
 
-        rows.Add(Row(key, PnlStatementRowKind.Detail, amount, previousAmount, revenue, parentKey: parentKey));
+        rows.Add(Row(
+            key,
+            PnlStatementRowKind.Detail,
+            amount,
+            previousAmount,
+            revenue,
+            isExpense,
+            parentKey: parentKey));
     }
 
     private static PnlStatementRowView Row(
@@ -153,18 +179,35 @@ internal static class PnlStatementBuilder
         decimal? amount,
         decimal? previousAmount,
         decimal? revenue,
+        bool isExpense,
         string? parentKey = null,
         string? name = null)
     {
-        decimal? deltaAmount = amount.HasValue && previousAmount.HasValue
-            ? amount.Value - previousAmount.Value
-            : null;
+        decimal? deltaAmount = null;
+
+        if (amount.HasValue && previousAmount.HasValue)
+        {
+            // Expenses are displayed as negative amounts, so their magnitude moves the other way:
+            // a growing expense reports a positive delta and a shrinking one a negative delta.
+            deltaAmount = isExpense
+                ? previousAmount.Value - amount.Value
+                : amount.Value - previousAmount.Value;
+        }
+
         decimal? deltaPercent = deltaAmount.HasValue && previousAmount.HasValue && previousAmount.Value != 0m
             ? Math.Round(deltaAmount.Value / Math.Abs(previousAmount.Value) * 100m, 1, MidpointRounding.AwayFromZero)
             : null;
         decimal? shareOfRevenue = amount.HasValue && revenue is > 0m
             ? Math.Round(amount.Value / revenue.Value * 100m, 1, MidpointRounding.AwayFromZero)
             : null;
+
+        PnlStatementRowEffect effect = PnlStatementRowEffect.Neutral;
+
+        if (deltaAmount.HasValue && deltaAmount.Value != 0m)
+        {
+            bool favourable = isExpense ? deltaAmount.Value < 0m : deltaAmount.Value > 0m;
+            effect = favourable ? PnlStatementRowEffect.Favourable : PnlStatementRowEffect.Unfavourable;
+        }
 
         return new PnlStatementRowView
         {
@@ -177,6 +220,7 @@ internal static class PnlStatementBuilder
             PreviousAmount = previousAmount,
             DeltaAmount = deltaAmount,
             DeltaPercent = deltaPercent,
+            Effect = effect,
         };
     }
 
